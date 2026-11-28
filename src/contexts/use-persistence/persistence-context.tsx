@@ -482,8 +482,9 @@ export const PersistenceProvider: React.FC<{ children: ReactNode }> = ({ childre
         for (const id of chatIds) {
           removeMetadata(id);
         }
+        const deletedIds = new Set(chatIds);
         setChatIds((currentChatIds) => {
-          return currentChatIds.filter((id: string) => !chatIds.includes(id));
+          return currentChatIds.filter((id: string) => !deletedIds.has(id));
         });
         setChatUpdateTrigger((prev) => prev + 1);
       } catch (error) {
