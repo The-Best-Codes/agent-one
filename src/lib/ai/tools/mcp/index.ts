@@ -66,7 +66,7 @@ class TauriStdioMCPTransport implements MCPTransport {
         env: this.env,
         onStdout: (data) => {
           this.readBuffer += data;
-          this.processReadBuffer();
+          if (data.includes("\n")) this.processReadBuffer();
         },
         onStderr: (data) => {
           logger.verbose(`MCP Server Stderr: ${data}`);
