@@ -44,6 +44,7 @@ If you are an AI agent, please follow the instructions in this file to ensure yo
 
 - Don't hesitate to browse the web for documentation.
 - AI SDK docs are in `node_modules/ai/docs`.
+- The docs in `.agents/docs/` are gitignored. Before using them, run `bun scripts/update-docs.js` if they're missing or more than a week old.
 - MCP (Model Context Protocol, referred to as an "Extension" in the app) docs are in `.agents/docs/modelcontextprotocol.io/llms-full.txt`.
 - Tauri docs are in `.agents/docs/tauri.app/llms-full.txt`.
 - General documentation for miscellaneous topics can be found in `.agents/docs/`.
