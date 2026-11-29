@@ -580,7 +580,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
         ],
       },
       {
-        title: "Virtualization",
+        title: "Long Chats",
         items: [
           {
             id: "virtualize-chat-messages",

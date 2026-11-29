@@ -10,7 +10,7 @@ export function VirtualizationControl() {
     <Switch
       checked={mode !== "off"}
       onCheckedChange={(checked) => setMode(checked ? "threshold" : "off")}
-      aria-label="Virtualize chat messages"
+      aria-label="Speed up long chats"
     />
   );
 }
