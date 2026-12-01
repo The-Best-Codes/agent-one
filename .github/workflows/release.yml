@@ -141,6 +141,7 @@ jobs:
         if: matrix.platform == 'ubuntu-24.04'
         run: |
           sudo snap install snapcraft --classic
+          mkdir -p "$HOME/.cache/snapcraft-ci/snapcraft/download"
           dir="$RUNNER_TEMP/snap-prefetch"
           mkdir -p "$dir/snap"
           cp distribution/snap/snapcraft.yaml "$dir/snap/snapcraft.yaml"
@@ -235,7 +236,10 @@ jobs:
         id: snap-cache
         if: matrix.platform == 'ubuntu-24.04' && env.WARM_CACHE == 'true'
         run: |
+          sudo chown "$(id -u):$(id -g)" "$HOME/.cache"
           sudo chown -R "$(id -u):$(id -g)" "$HOME/.cache/snapcraft-ci"
+          sudo chmod -R u+rwX "$HOME/.cache/snapcraft-ci"
+          ls -ld "$HOME/.cache" "$HOME/.cache/snapcraft-ci/snapcraft/download"
           echo "week=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
 
       - name: Save snap package cache
