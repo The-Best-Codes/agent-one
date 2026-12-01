@@ -140,13 +140,12 @@ jobs:
       - name: Start snap package prefetch
         if: matrix.platform == 'ubuntu-24.04'
         run: |
-          sudo snap install snapcraft --classic
           mkdir -p "$HOME/.cache/snapcraft-ci/snapcraft/download"
           dir="$RUNNER_TEMP/snap-prefetch"
           mkdir -p "$dir/snap"
           cp distribution/snap/snapcraft.yaml "$dir/snap/snapcraft.yaml"
           cd "$dir"
-          nohup bash -c "sudo env XDG_CACHE_HOME='$HOME/.cache/snapcraft-ci' snapcraft pull --destructive-mode > '$RUNNER_TEMP/snap-pull.log' 2>&1; echo \$? > '$RUNNER_TEMP/snap-pull.status'" > /dev/null 2>&1 &
+          nohup bash -c "{ for attempt in 1 2 3; do sudo snap install snapcraft --classic && break; sleep 15; done; sudo env XDG_CACHE_HOME='$HOME/.cache/snapcraft-ci' snapcraft pull --destructive-mode; } > '$RUNNER_TEMP/snap-pull.log' 2>&1; echo \$? > '$RUNNER_TEMP/snap-pull.status'" > /dev/null 2>&1 &
 
       - name: Cache bun dependencies
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -229,6 +228,7 @@ jobs:
           cp distribution/snap/snapcraft.yaml "$dir/snap/snapcraft.yaml"
           cp src-tauri/target/release/bundle/deb/*.deb "$dir/"
           cd "$dir"
+          command -v snapcraft > /dev/null || sudo snap install snapcraft --classic
           sudo env XDG_CACHE_HOME="$HOME/.cache/snapcraft-ci" snapcraft pack --destructive-mode --verbose
           gh release upload "agent-one-v${VERSION}" *.snap --clobber --repo "${{ github.repository }}"
 
@@ -241,9 +241,10 @@ jobs:
           sudo chmod -R u+rwX "$HOME/.cache/snapcraft-ci"
           ls -ld "$HOME/.cache" "$HOME/.cache/snapcraft-ci/snapcraft/download"
           echo "week=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
+          echo "pull=$(cat "$RUNNER_TEMP/snap-pull.status")" >> "$GITHUB_OUTPUT"
 
       - name: Save snap package cache
-        if: matrix.platform == 'ubuntu-24.04' && env.WARM_CACHE == 'true'
+        if: matrix.platform == 'ubuntu-24.04' && env.WARM_CACHE == 'true' && steps.snap-cache.outputs.pull == '0'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/snapcraft-ci/snapcraft/download
