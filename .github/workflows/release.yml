@@ -4,17 +4,24 @@ on:
   push:
     branches:
       - release
+  schedule:
+    - cron: "17 6 * * *"
   workflow_dispatch:
     inputs:
       snap-only:
-        description: "Skip full build and only rebuild the snap (requires a previous deb artifact or release .deb)"
+        description: "Skip full build and only rebuild the snap from the release .deb"
+        required: false
+        type: boolean
+        default: false
+      warm-cache:
+        description: "Only build to refresh the caches that release builds restore (no release is created)"
         required: false
         type: boolean
         default: false
 
 jobs:
   create-release:
-    if: ${{ !inputs.snap-only }}
+    if: ${{ github.event_name != 'schedule' && !inputs.snap-only && !inputs.warm-cache }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -36,21 +43,27 @@ jobs:
 
   release-tauri:
     needs: create-release
-    if: ${{ !inputs.snap-only }}
+    if: ${{ !failure() && !cancelled() && !inputs.snap-only }}
     permissions:
       contents: write
+    env:
+      WARM_CACHE: ${{ github.event_name == 'schedule' || inputs.warm-cache == true }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - platform: "macos-latest" # for Arm based macs (M1 and above)
             args: "--target aarch64-apple-darwin"
+            cache-key: "macos-arm64"
           - platform: "macos-latest" # for Intel based macs
             args: "--target x86_64-apple-darwin"
+            cache-key: "macos-x64"
           - platform: "ubuntu-24.04"
             args: ""
+            cache-key: "linux-x64"
           - platform: "windows-latest"
-            args: ""
+            args: "--target x86_64-pc-windows-msvc"
+            cache-key: "windows-x64"
 
     runs-on: ${{ matrix.platform }}
     steps:
@@ -72,6 +85,8 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: "src-tauri -> target"
+          shared-key: tauri-${{ matrix.cache-key }}
+          save-if: ${{ env.WARM_CACHE == 'true' }}
 
       - name: Refresh APT package index
         if: matrix.platform == 'ubuntu-24.04'
@@ -113,6 +128,25 @@ jobs:
 
           pkg-config --exists gdk-3.0 webkit2gtk-4.1
 
+      - name: Restore snap package cache
+        if: matrix.platform == 'ubuntu-24.04'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/snapcraft-ci/snapcraft/download
+          key: snap-downloads-latest
+          restore-keys: |
+            snap-downloads-
+
+      - name: Start snap package prefetch
+        if: matrix.platform == 'ubuntu-24.04'
+        run: |
+          sudo snap install snapcraft --classic
+          dir="$RUNNER_TEMP/snap-prefetch"
+          mkdir -p "$dir/snap"
+          cp distribution/snap/snapcraft.yaml "$dir/snap/snapcraft.yaml"
+          cd "$dir"
+          nohup bash -c "sudo env XDG_CACHE_HOME='$HOME/.cache/snapcraft-ci' snapcraft pull --destructive-mode > '$RUNNER_TEMP/snap-pull.log' 2>&1; echo \$? > '$RUNNER_TEMP/snap-pull.status'" > /dev/null 2>&1 &
+
       - name: Cache bun dependencies
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -127,7 +161,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Import Apple Developer Certificate
-        if: matrix.platform == 'macos-latest'
+        if: matrix.platform == 'macos-latest' && env.WARM_CACHE != 'true'
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
@@ -143,14 +177,19 @@ jobs:
           security find-identity -v -p codesigning build.keychain
 
       - name: Verify Certificate
-        if: matrix.platform == 'macos-latest'
+        if: matrix.platform == 'macos-latest' && env.WARM_CACHE != 'true'
         run: |
           CERT_INFO=$(security find-identity -v -p codesigning build.keychain | grep -E "Developer ID Application|Apple Development")
           CERT_ID=$(echo "$CERT_INFO" | awk -F'"' '{print $2}')
           echo "CERT_ID=$CERT_ID" >> $GITHUB_ENV
           echo "Certificate imported."
 
+      - name: Build to warm caches
+        if: env.WARM_CACHE == 'true'
+        run: bun tauri build ${{ matrix.args }} --no-bundle
+
       - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
+        if: env.WARM_CACHE != 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -171,16 +210,43 @@ jobs:
           args: ${{ matrix.args }}
           updaterJsonPreferNsis: true
 
-      - name: Upload .deb artifact for snap build
+      - name: Wait for snap package prefetch
         if: matrix.platform == 'ubuntu-24.04'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        run: |
+          while [ ! -f "$RUNNER_TEMP/snap-pull.status" ]; do sleep 5; done
+          cat "$RUNNER_TEMP/snap-pull.log"
+          echo "snapcraft pull exited with $(cat "$RUNNER_TEMP/snap-pull.status")"
+
+      - name: Build and upload snap
+        if: matrix.platform == 'ubuntu-24.04' && env.WARM_CACHE != 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(head -n1 .version | tr -d '[:space:]')
+          dir="$RUNNER_TEMP/snap-build"
+          mkdir -p "$dir/snap"
+          cp distribution/snap/snapcraft.yaml "$dir/snap/snapcraft.yaml"
+          cp src-tauri/target/release/bundle/deb/*.deb "$dir/"
+          cd "$dir"
+          sudo env XDG_CACHE_HOME="$HOME/.cache/snapcraft-ci" snapcraft pack --destructive-mode --verbose
+          gh release upload "agent-one-v${VERSION}" *.snap --clobber --repo "${{ github.repository }}"
+
+      - name: Prepare snap package cache
+        id: snap-cache
+        if: matrix.platform == 'ubuntu-24.04' && env.WARM_CACHE == 'true'
+        run: |
+          sudo chown -R "$(id -u):$(id -g)" "$HOME/.cache/snapcraft-ci"
+          echo "week=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Save snap package cache
+        if: matrix.platform == 'ubuntu-24.04' && env.WARM_CACHE == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          name: deb-artifact
-          path: src-tauri/target/release/bundle/deb/*.deb
+          path: ~/.cache/snapcraft-ci/snapcraft/download
+          key: snap-downloads-${{ steps.snap-cache.outputs.week }}
 
   build-snap:
-    needs: release-tauri
-    if: ${{ !failure() && !cancelled() }}
+    if: ${{ inputs.snap-only }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -194,26 +260,25 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=agent-one-v${VERSION}" >> "$GITHUB_OUTPUT"
 
-      - name: Download .deb artifact
-        id: artifact
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        continue-on-error: true
-        with:
-          name: deb-artifact
-
-      - name: Fall back to .deb from release
-        if: steps.artifact.outcome == 'failure'
+      - name: Download .deb from release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${{ steps.get_tag.outputs.tag }}"
-          echo "Artifact not found, downloading .deb from release $TAG..."
           DEB_ASSET=$(gh release view "$TAG" --repo ${{ github.repository }} --json assets --jq '.assets[].name' | grep '_amd64\.deb$' | grep -v '\.sig$' | head -n1)
           if [ -z "$DEB_ASSET" ]; then
             echo "ERROR: No amd64 .deb found in release $TAG"
             exit 1
           fi
           gh release download "$TAG" --repo ${{ github.repository }} --pattern "$DEB_ASSET" --dir .
+
+      - name: Restore snap package cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/snapcraft-ci/snapcraft/download
+          key: snap-downloads-latest
+          restore-keys: |
+            snap-downloads-
 
       - name: Install snapcraft
         run: sudo snap install snapcraft --classic
@@ -222,7 +287,7 @@ jobs:
         run: |
           mkdir -p snap
           cp distribution/snap/snapcraft.yaml snap/snapcraft.yaml
-          sudo snapcraft pack --destructive-mode --verbose
+          sudo env XDG_CACHE_HOME="$HOME/.cache/snapcraft-ci" snapcraft pack --destructive-mode --verbose
 
       - name: Upload snap to release assets
         env:
