@@ -11,6 +11,8 @@ type WebviewChannelMap = Arc<Mutex<HashMap<String, oneshot::Sender<String>>>>;
 
 const CAPTURE_DEADLINE: Duration = Duration::from_millis(3000);
 const QUIET_MS: u128 = 1000;
+const PROFILE_IDENTIFIER: [u8; 16] =
+    uuid::uuid!("53d6f550-e3d8-4e22-81ee-23ea03efc39a").into_bytes();
 
 static WEBVIEW_TIMEOUTS: std::sync::LazyLock<WebviewTimeoutHandleMap> =
     std::sync::LazyLock::new(|| Arc::new(Mutex::new(HashMap::new())));
@@ -52,20 +54,26 @@ pub async fn create_fetch_webview(
 
     let parsed_url = WebviewUrl::External(url.parse().map_err(|e| format!("Invalid URL: {}", e))?);
 
-    let _webview_window = WebviewWindowBuilder::new(&app, &webview_id, parsed_url)
+    let builder = WebviewWindowBuilder::new(&app, &webview_id, parsed_url)
         .title("URL Fetch Webview")
         .inner_size(1200.0, 800.0)
         .position(-9999.0, -9999.0)
         .resizable(false)
         .visible(false)
         .closable(false)
+        .profile_identifier(PROFILE_IDENTIFIER)
         .on_page_load(move |_, payload| {
             if matches!(payload.event(), PageLoadEvent::Finished)
                 && let Some(sender) = loaded_sender.lock().ok().and_then(|mut s| s.take())
             {
                 let _ = sender.send(());
             }
-        })
+        });
+
+    #[cfg(target_os = "windows")]
+    let builder = builder.on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny);
+
+    let _webview_window = builder
         .build()
         .map_err(|e| format!("Failed to create webview: {}", e))?;
 
