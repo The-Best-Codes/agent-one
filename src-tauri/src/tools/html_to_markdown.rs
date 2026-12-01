@@ -12,6 +12,7 @@ pub fn convert_html_to_markdown(html: &str) -> Result<String, String> {
     let converter = HtmlToMarkdown::builder()
         .options(Options {
             bare_pre_as_code_block: true,
+            pad_table_cells: false,
             ..Default::default()
         })
         .skip_tags(vec!["script", "style", "link", "meta"])
