@@ -39,6 +39,7 @@
       "icons/icon.ico"
     ],
     "publisher": "AgentOne Developers",
+    "homepage": "https://www.agent-one.dev",
     "fileAssociations": [
       {
         "ext": ["mcpb"],
