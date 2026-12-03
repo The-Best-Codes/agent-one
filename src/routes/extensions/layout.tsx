@@ -97,7 +97,7 @@ export default function ExtensionsLayout() {
       </div>
 
       <AddServerDialog
-        key={prefill ? `deeplink-${prefill.type}` : `${addType}-${addCount}`}
+        key={prefill ? `deeplink-${JSON.stringify(prefill)}` : `${addType}-${addCount}`}
         open={showAddDialog || Boolean(prefill)}
         type={prefill?.type ?? addType}
         onOpenChange={(open) => {
