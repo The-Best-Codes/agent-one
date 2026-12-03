@@ -12,14 +12,6 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { type McpServerType } from "@/lib/settings/types";
 
@@ -39,7 +31,6 @@ interface McpServerConfigFormProps {
   onChange: (updates: Partial<McpServerConfigFormValues>) => void;
   idPrefix: string;
   className?: string;
-  showTypeSelector?: boolean;
   showTransportEditors?: boolean;
   namePlaceholder?: string;
   commandPlaceholder?: string;
@@ -56,7 +47,6 @@ export function McpServerConfigForm({
   onChange,
   idPrefix,
   className,
-  showTypeSelector = false,
   showTransportEditors = true,
   namePlaceholder,
   commandPlaceholder,
@@ -78,31 +68,6 @@ export function McpServerConfigForm({
 
   return (
     <FieldGroup className={className}>
-      {showTypeSelector ? (
-        <Field>
-          <FieldLabel htmlFor={`${idPrefix}-server-type`}>Server Type</FieldLabel>
-          <Select
-            value={values.type}
-            onValueChange={(value: McpServerType) => onChange({ type: value })}
-          >
-            <SelectTrigger id={`${idPrefix}-server-type`}>
-              <SelectValue placeholder="Select server type" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem value="stdio">STDIO (Local)</SelectItem>
-                <SelectItem value="http">HTTP (Remote)</SelectItem>
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-          <FieldDescription>
-            {isStdio
-              ? "STDIO servers run locally via command line."
-              : "HTTP servers are remote endpoints that support the MCP protocol."}
-          </FieldDescription>
-        </Field>
-      ) : null}
-
       <Field>
         <FieldLabel htmlFor={`${idPrefix}-name`}>Name</FieldLabel>
         <Input
@@ -155,7 +120,6 @@ export function McpServerConfigForm({
               onChange={(event) => onChange({ url: event.target.value })}
             />
           </Field>
-          {httpSupplement}
           {showTransportEditors ? (
             <HttpHeadersEditor
               id={idPrefix}
@@ -164,6 +128,7 @@ export function McpServerConfigForm({
               labelClassName="text-sm"
             />
           ) : null}
+          {httpSupplement}
         </>
       )}
 

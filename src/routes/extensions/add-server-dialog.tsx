@@ -1,8 +1,6 @@
-import { IconAlertTriangle, IconFileImport } from "@tabler/icons-react";
-import { open as openFile } from "@tauri-apps/plugin-dialog";
+import { IconAlertTriangle } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
 
-import { SecretInput } from "@/components/a1/input/secret-input";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -14,17 +12,19 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { type McpServerType } from "@/lib/settings/types";
 
+import { OAuthAppFields } from "./components/oauth-app-fields";
 import { McpServerConfigForm, type McpServerConfigFormValues } from "./mcp-server-config-form";
+import { isOAuthAppIncomplete } from "./model";
 
 // TODO: Warn you when it looks like you're installing a custom MCP server that you already have installed
 
 interface AddServerDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  type: McpServerType;
   onAddServer: (serverData: {
     type: McpServerType;
     name: string;
@@ -36,10 +36,8 @@ interface AddServerDialogProps {
     requiresApproval: boolean;
     oauthClient?: { clientId: string; clientSecret?: string };
   }) => void;
-  onImportFile: (path: string) => void;
   initialValues?: {
     name: string;
-    type: "stdio" | "http";
     command?: string;
     url?: string;
   } | null;
@@ -48,12 +46,12 @@ interface AddServerDialogProps {
 export function AddServerDialog({
   open,
   onOpenChange,
+  type,
   onAddServer,
-  onImportFile,
   initialValues,
 }: AddServerDialogProps) {
   const [formValues, setFormValues] = useState<McpServerConfigFormValues>({
-    type: initialValues?.type ?? "stdio",
+    type,
     name: initialValues?.name ?? "",
     command: initialValues?.command ?? "",
     env: {},
@@ -76,6 +74,10 @@ export function AddServerDialog({
       return false;
     }
 
+    if (formValues.type === "http" && isOAuthAppIncomplete(oauthClientId, oauthClientSecret)) {
+      return false;
+    }
+
     if (isFromDeepLink && !trusted) {
       return false;
     }
@@ -83,11 +85,11 @@ export function AddServerDialog({
     return formValues.type === "stdio"
       ? formValues.command.trim() !== ""
       : formValues.url.trim() !== "";
-  }, [formValues, isFromDeepLink, trusted]);
+  }, [formValues, isFromDeepLink, trusted, oauthClientId, oauthClientSecret]);
 
   const resetAddForm = () => {
     setFormValues({
-      type: "stdio",
+      type,
       name: "",
       command: "",
       env: {},
@@ -132,21 +134,17 @@ export function AddServerDialog({
     onOpenChange(false);
   };
 
-  const handleImportFile = async () => {
-    const path = await openFile({ filters: [{ name: "Extension file", extensions: ["mcpb"] }] });
-    if (typeof path !== "string") return;
-    handleCancelAdd();
-    onImportFile(path);
-  };
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Add Custom Extension</DialogTitle>
+          <DialogTitle>
+            {type === "stdio" ? "Add STDIO Extension" : "Add HTTP Extension"}
+          </DialogTitle>
           <DialogDescription>
-            Configure a custom extension by defining an MCP server, or import an extension file
-            (.mcpb).
+            {type === "stdio"
+              ? "Add a custom extension that runs a local MCP server on your device."
+              : "Add a custom extension that connects to a remote MCP server."}
           </DialogDescription>
         </DialogHeader>
 
@@ -165,47 +163,19 @@ export function AddServerDialog({
           <McpServerConfigForm
             idPrefix="new-server-dialog"
             className="py-1"
-            showTypeSelector
             values={formValues}
             onChange={(updates) => setFormValues((current) => ({ ...current, ...updates }))}
             namePlaceholder="e.g., Everything Server"
-            showStdioWarning
+            showStdioWarning={!isFromDeepLink}
             showApprovalControls
             httpSupplement={
-              <>
-                <Field>
-                  <FieldLabel htmlFor="new-server-dialog-oauth-client-id">
-                    OAuth client ID
-                    <span className="text-muted-foreground">(optional)</span>
-                  </FieldLabel>
-                  <Input
-                    id="new-server-dialog-oauth-client-id"
-                    value={oauthClientId}
-                    onChange={(event) => setOAuthClientId(event.target.value)}
-                    autoComplete="off"
-                    spellCheck={false}
-                  />
-                  <FieldDescription>
-                    Only needed if the service asks you to create your own OAuth app. Use
-                    http://127.0.0.1/callback as the redirect address. AgentOne uses a different
-                    port each time, so the service needs to accept any port.
-                  </FieldDescription>
-                </Field>
-                {oauthClientId.trim() ? (
-                  <Field>
-                    <FieldLabel htmlFor="new-server-dialog-oauth-client-secret">
-                      OAuth client secret
-                      <span className="text-muted-foreground">(optional)</span>
-                    </FieldLabel>
-                    <SecretInput
-                      id="new-server-dialog-oauth-client-secret"
-                      value={oauthClientSecret}
-                      onChange={setOAuthClientSecret}
-                      placeholder=""
-                    />
-                  </Field>
-                ) : null}
-              </>
+              <OAuthAppFields
+                idPrefix="new-server-dialog"
+                clientId={oauthClientId}
+                onClientIdChange={setOAuthClientId}
+                clientSecret={oauthClientSecret}
+                onClientSecretChange={setOAuthClientSecret}
+              />
             }
           />
         </div>
@@ -224,15 +194,11 @@ export function AddServerDialog({
         ) : null}
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => void handleImportFile()}>
-            <IconFileImport data-icon="inline-start" />
-            Import File
-          </Button>
           <Button variant="outline" onClick={handleCancelAdd}>
             Cancel
           </Button>
           <Button onClick={handleAddServer} disabled={!isAddFormValid}>
-            Add Custom
+            Add Extension
           </Button>
         </DialogFooter>
       </DialogContent>

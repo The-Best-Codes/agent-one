@@ -2,7 +2,6 @@ import { IconAlertTriangle, IconLogin, IconRefresh } from "@tabler/icons-react";
 import { Fragment, type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import { SecretInput } from "@/components/a1/input/secret-input";
 import { SettingsRow } from "@/components/settings-components/setting-controls";
 import {
   Accordion,
@@ -20,14 +19,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  Field,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-  FieldSeparator,
-} from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { Field, FieldGroup, FieldLabel, FieldSeparator } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { getToolDisplayName } from "@/lib/ai/tools/mcp";
@@ -42,8 +34,9 @@ import type { McpServerToolInfo } from "@/lib/jotai/mcp-atoms";
 import type { McpHttpServerConfig, McpServerConfig } from "@/lib/settings/types";
 
 import { McpServerConfigForm, type McpServerConfigFormValues } from "../mcp-server-config-form";
-import { getServerStatus, type ServerStatus } from "../model";
+import { getServerStatus, isOAuthAppIncomplete, type ServerStatus } from "../model";
 import { useExtensionActions } from "../use-extension-actions";
+import { OAuthAppFields } from "./oauth-app-fields";
 
 function useBusy() {
   const [busy, setBusy] = useState(false);
@@ -205,7 +198,9 @@ function ConnectionCard({
     values.name.trim() !== "" &&
     Number.isFinite(values.timeoutSec) &&
     values.timeoutSec >= 0.1 &&
-    (values.type === "stdio" ? values.command.trim() !== "" : values.url.trim() !== "");
+    (values.type === "stdio"
+      ? values.command.trim() !== ""
+      : values.url.trim() !== "" && !isOAuthAppIncomplete(clientId, clientSecret));
 
   useEffect(() => {
     if (server.type !== "http") return;
@@ -266,7 +261,7 @@ function ConnectionCard({
               </span>
             </span>
           </AccordionTrigger>
-          <AccordionContent className="pb-0">
+          <AccordionContent className="h-auto pb-0">
             <form
               id={`connection-${server.id}`}
               className="px-4 pt-1 pb-4"
@@ -280,39 +275,19 @@ function ConnectionCard({
                 values={values}
                 onChange={(updates) => setDraft((current) => ({ ...current, ...updates }))}
                 httpSupplement={
-                  <>
-                    <Field>
-                      <FieldLabel htmlFor={`oauth-client-id-${server.id}`}>
-                        OAuth client ID
-                      </FieldLabel>
-                      <Input
-                        id={`oauth-client-id-${server.id}`}
-                        value={clientId}
-                        onChange={(event) => setClientId(event.target.value)}
-                        autoComplete="off"
-                        spellCheck={false}
-                      />
-                      <FieldDescription>
-                        Only needed if this extension asks you to create your own OAuth app.
-                        Changing it signs you out of this extension.
-                      </FieldDescription>
-                    </Field>
-                    {clientId.trim() ? (
-                      <Field>
-                        <FieldLabel htmlFor={`oauth-client-secret-${server.id}`}>
-                          OAuth client secret
-                        </FieldLabel>
-                        <SecretInput
-                          id={`oauth-client-secret-${server.id}`}
-                          value={clientSecret}
-                          onChange={setClientSecret}
-                          placeholder={
-                            oauthClient?.hasSecret ? "Saved. Enter a new one to replace it." : ""
-                          }
-                        />
-                      </Field>
-                    ) : null}
-                  </>
+                  <OAuthAppFields
+                    idPrefix={`settings-${server.id}`}
+                    clientId={clientId}
+                    onClientIdChange={setClientId}
+                    clientSecret={clientSecret}
+                    onClientSecretChange={setClientSecret}
+                    secretPlaceholder={
+                      oauthClient?.hasSecret ? "Saved. Enter a new one to replace it." : ""
+                    }
+                    note="Changing it signs you out of this extension."
+                    defaultOpen={Boolean(oauthClient?.clientId)}
+                    key={oauthClient?.clientId ? "configured" : "empty"}
+                  />
                 }
               />
             </form>

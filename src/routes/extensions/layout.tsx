@@ -1,4 +1,5 @@
 import { IconArrowLeft } from "@tabler/icons-react";
+import { open as openFile } from "@tauri-apps/plugin-dialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Outlet, useLocation, useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
@@ -6,11 +7,12 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useBack } from "@/hooks/use-back";
 import { setMcpOAuthClient } from "@/lib/ai/tools/mcp/oauth";
+import { type McpServerType } from "@/lib/settings/types";
 
 import { AddServerDialog } from "./add-server-dialog";
 import { InstallFromFile } from "./install-from-file";
 import { InstallFromLink } from "./install-from-link";
-import { getExtensionPath } from "./model";
+import { type AddCustomChoice, getExtensionPath } from "./model";
 import { useExtensionActions } from "./use-extension-actions";
 
 const PREFILL_KEYS = ["mcpName", "mcpType", "mcpCommand", "mcpUrl"];
@@ -21,9 +23,32 @@ export default function ExtensionsLayout() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { installServer, restartServer } = useExtensionActions();
   const [showAddDialog, setShowAddDialog] = useState(false);
+  const [addType, setAddType] = useState<McpServerType>("stdio");
   const scrollRef = useRef<HTMLDivElement>(null);
   const installedRef = useRef(false);
-  const openAddDialog = useCallback(() => setShowAddDialog(true), []);
+  const importFile = useCallback(async () => {
+    const path = await openFile({ filters: [{ name: "Extension file", extensions: ["mcpb"] }] });
+    if (typeof path !== "string") return;
+    setSearchParams(
+      (previous) => {
+        for (const key of PREFILL_KEYS) previous.delete(key);
+        previous.set("mcpb", path);
+        return previous;
+      },
+      { replace: true },
+    );
+  }, [setSearchParams]);
+  const addCustom = useCallback(
+    (choice: AddCustomChoice) => {
+      if (choice === "import") {
+        void importFile();
+        return;
+      }
+      setAddType(choice);
+      setShowAddDialog(true);
+    },
+    [importFile],
+  );
   const back = useBack();
 
   const prefill = useMemo(() => {
@@ -65,13 +90,14 @@ export default function ExtensionsLayout() {
 
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
         <div className="mx-auto flex min-h-full w-full max-w-4xl flex-col gap-4 p-4 md:p-6">
-          <Outlet context={openAddDialog} />
+          <Outlet context={addCustom} />
         </div>
       </div>
 
       <AddServerDialog
-        key={prefill ? "deeplink" : "manual"}
+        key={prefill ? `deeplink-${prefill.type}` : addType}
         open={showAddDialog || Boolean(prefill)}
+        type={prefill?.type ?? addType}
         onOpenChange={(open) => {
           setShowAddDialog(open);
           const installed = installedRef.current;
@@ -93,12 +119,6 @@ export default function ExtensionsLayout() {
           const inPlace = Boolean(prefill && location.state?.inPlace);
           if (inPlace) clearPrefill();
           void navigate(getExtensionPath(server.id), { replace: Boolean(prefill) && !inPlace });
-        }}
-        onImportFile={(path) => {
-          const next = new URLSearchParams(searchParams);
-          for (const key of PREFILL_KEYS) next.delete(key);
-          next.set("mcpb", path);
-          setSearchParams(next, { replace: true });
         }}
         initialValues={prefill}
       />
