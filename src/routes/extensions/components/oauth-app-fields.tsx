@@ -42,10 +42,10 @@ export function OAuthAppFields({
       collapsible
       value={open || missingId ? "oauth" : ""}
       onValueChange={(value) => setOpen(value === "oauth")}
-      className="rounded-md border px-3"
+      className="rounded-md border px-2"
     >
       <AccordionItem value="oauth" className="border-b-0">
-        <AccordionTrigger className="items-center gap-3 py-3 hover:no-underline">
+        <AccordionTrigger className="items-center gap-3 px-1 py-3 hover:no-underline">
           <span className="flex min-w-0 flex-col gap-0.5">
             <span>
               OAuth app <span className="text-muted-foreground font-normal">(optional)</span>
@@ -55,7 +55,7 @@ export function OAuthAppFields({
             </span>
           </span>
         </AccordionTrigger>
-        <AccordionContent className="h-auto pb-3">
+        <AccordionContent className="h-auto px-1 pb-3">
           <FieldGroup className="gap-4">
             <FieldDescription className="mb-0!">
               Use http://127.0.0.1/callback as the redirect address. AgentOne uses a different port

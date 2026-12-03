@@ -60,7 +60,7 @@ export function AddServerDialog({
     timeoutSec: 30,
     requiresApproval: true,
   });
-  const [isFromDeepLink, setIsFromDeepLink] = useState(!!initialValues);
+  const isFromDeepLink = !!initialValues;
   const [trusted, setTrusted] = useState(false);
   const [oauthClientId, setOAuthClientId] = useState("");
   const [oauthClientSecret, setOAuthClientSecret] = useState("");
@@ -87,23 +87,6 @@ export function AddServerDialog({
       : formValues.url.trim() !== "";
   }, [formValues, isFromDeepLink, trusted, oauthClientId, oauthClientSecret]);
 
-  const resetAddForm = () => {
-    setFormValues({
-      type,
-      name: "",
-      command: "",
-      env: {},
-      url: "",
-      headers: {},
-      timeoutSec: 30,
-      requiresApproval: true,
-    });
-    setIsFromDeepLink(false);
-    setTrusted(false);
-    setOAuthClientId("");
-    setOAuthClientSecret("");
-  };
-
   const handleAddServer = () => {
     if (!isAddFormValid) return;
 
@@ -125,12 +108,6 @@ export function AddServerDialog({
           : undefined,
     });
 
-    resetAddForm();
-    onOpenChange(false);
-  };
-
-  const handleCancelAdd = () => {
-    resetAddForm();
     onOpenChange(false);
   };
 
@@ -194,7 +171,7 @@ export function AddServerDialog({
         ) : null}
 
         <DialogFooter>
-          <Button variant="outline" onClick={handleCancelAdd}>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
           <Button onClick={handleAddServer} disabled={!isAddFormValid}>

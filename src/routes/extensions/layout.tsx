@@ -24,6 +24,7 @@ export default function ExtensionsLayout() {
   const { installServer, restartServer } = useExtensionActions();
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [addType, setAddType] = useState<McpServerType>("stdio");
+  const [addCount, setAddCount] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const installedRef = useRef(false);
   const importFile = useCallback(async () => {
@@ -45,6 +46,7 @@ export default function ExtensionsLayout() {
         return;
       }
       setAddType(choice);
+      setAddCount((count) => count + 1);
       setShowAddDialog(true);
     },
     [importFile],
@@ -95,7 +97,7 @@ export default function ExtensionsLayout() {
       </div>
 
       <AddServerDialog
-        key={prefill ? `deeplink-${prefill.type}` : addType}
+        key={prefill ? `deeplink-${prefill.type}` : `${addType}-${addCount}`}
         open={showAddDialog || Boolean(prefill)}
         type={prefill?.type ?? addType}
         onOpenChange={(open) => {
