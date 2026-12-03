@@ -1,11 +1,13 @@
 import type { UIMessage } from "ai";
 import { useAtomValue } from "jotai";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getLastTextPart, truncateMessagePreview } from "@/lib/ai/message-preview";
 import { sidebarCollapsedAtom } from "@/lib/jotai/unsynced-local-atoms";
 import { cn } from "@/lib/utils";
+
+const TICK_HEIGHT_PX = 10;
 
 type PreviewEntry = {
   message: UIMessage;
@@ -36,8 +38,26 @@ export function MessagePreviewRail({
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
   const [visibleIndexes, setVisibleIndexes] = useState<Set<number>>(new Set());
+  const [previewTop, setPreviewTop] = useState(0);
+  const navRef = useRef<HTMLElement>(null);
   const displayedIndex = hoveredIndex ?? focusedIndex;
   const displayedEntry = displayedIndex == null ? undefined : entries[displayedIndex];
+  const isActive = (entry: PreviewEntry) =>
+    visibleIndexes.has(entry.index) || (!!entry.response && visibleIndexes.has(entry.index + 1));
+  const activeIndex = entries.findIndex(isActive);
+  const isHovering = hoveredIndex != null;
+
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav || activeIndex === -1 || isHovering) return;
+    nav.scrollTo({
+      top: (activeIndex + 0.5) * TICK_HEIGHT_PX - nav.clientHeight / 2,
+      behavior: "smooth",
+    });
+  }, [activeIndex, isHovering]);
+
+  const placePreview = (tick: HTMLElement) =>
+    setPreviewTop(tick.offsetTop + TICK_HEIGHT_PX / 2 - (navRef.current?.scrollTop ?? 0));
 
   useEffect(() => {
     const root = getScrollElement();
@@ -98,21 +118,18 @@ export function MessagePreviewRail({
   return (
     <div
       className={cn(
-        "pointer-events-none fixed top-1/2 left-2 z-20 hidden w-10 -translate-y-1/2 items-center transition-[margin] duration-200 lg:flex",
+        "pointer-events-none fixed top-1/2 left-2 z-20 hidden w-10 -translate-y-1/2 transition-[margin] duration-200 lg:block",
         !isSidebarCollapsed && "ml-64",
       )}
     >
       <nav
+        ref={navRef}
         aria-label="Chat message navigation"
         onPointerLeave={() => setHoveredIndex(null)}
         onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget)) setFocusedIndex(null);
         }}
-        className="pointer-events-auto relative grid w-10 shrink-0 content-stretch"
-        style={{
-          height: `min(${entries.length * 10}px, calc(100svh - 2rem))`,
-          gridTemplateRows: `repeat(${entries.length}, minmax(0, 1fr))`,
-        }}
+        className="pointer-events-auto relative flex max-h-[calc(100svh-8rem)] w-10 scrollbar-none flex-col overflow-y-auto"
       >
         {entries.map((entry, index) => {
           const { message } = entry;
@@ -130,67 +147,67 @@ export function MessagePreviewRail({
                   : `Scroll to assistant message ${index + 1}`
               }
               onPointerEnter={(event) => {
-                if (event.pointerType !== "touch") setHoveredIndex(index);
+                if (event.pointerType === "touch") return;
+                placePreview(event.currentTarget);
+                setHoveredIndex(index);
               }}
               onPointerDown={() => setFocusedIndex(null)}
               onFocus={(event) => {
-                if (event.currentTarget.matches(":focus-visible")) setFocusedIndex(index);
+                if (!event.currentTarget.matches(":focus-visible")) return;
+                placePreview(event.currentTarget);
+                setFocusedIndex(index);
               }}
               onClick={() => onMessageSelect(entry.index)}
-              className="text-muted-foreground/40 focus-visible:ring-ring focus-visible:ring-offset-background relative flex min-h-1 w-10 cursor-pointer items-center justify-start focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+              className="text-muted-foreground/40 focus-visible:ring-ring relative flex h-2.5 w-10 shrink-0 cursor-pointer items-center justify-start focus-visible:rounded-sm focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
             >
               <span
                 aria-hidden="true"
                 className={cn(
                   "block h-0.5 w-10 origin-left bg-current transition-transform duration-300 ease-out motion-reduce:transition-none",
-                  (visibleIndexes.has(entry.index) ||
-                    (entry.response && visibleIndexes.has(entry.index + 1)) ||
-                    displayedIndex === index) &&
-                    "text-muted-foreground",
+                  (isActive(entry) || displayedIndex === index) && "text-muted-foreground",
                 )}
                 style={{ transform: `scaleX(${scale})` }}
               />
             </button>
           );
         })}
-
-        {displayedEntry && displayedIndex != null ? (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute left-12 w-72 -translate-y-1/2"
-            style={{ top: `${((displayedIndex + 0.5) / entries.length) * 100}%` }}
-          >
-            <Card
-              className="border-foreground/10 border ring-0"
-              size="sm"
-              key={displayedEntry.message.id}
-            >
-              <CardHeader className="gap-1">
-                <CardTitle className="truncate whitespace-nowrap">
-                  {truncateMessagePreview(
-                    displayedEntry.message.role === "user"
-                      ? getLastTextPart(displayedEntry.message) || "Empty message"
-                      : "Empty message",
-                  )}
-                </CardTitle>
-                <CardDescription className="line-clamp-4 leading-5">
-                  {displayedEntry.response ? (
-                    getLastTextPart(displayedEntry.response) || (
-                      <em>Message with tools or attachments</em>
-                    )
-                  ) : displayedEntry.message.role === "user" ? (
-                    <em>No response</em>
-                  ) : (
-                    getLastTextPart(displayedEntry.message) || (
-                      <em>Message with tools or attachments</em>
-                    )
-                  )}
-                </CardDescription>
-              </CardHeader>
-            </Card>
-          </div>
-        ) : null}
       </nav>
+      {displayedEntry && displayedIndex != null ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-12 w-72 -translate-y-1/2"
+          style={{ top: previewTop }}
+        >
+          <Card
+            className="border-foreground/10 border ring-0"
+            size="sm"
+            key={displayedEntry.message.id}
+          >
+            <CardHeader className="gap-1">
+              <CardTitle className="truncate whitespace-nowrap">
+                {truncateMessagePreview(
+                  displayedEntry.message.role === "user"
+                    ? getLastTextPart(displayedEntry.message) || "Empty message"
+                    : "Empty message",
+                )}
+              </CardTitle>
+              <CardDescription className="line-clamp-4 leading-5">
+                {displayedEntry.response ? (
+                  getLastTextPart(displayedEntry.response) || (
+                    <em>Message with tools or attachments</em>
+                  )
+                ) : displayedEntry.message.role === "user" ? (
+                  <em>No response</em>
+                ) : (
+                  getLastTextPart(displayedEntry.message) || (
+                    <em>Message with tools or attachments</em>
+                  )
+                )}
+              </CardDescription>
+            </CardHeader>
+          </Card>
+        </div>
+      ) : null}
     </div>
   );
 }

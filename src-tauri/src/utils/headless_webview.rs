@@ -1,12 +1,18 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
+use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 use tokio::sync::{Mutex, oneshot};
-use tokio::time::{Duration, sleep, timeout};
+use tokio::time::{Duration, Instant, sleep, timeout, timeout_at};
 
 type WebviewTimeoutHandleMap = Arc<Mutex<HashMap<String, tokio::task::JoinHandle<()>>>>;
 type WebviewChannelMap = Arc<Mutex<HashMap<String, oneshot::Sender<String>>>>;
+
+const CAPTURE_DEADLINE: Duration = Duration::from_millis(3000);
+const QUIET_MS: u128 = 1000;
+const PROFILE_IDENTIFIER: [u8; 16] =
+    uuid::uuid!("53d6f550-e3d8-4e22-81ee-23ea03efc39a").into_bytes();
 
 static WEBVIEW_TIMEOUTS: std::sync::LazyLock<WebviewTimeoutHandleMap> =
     std::sync::LazyLock::new(|| Arc::new(Mutex::new(HashMap::new())));
@@ -41,18 +47,33 @@ pub async fn create_fetch_webview(
     app: AppHandle,
     url: String,
     timeout_seconds: u64,
-) -> Result<String, String> {
+) -> Result<(String, oneshot::Receiver<()>), String> {
     let webview_id = generate_webview_id();
+    let (loaded_sender, loaded_receiver) = oneshot::channel::<()>();
+    let loaded_sender = std::sync::Mutex::new(Some(loaded_sender));
 
     let parsed_url = WebviewUrl::External(url.parse().map_err(|e| format!("Invalid URL: {}", e))?);
 
-    let _webview_window = WebviewWindowBuilder::new(&app, &webview_id, parsed_url)
+    let builder = WebviewWindowBuilder::new(&app, &webview_id, parsed_url)
         .title("URL Fetch Webview")
         .inner_size(1200.0, 800.0)
         .position(-9999.0, -9999.0)
         .resizable(false)
         .visible(false)
         .closable(false)
+        .profile_identifier(PROFILE_IDENTIFIER)
+        .on_page_load(move |_, payload| {
+            if matches!(payload.event(), PageLoadEvent::Finished)
+                && let Some(sender) = loaded_sender.lock().ok().and_then(|mut s| s.take())
+            {
+                let _ = sender.send(());
+            }
+        });
+
+    #[cfg(target_os = "windows")]
+    let builder = builder.on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny);
+
+    let _webview_window = builder
         .build()
         .map_err(|e| format!("Failed to create webview: {}", e))?;
 
@@ -74,41 +95,59 @@ pub async fn create_fetch_webview(
         timeouts.insert(webview_id.clone(), timeout_handle);
     }
 
-    Ok(webview_id)
+    Ok((webview_id, loaded_receiver))
 }
 
-pub async fn fetch_html_from_webview(
-    app: AppHandle,
-    webview_id: String,
-    timeout_seconds: u64,
-) -> Result<String, String> {
-    let webview = app
-        .get_webview_window(&webview_id)
-        .ok_or_else(|| format!("Webview '{}' not found", webview_id))?;
-
-    sleep(Duration::from_millis(3000)).await;
-
-    let (sender, receiver) = oneshot::channel::<String>();
-
-    {
-        let mut channels = WEBVIEW_CHANNELS.lock().await;
-        channels.insert(webview_id.clone(), sender);
-    }
-
-    // TODO: Allow waiting a custom delay before executing JavaScript (to allow dynamic content to load)
-    let js_code = format!(
+fn capture_script(webview_id: &str, quiet_ms: u128, budget_ms: u128) -> String {
+    format!(
         r#"
         (function() {{
             try {{
-                const handleDOMLoaded = () => {{
+                const capture = () => {{
                     const html = document.documentElement.outerHTML;
                     window.__TAURI_INTERNALS__.invoke('plugin:event|emit', {{
                         event: 'headless-webview-html',
                         payload: {{
-                            webviewId: '{}',
+                            webviewId: '{webview_id}',
                             html: html
                         }}
                     }}).catch(console.error);
+                }};
+
+                const handleDOMLoaded = () => {{
+                    if ({quiet_ms} === 0) {{
+                        capture();
+                        return;
+                    }}
+
+                    let quietTimer;
+                    let budgetTimer;
+                    const mutations = new MutationObserver(() => restart());
+                    const resources = window.PerformanceObserver
+                        ? new PerformanceObserver(() => restart())
+                        : null;
+                    const done = () => {{
+                        clearTimeout(quietTimer);
+                        clearTimeout(budgetTimer);
+                        mutations.disconnect();
+                        resources?.disconnect();
+                        capture();
+                    }};
+                    const restart = () => {{
+                        clearTimeout(quietTimer);
+                        quietTimer = setTimeout(done, {quiet_ms});
+                    }};
+
+                    mutations.observe(document.documentElement, {{
+                        childList: true,
+                        subtree: true,
+                        characterData: true
+                    }});
+                    try {{
+                        resources?.observe({{ type: 'resource' }});
+                    }} catch {{}}
+                    budgetTimer = setTimeout(done, {budget_ms});
+                    restart();
                 }};
 
                 if (document.readyState === 'loading') {{
@@ -120,18 +159,49 @@ pub async fn fetch_html_from_webview(
                 window.__TAURI_INTERNALS__.invoke('plugin:event|emit', {{
                     event: 'headless-webview-html',
                     payload: {{
-                        webviewId: '{}',
+                        webviewId: '{webview_id}',
                         html: 'Error: ' + error.message
                     }}
                 }}).catch(console.error);
             }}
         }})();
-    "#,
-        webview_id, webview_id
-    );
+    "#
+    )
+}
+
+pub async fn fetch_html_from_webview(
+    app: AppHandle,
+    webview_id: String,
+    timeout_seconds: u64,
+    page_loaded: oneshot::Receiver<()>,
+) -> Result<String, String> {
+    let webview = app
+        .get_webview_window(&webview_id)
+        .ok_or_else(|| format!("Webview '{}' not found", webview_id))?;
+
+    let deadline = Instant::now() + CAPTURE_DEADLINE;
+    let (sender, mut receiver) = oneshot::channel::<String>();
+
+    {
+        let mut channels = WEBVIEW_CHANNELS.lock().await;
+        channels.insert(webview_id.clone(), sender);
+    }
+
+    if matches!(timeout_at(deadline, page_loaded).await, Ok(Ok(()))) {
+        let budget_ms = deadline
+            .saturating_duration_since(Instant::now())
+            .as_millis();
+        webview
+            .eval(capture_script(&webview_id, QUIET_MS, budget_ms))
+            .map_err(|e| format!("Failed to execute JavaScript: {}", e))?;
+
+        if let Ok(result) = timeout_at(deadline, &mut receiver).await {
+            return result.map_err(|_| "Failed to receive HTML content".to_string());
+        }
+    }
 
     webview
-        .eval(&js_code)
+        .eval(capture_script(&webview_id, 0, 0))
         .map_err(|e| format!("Failed to execute JavaScript: {}", e))?;
 
     let result = timeout(Duration::from_secs(timeout_seconds), receiver)
@@ -167,21 +237,27 @@ pub async fn fetch_url_with_webview(
     url: String,
     timeout_seconds: u64,
 ) -> Result<WebviewFetchResult, String> {
-    let webview_id = match create_fetch_webview(app.clone(), url.clone(), timeout_seconds).await {
-        Ok(id) => id,
-        Err(e) => {
-            return Ok(WebviewFetchResult {
-                success: false,
-                content: None,
-                error: Some(e),
-                url,
-                title: None,
-            });
-        }
-    };
+    let (webview_id, page_loaded) =
+        match create_fetch_webview(app.clone(), url.clone(), timeout_seconds).await {
+            Ok(created) => created,
+            Err(e) => {
+                return Ok(WebviewFetchResult {
+                    success: false,
+                    content: None,
+                    error: Some(e),
+                    url,
+                    title: None,
+                });
+            }
+        };
 
-    let content_result =
-        fetch_html_from_webview(app.clone(), webview_id.clone(), timeout_seconds).await;
+    let content_result = fetch_html_from_webview(
+        app.clone(),
+        webview_id.clone(),
+        timeout_seconds,
+        page_loaded,
+    )
+    .await;
 
     let _ = close_webview(app, webview_id).await;
 

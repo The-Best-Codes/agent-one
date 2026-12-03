@@ -149,6 +149,18 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
     logger.verbose("CustomChatTransport system prompt updated");
   }
 
+  updateGetTools(
+    getTools: (options?: {
+      subAgentContext?: SubAgentExecutionContext;
+      toolBehavior?: ToolBehavior;
+      chatContext?: ChatToolsContext;
+      analyzeFile?: AnalyzeFileContext;
+    }) => Promise<ToolSet>,
+  ) {
+    this.getTools = getTools;
+    logger.verbose("CustomChatTransport tools updated");
+  }
+
   updateGetApiKeysLoadedPromise(getApiKeysLoadedPromise: () => Promise<void>) {
     this.getApiKeysLoadedPromise = getApiKeysLoadedPromise;
     logger.verbose("CustomChatTransport API keys loaded promise updated");

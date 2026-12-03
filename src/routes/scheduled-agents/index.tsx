@@ -285,7 +285,7 @@ export default function ScheduledAgentsRoute() {
       .then(setAgents)
       .catch((error) => {
         logger.error("Failed to load scheduled agents", error);
-        setErrorMessage(`Failed to load scheduled agents: ${String(error)}`);
+        setErrorMessage("Couldn't load your scheduled agents. Try reopening this page.");
       })
       .finally(() => setLoading(false));
   }, []);

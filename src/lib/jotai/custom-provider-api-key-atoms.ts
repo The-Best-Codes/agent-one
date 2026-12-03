@@ -42,8 +42,8 @@ export const setCustomProviderApiKeyAtom = atom(
 
 export const deleteCustomProviderApiKeyAtom = atom(null, async (get, set, providerId: string) => {
   const current = get(customProviderApiKeysAtom);
-  const { [providerId]: _removed, ...rest } = current;
-  void _removed;
+  const rest = { ...current };
+  delete rest[providerId];
   await set(baseAtom, rest);
   encryptedSyncManager.markDirty(`${SYNC_PREFIX}${providerId}`);
 });
@@ -53,8 +53,8 @@ encryptedSyncManager.registerSource({
   readAll: async () => getDefaultStore().get(baseAtom),
   write: async (providerId, apiKey) => {
     const store = getDefaultStore();
-    const { [providerId]: _removed, ...rest } = await store.get(baseAtom);
-    void _removed;
+    const rest = { ...(await store.get(baseAtom)) };
+    delete rest[providerId];
     await store.set(
       baseAtom,
       typeof apiKey === "string" && apiKey ? { ...rest, [providerId]: apiKey } : rest,

@@ -123,6 +123,10 @@ export function useChat(
   }, [getSystemPrompt, transport]);
 
   useEffect(() => {
+    transport.updateGetTools(getTools);
+  }, [getTools, transport]);
+
+  useEffect(() => {
     transport.updateGetApiKeysLoadedPromise(getApiKeysLoadedPromise);
     logger.verbose("Updated chat transport with new API keys loaded promise");
   }, [getApiKeysLoadedPromise, transport]);

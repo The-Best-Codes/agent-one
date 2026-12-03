@@ -100,8 +100,11 @@ function getChatSortTimestamp(chat: ChatListItem, chatSort: SettingValue<"CHAT_S
   return chat.createdAt ?? chat.updatedAt ?? 0;
 }
 
+const MAX_DATE_MS = 8.64e15;
+const monthGroups = new Map<number, { id: string; label: string }>();
+
 function getChatTimeGroup(timestamp: number, now: number): { id: string; label: string } {
-  if (!timestamp || Number.isNaN(new Date(timestamp).getTime())) {
+  if (!timestamp || !(Math.abs(timestamp) <= MAX_DATE_MS)) {
     return { id: "older", label: "Older" };
   }
 
@@ -117,12 +120,20 @@ function getChatTimeGroup(timestamp: number, now: number): { id: string; label: 
   }
 
   const date = new Date(timestamp);
-  const currentYear = new Date(now).getFullYear();
-  const label = new Intl.DateTimeFormat("en", {
-    month: "long",
-    ...(date.getFullYear() !== currentYear && { year: "numeric" }),
-  }).format(date);
-  return { id: `month-${date.getFullYear()}-${date.getMonth()}`, label };
+  const year = date.getFullYear();
+  const month = date.getMonth();
+  const showYear = year !== new Date(now).getFullYear();
+  const key = (year * 12 + month) * 2 + (showYear ? 1 : 0);
+  let group = monthGroups.get(key);
+  if (!group) {
+    const label = new Intl.DateTimeFormat("en", {
+      month: "long",
+      ...(showYear && { year: "numeric" }),
+    }).format(date);
+    group = { id: `month-${year}-${month}`, label };
+    monthGroups.set(key, group);
+  }
+  return group;
 }
 
 interface VirtualizedChatListProps {

@@ -33,6 +33,7 @@ import {
   TitleFallbackPhraseControl,
   TitleMaxOutputTokens,
   TitleMethodControl,
+  TitleModelControl,
 } from "@/components/settings-components/chat-titles";
 import { VirtualizationControl } from "@/components/settings-components/chat-virtualization";
 import { FileAnalysisModelsControl } from "@/components/settings-components/file-analysis";
@@ -83,6 +84,7 @@ import { TOOL_SETS, toolsEnabledAtom } from "@/components/settings-components/to
 import { PROVIDER_REGISTRY } from "@/lib/ai/providers/registry";
 import { TTS_PROVIDER_OPTIONS } from "@/lib/ai/tts";
 import { isComputerUseSupported } from "@/lib/computer-use";
+import { updatesManagedExternallyAtom } from "@/lib/jotai/atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 import { chatSyncAvailableAtom } from "@/lib/jotai/sync-atoms";
 import { debugModeEnabledAtom } from "@/lib/jotai/unsynced-local-atoms";
@@ -92,6 +94,8 @@ import type { SettingKey } from "@/lib/settings/definitions";
 const computerUseSupportedAtom = atom(() => isComputerUseSupported());
 
 const computerUsePermissionsVisibleAtom = atom(() => platform() === "macos");
+
+const updatesAutoInstallableAtom = atom((get) => !get(updatesManagedExternallyAtom));
 
 const computerUseEnabledAtom = toolsEnabledAtom(TOOL_SETS.computerUse);
 
@@ -492,6 +496,12 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             control: TitleMethodControl,
           },
           {
+            id: "title-model",
+            key: "TITLE_MODEL",
+            control: TitleModelControl,
+            visible: isAiTitleAtom,
+          },
+          {
             id: "title-max-output-tokens",
             label: "Max Output Tokens",
             description: "Maximum tokens available for AI title generation.",
@@ -570,7 +580,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
         ],
       },
       {
-        title: "Virtualization",
+        title: "Long Chats",
         items: [
           {
             id: "virtualize-chat-messages",
@@ -617,7 +627,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
         title: "Local",
         description:
           "Configure built-in local providers that can automatically discover models on startup.",
-        keywords: ["providers", "ollama", "lm studio", "offline"],
+        keywords: ["providers", "ollama", "lm studio", "llama", "llama.app", "offline"],
         size: "sm",
         render: LocalProviders,
       },
@@ -822,7 +832,15 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
         title: "App",
         searchDescription: "Check for updates, see your current version, and find what's new.",
         keywords: ["updates", "version", "release notes", "changelog", "download", "install"],
-        render: AppUpdates,
+        items: [
+          { id: "app-version", render: AppUpdates },
+          {
+            id: "auto-update",
+            key: "AUTO_UPDATE",
+            layout: "row",
+            visible: updatesAutoInstallableAtom,
+          },
+        ],
       },
       {
         id: "model-directory",

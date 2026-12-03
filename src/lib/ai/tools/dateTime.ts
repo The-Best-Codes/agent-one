@@ -7,10 +7,7 @@ export const createDateTimeTool = (config: DateTimeToolConfig) =>
   tool({
     description: `Get the current date and time${config.useUtc ? " in UTC" : " in local timezone"}`,
     inputSchema: z.object({}),
-    execute: async (input, { abortSignal }) => {
-      void input;
-      void abortSignal;
-
+    execute: async () => {
       const now = new Date();
 
       if (config.useUtc) {

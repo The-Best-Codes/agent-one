@@ -393,6 +393,12 @@ export const SETTINGS = {
       fallbackPhrase: "New chat",
     },
   }),
+  TITLE_MODEL: data<string>({
+    keywords: ["titles", "chat titles", "title generation", "model", "rename"],
+    label: "Title model",
+    description: "The model used to generate chat titles. Reset to use the chat's own model.",
+    default: "",
+  }),
   TTS: data<TtsSettings>({
     default: {
       provider: "",
@@ -438,36 +444,36 @@ export const SETTINGS = {
   MAX_TOOL_RESULT_CHARS: number({
     keywords: ["performance", "tool output", "limit", "lag"],
     ai: "write",
-    label: "Max Tool Result Characters",
-    description: "Maximum characters in tool results before switching to performant rendering.",
+    label: "Max Tool Result Length",
+    description:
+      "Maximum characters in tool results before showing them in a simpler, faster view.",
     default: 15000,
     min: 1000,
     max: 1000000,
   }),
   CHAT_VIRTUALIZATION_MODE: select({
-    keywords: ["performance", "lag", "long chats", "lazy loading", "speed"],
+    keywords: ["performance", "lag", "long chats", "lazy loading", "speed", "virtualization"],
     ai: "write",
-    label: "Virtualize Chat Messages",
+    label: "Speed Up Long Chats",
     description:
-      "Reduce rendering work for large chats while preserving the same chat UI behavior.",
+      "Only draw the messages you can see, so long chats stay fast. Chats look and work the same.",
     default: "threshold",
     options: { off: "Off", threshold: "On" },
   }),
   CHAT_VIRTUALIZATION_THRESHOLD: number({
     keywords: ["performance", "virtualization", "long chats", "limit"],
     ai: "write",
-    label: "Message Count Threshold",
-    description:
-      "Only enable chat virtualization when a conversation reaches at least this many messages.",
+    label: "Minimum Messages",
+    description: "Only speed up chats that have at least this many messages.",
     default: 20,
     min: 1,
     max: 100000,
   }),
   MCP_PARALLEL_LOAD_LIMIT: number({
-    keywords: ["extensions", "concurrency", "servers", "startup", "performance"],
+    keywords: ["extensions", "concurrency", "servers", "startup", "performance", "mcp"],
     ai: "write",
-    label: "MCP Parallel Load Limit",
-    description: "Maximum number of MCP servers loaded concurrently.",
+    label: "Extensions Loaded at Once",
+    description: "How many extensions AgentOne starts at the same time.",
     default: 8,
     min: 1,
     max: 64,
@@ -523,6 +529,12 @@ export const SETTINGS = {
     label: "Confirm before turning on YOLO mode",
     description:
       "Show a warning before switching tool behavior to YOLO, which runs tools without asking for your approval.",
+    default: true,
+  }),
+  AUTO_UPDATE: toggle({
+    keywords: ["updates", "auto update", "download", "install", "version"],
+    label: "Automatically download and install updates",
+    description: "Download new versions in the background and let you know when one is ready.",
     default: true,
   }),
   AUTO_MODE_MODEL: data<string>({

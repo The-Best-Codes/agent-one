@@ -1,4 +1,4 @@
-use htmd::{Element, HtmlToMarkdown, element_handler::Handlers};
+use htmd::{Element, HtmlToMarkdown, element_handler::Handlers, options::Options};
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -10,6 +10,11 @@ const SVG_PLACEHOLDER: &str = "[SVG Image]";
 
 pub fn convert_html_to_markdown(html: &str) -> Result<String, String> {
     let converter = HtmlToMarkdown::builder()
+        .options(Options {
+            bare_pre_as_code_block: true,
+            pad_table_cells: false,
+            ..Default::default()
+        })
         .skip_tags(vec!["script", "style", "link", "meta"])
         .add_handler(vec!["svg"], |_: &dyn Handlers, _: &Element| {
             Some(SVG_PLACEHOLDER.into())

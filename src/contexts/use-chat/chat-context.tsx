@@ -256,12 +256,14 @@ export const MultiChatProvider = ({ children }: { children: ReactNode }) => {
           }
           if (currentIndicator === "error") {
             const { [id]: _removed, ...rest } = prev;
+            // oxlint-disable-next-line typescript/no-meaningless-void-operator
             void _removed;
             return rest;
           }
           if (currentIndicator === "loading") {
             if (id === currentChatId) {
               const { [id]: _removed, ...rest } = prev;
+              // oxlint-disable-next-line typescript/no-meaningless-void-operator
               void _removed;
               return rest;
             }
@@ -280,6 +282,7 @@ export const MultiChatProvider = ({ children }: { children: ReactNode }) => {
         const currentIndicator = prev[currentChatId];
         if (currentIndicator === "unread") {
           const { [currentChatId]: _removed, ...rest } = prev;
+          // oxlint-disable-next-line typescript/no-meaningless-void-operator
           void _removed;
           return rest;
         }

@@ -47,3 +47,7 @@ tsconfig.node.tsbuildinfo
 
 # CLAUDE.md - use AGENTS.md instead
 CLAUDE.md
+
+# Agent docs - generate with `bun scripts/update-docs.js`
+/.agents/docs/*/*
+!/.agents/docs/*/metadata.json

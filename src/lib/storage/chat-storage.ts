@@ -415,9 +415,8 @@ export const chatStorage = {
     );
     const [missingFtsRow] = await d.select<{ count: number }[]>(
       `SELECT COUNT(*) as count
-       FROM chat_messages m
-       LEFT JOIN chat_fts f ON f.chat_id = m.id
-       WHERE f.chat_id IS NULL`,
+       FROM chat_messages
+       WHERE id NOT IN (SELECT chat_id FROM chat_fts WHERE chat_id IS NOT NULL)`,
       [],
     );
     const [staleFtsRow] = await d.select<{ count: number }[]>(
