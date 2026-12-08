@@ -61,7 +61,6 @@ const getCerebras = createOpenAICompatibleFactory("cerebras", "https://api.cereb
 const getChutes = createOpenAICompatibleFactory("chutes", "https://llm.chutes.ai/v1");
 const getCline = createOpenAICompatibleFactory("cline", "https://api.cline.bot/api/v1");
 const getCortecs = createOpenAICompatibleFactory("cortecs", "https://api.cortecs.ai/v1");
-const getCrof = createOpenAICompatibleFactory("crof", "https://crof.ai/v1");
 const getCrossmodel = createOpenAICompatibleFactory("crossmodel", "https://api.crossmodel.ai/v1");
 const getDaoxe = createOpenAICompatibleFactory("daoxe", "https://daoxe.com/v1");
 const getEdenai = createOpenAICompatibleFactory("edenai", "https://api.edenai.run/v3");
@@ -103,10 +102,12 @@ const getIoNet = createOpenAICompatibleFactory(
   "https://api.intelligence.io.solutions/api/v1",
 );
 const getJiekou = createOpenAICompatibleFactory("jiekou", "https://api.jiekou.ai/openai");
+const getKeln = createOpenAICompatibleFactory("keln", "https://api.keln.ai/v1");
 const getKenari = createOpenAICompatibleFactory("kenari", "https://kenari.id/v1");
 const getKilo = createOpenAICompatibleFactory("kilo", "https://api.kilo.ai/api/gateway");
 const getKiosapi = createOpenAICompatibleFactory("kiosapi", "https://kiosapi.com/v1");
 const getKosmik = createOpenAICompatibleFactory("kosmik", "https://api.koscompute.com/v1");
+const getKunavo = createOpenAICompatibleFactory("kunavo", "https://api.kunavo.com/v1");
 const getLiterouter = createOpenAICompatibleFactory("literouter", "https://api.literouter.com/v1");
 const getLlmGateway = createOpenAICompatibleFactory("llmgateway", "https://api.llmgateway.io/v1");
 const getLlmtech = createOpenAICompatibleFactory("llmtech", "https://api.llmtech.eu/v1");
@@ -122,6 +123,7 @@ const getModelScope = createOpenAICompatibleFactory(
   "modelscope",
   "https://api-inference.modelscope.cn/v1",
 );
+const getMorse = createOpenAICompatibleFactory("morse", "https://inference.trymorse.ai/v1");
 const getNaga = createOpenAICompatibleFactory("naga", "https://api.naga.ac/v1");
 const getNanoGpt = createOpenAICompatibleFactory("nano-gpt", "https://nano-gpt.com/api/v1");
 const getNararouter = createOpenAICompatibleFactory("nararouter", "https://router.bynara.id/v1");
@@ -134,6 +136,8 @@ const getNousPortal = createOpenAICompatibleFactory(
 );
 const getNovita = createOpenAICompatibleFactory("novita", "https://api.novita.ai/openai");
 const getNvidia = createOpenAICompatibleFactory("nvidia", "https://integrate.api.nvidia.com/v1");
+const getOathbreaker = createOpenAICompatibleFactory("oathbreaker", "https://oathbreaker.ai/v1");
+const getObscurifyAi = createOpenAICompatibleFactory("obscurify-ai", "https://obscurify.ai/v1");
 const getOfox = createOpenAICompatibleFactory("ofox", "https://api.ofox.ai/v1");
 const getOllamaCloud = createOpenAICompatibleFactory("ollama-cloud", "https://ollama.com/v1");
 const getOpencodeZen = createOpenAICompatibleFactory(
@@ -172,6 +176,7 @@ const getSynthetic = createOpenAICompatibleFactory(
   "synthetic",
   "https://api.synthetic.new/openai/v1",
 );
+const getTapix = createOpenAICompatibleFactory("tapix", "https://tapixai.com/v1");
 const getTetrate = createOpenAICompatibleFactory("tetrate", "https://api.router.tetrate.ai/v1/");
 const getTheGridAi = createOpenAICompatibleFactory("the-grid-ai", "https://api.thegrid.ai/v1");
 const getTinfoil = createOpenAICompatibleFactory("tinfoil", "https://inference.tinfoil.sh/v1");
@@ -441,20 +446,12 @@ export const PROVIDER_REGISTRY = [
     priority: 27,
   },
   {
-    id: "crof",
-    label: "CrofAI",
-    storageKey: "CROF_API_KEY",
-    envKey: "AGENT_ONE_CROF_API_KEY",
-    factory: getCrof as ProviderFactory,
-    priority: 28,
-  },
-  {
     id: "crossmodel",
     label: "CrossModel",
     storageKey: "CROSSMODEL_API_KEY",
     envKey: "AGENT_ONE_CROSSMODEL_API_KEY",
     factory: getCrossmodel as ProviderFactory,
-    priority: 29,
+    priority: 28,
   },
   {
     id: "daoxe",
@@ -462,7 +459,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "DAOXE_API_KEY",
     envKey: "AGENT_ONE_DAOXE_API_KEY",
     factory: getDaoxe as ProviderFactory,
-    priority: 30,
+    priority: 29,
   },
   {
     id: "deepinfra",
@@ -470,7 +467,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "DEEPINFRA_API_KEY",
     envKey: "AGENT_ONE_DEEPINFRA_API_KEY",
     factory: getDeepInfra as ProviderFactory,
-    priority: 31,
+    priority: 30,
   },
   {
     id: "deepseek",
@@ -478,7 +475,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "DEEPSEEK_API_KEY",
     envKey: "AGENT_ONE_DEEPSEEK_API_KEY",
     factory: getDeepSeek as ProviderFactory,
-    priority: 32,
+    priority: 31,
   },
   {
     id: "edenai",
@@ -486,7 +483,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "EDENAI_API_KEY",
     envKey: "AGENT_ONE_EDENAI_API_KEY",
     factory: getEdenai as ProviderFactory,
-    priority: 33,
+    priority: 32,
   },
   {
     id: "electronhub",
@@ -494,7 +491,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "ELECTRONHUB_API_KEY",
     envKey: "AGENT_ONE_ELECTRONHUB_API_KEY",
     factory: getElectronhub as ProviderFactory,
-    priority: 34,
+    priority: 33,
   },
   {
     id: "empiriolabs",
@@ -502,7 +499,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "EMPIRIOLABS_API_KEY",
     envKey: "AGENT_ONE_EMPIRIOLABS_API_KEY",
     factory: getEmpiriolabs as ProviderFactory,
-    priority: 35,
+    priority: 34,
   },
   {
     id: "engy",
@@ -510,7 +507,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "ENGY_API_KEY",
     envKey: "AGENT_ONE_ENGY_API_KEY",
     factory: getEngy as ProviderFactory,
-    priority: 36,
+    priority: 35,
   },
   {
     id: "fastino",
@@ -518,7 +515,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "FASTINO_API_KEY",
     envKey: "AGENT_ONE_FASTINO_API_KEY",
     factory: getFastino as ProviderFactory,
-    priority: 37,
+    priority: 36,
   },
   {
     id: "fastrouter",
@@ -526,7 +523,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "FASTROUTER_API_KEY",
     envKey: "AGENT_ONE_FASTROUTER_API_KEY",
     factory: getFastRouter as ProviderFactory,
-    priority: 38,
+    priority: 37,
   },
   {
     id: "fireworks-ai",
@@ -534,7 +531,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "FIREWORKS_API_KEY",
     envKey: "AGENT_ONE_FIREWORKS_API_KEY",
     factory: getFireworks as ProviderFactory,
-    priority: 39,
+    priority: 38,
   },
   {
     id: "friendli",
@@ -542,7 +539,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "FRIENDLI_TOKEN",
     envKey: "AGENT_ONE_FRIENDLI_TOKEN",
     factory: getFriendli as ProviderFactory,
-    priority: 40,
+    priority: 39,
   },
   {
     id: "github-copilot",
@@ -550,7 +547,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "GITHUB_TOKEN",
     envKey: "AGENT_ONE_GITHUB_TOKEN",
     factory: getGitHubCopilot as ProviderFactory,
-    priority: 41,
+    priority: 40,
   },
   {
     id: "google",
@@ -558,7 +555,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "GOOGLE_GENERATIVE_AI_API_KEY",
     envKey: "AGENT_ONE_GOOGLE_GENERATIVE_AI_API_KEY",
     factory: getGoogle as ProviderFactory,
-    priority: 42,
+    priority: 41,
   },
   {
     id: "groq",
@@ -566,7 +563,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "GROQ_API_KEY",
     envKey: "AGENT_ONE_GROQ_API_KEY",
     factory: getGroq as ProviderFactory,
-    priority: 43,
+    priority: 42,
   },
   {
     id: "helicone",
@@ -574,7 +571,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "HELICONE_API_KEY",
     envKey: "AGENT_ONE_HELICONE_API_KEY",
     factory: getHelicone as ProviderFactory,
-    priority: 44,
+    priority: 43,
   },
   {
     id: "huggingface",
@@ -582,7 +579,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "HF_TOKEN",
     envKey: "AGENT_ONE_HF_TOKEN",
     factory: getHuggingFace as ProviderFactory,
-    priority: 45,
+    priority: 44,
   },
   {
     id: "hyper",
@@ -590,7 +587,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "HYPER_API_KEY",
     envKey: "AGENT_ONE_HYPER_API_KEY",
     factory: getHyper as ProviderFactory,
-    priority: 46,
+    priority: 45,
   },
   {
     id: "impossibl",
@@ -598,7 +595,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "IMPOSSIBL_API_KEY",
     envKey: "AGENT_ONE_IMPOSSIBL_API_KEY",
     factory: getImpossibl as ProviderFactory,
-    priority: 47,
+    priority: 46,
   },
   {
     id: "inception",
@@ -606,7 +603,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "INCEPTION_API_KEY",
     envKey: "AGENT_ONE_INCEPTION_API_KEY",
     factory: getInception as ProviderFactory,
-    priority: 48,
+    priority: 47,
   },
   {
     id: "inceptron",
@@ -614,7 +611,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "INCEPTRON_API_KEY",
     envKey: "AGENT_ONE_INCEPTRON_API_KEY",
     factory: getInceptron as ProviderFactory,
-    priority: 49,
+    priority: 48,
   },
   {
     id: "inco",
@@ -622,7 +619,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "INCO_API_KEY",
     envKey: "AGENT_ONE_INCO_API_KEY",
     factory: getInco as ProviderFactory,
-    priority: 50,
+    priority: 49,
   },
   {
     id: "inference",
@@ -630,7 +627,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "INFERENCE_API_KEY",
     envKey: "AGENT_ONE_INFERENCE_API_KEY",
     factory: getInference as ProviderFactory,
-    priority: 51,
+    priority: 50,
   },
   {
     id: "io-net",
@@ -638,7 +635,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "IOINTELLIGENCE_API_KEY",
     envKey: "AGENT_ONE_IOINTELLIGENCE_API_KEY",
     factory: getIoNet as ProviderFactory,
-    priority: 52,
+    priority: 51,
   },
   {
     id: "jiekou",
@@ -646,6 +643,14 @@ export const PROVIDER_REGISTRY = [
     storageKey: "JIEKOU_API_KEY",
     envKey: "AGENT_ONE_JIEKOU_API_KEY",
     factory: getJiekou as ProviderFactory,
+    priority: 52,
+  },
+  {
+    id: "keln",
+    label: "Keln",
+    storageKey: "KELN_API_KEY",
+    envKey: "AGENT_ONE_KELN_API_KEY",
+    factory: getKeln as ProviderFactory,
     priority: 53,
   },
   {
@@ -681,12 +686,20 @@ export const PROVIDER_REGISTRY = [
     priority: 57,
   },
   {
+    id: "kunavo",
+    label: "Kunavo",
+    storageKey: "KUNAVO_API_KEY",
+    envKey: "AGENT_ONE_KUNAVO_API_KEY",
+    factory: getKunavo as ProviderFactory,
+    priority: 58,
+  },
+  {
     id: "literouter",
     label: "LiteRouter",
     storageKey: "LITEROUTER_API_KEY",
     envKey: "AGENT_ONE_LITEROUTER_API_KEY",
     factory: getLiterouter as ProviderFactory,
-    priority: 58,
+    priority: 59,
   },
   {
     id: "llmgateway",
@@ -694,7 +707,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "LLMGATEWAY_API_KEY",
     envKey: "AGENT_ONE_LLMGATEWAY_API_KEY",
     factory: getLlmGateway as ProviderFactory,
-    priority: 59,
+    priority: 60,
   },
   {
     id: "llmtech",
@@ -702,7 +715,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "LLMTECH_API_KEY",
     envKey: "AGENT_ONE_LLMTECH_API_KEY",
     factory: getLlmtech as ProviderFactory,
-    priority: 60,
+    priority: 61,
   },
   {
     id: "llmtr",
@@ -710,7 +723,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "LLMTR_API_KEY",
     envKey: "AGENT_ONE_LLMTR_API_KEY",
     factory: getLlmtr as ProviderFactory,
-    priority: 61,
+    priority: 62,
   },
   {
     id: "lowrouter",
@@ -718,7 +731,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "LOWROUTER_API_KEY",
     envKey: "AGENT_ONE_LOWROUTER_API_KEY",
     factory: getLowrouter as ProviderFactory,
-    priority: 62,
+    priority: 63,
   },
   {
     id: "meganova",
@@ -726,7 +739,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "MEGANOVA_API_KEY",
     envKey: "AGENT_ONE_MEGANOVA_API_KEY",
     factory: getMeganova as ProviderFactory,
-    priority: 63,
+    priority: 64,
   },
   {
     id: "meta",
@@ -734,7 +747,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "MUSE_API_KEY",
     envKey: "AGENT_ONE_MUSE_API_KEY",
     factory: getMeta as ProviderFactory,
-    priority: 64,
+    priority: 65,
   },
   {
     id: "mistral",
@@ -742,7 +755,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "MISTRAL_API_KEY",
     envKey: "AGENT_ONE_MISTRAL_API_KEY",
     factory: getMistral as ProviderFactory,
-    priority: 65,
+    priority: 66,
   },
   {
     id: "mixlayer",
@@ -750,7 +763,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "MIXLAYER_API_KEY",
     envKey: "AGENT_ONE_MIXLAYER_API_KEY",
     factory: getMixlayer as ProviderFactory,
-    priority: 66,
+    priority: 67,
   },
   {
     id: "mnn",
@@ -758,7 +771,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "MNN_API_KEY",
     envKey: "AGENT_ONE_MNN_API_KEY",
     factory: getMnn as ProviderFactory,
-    priority: 67,
+    priority: 68,
   },
   {
     id: "moark",
@@ -766,7 +779,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "MOARK_API_KEY",
     envKey: "AGENT_ONE_MOARK_API_KEY",
     factory: getMoark as ProviderFactory,
-    priority: 68,
+    priority: 69,
   },
   {
     id: "modelis",
@@ -774,7 +787,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "MODELIS_API_KEY",
     envKey: "AGENT_ONE_MODELIS_API_KEY",
     factory: getModelis as ProviderFactory,
-    priority: 69,
+    priority: 70,
   },
   {
     id: "modelscope",
@@ -782,7 +795,15 @@ export const PROVIDER_REGISTRY = [
     storageKey: "MODELSCOPE_API_KEY",
     envKey: "AGENT_ONE_MODELSCOPE_API_KEY",
     factory: getModelScope as ProviderFactory,
-    priority: 70,
+    priority: 71,
+  },
+  {
+    id: "morse",
+    label: "Morse",
+    storageKey: "MORSE_API_KEY",
+    envKey: "AGENT_ONE_MORSE_API_KEY",
+    factory: getMorse as ProviderFactory,
+    priority: 72,
   },
   {
     id: "naga",
@@ -790,7 +811,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "NAGA_API_KEY",
     envKey: "AGENT_ONE_NAGA_API_KEY",
     factory: getNaga as ProviderFactory,
-    priority: 71,
+    priority: 73,
   },
   {
     id: "nano-gpt",
@@ -798,7 +819,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "NANO_GPT_API_KEY",
     envKey: "AGENT_ONE_NANO_GPT_API_KEY",
     factory: getNanoGpt as ProviderFactory,
-    priority: 72,
+    priority: 74,
   },
   {
     id: "nararouter",
@@ -806,7 +827,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "NARAROUTER_API_KEY",
     envKey: "AGENT_ONE_NARAROUTER_API_KEY",
     factory: getNararouter as ProviderFactory,
-    priority: 73,
+    priority: 75,
   },
   {
     id: "nearai",
@@ -814,7 +835,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "NEARAI_API_KEY",
     envKey: "AGENT_ONE_NEARAI_API_KEY",
     factory: getNearAI as ProviderFactory,
-    priority: 74,
+    priority: 76,
   },
   {
     id: "nebius",
@@ -822,7 +843,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "NEBIUS_API_KEY",
     envKey: "AGENT_ONE_NEBIUS_API_KEY",
     factory: getNebius as ProviderFactory,
-    priority: 75,
+    priority: 77,
   },
   {
     id: "neuralwatt",
@@ -830,7 +851,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "NEURALWATT_API_KEY",
     envKey: "AGENT_ONE_NEURALWATT_API_KEY",
     factory: getNeuralwatt as ProviderFactory,
-    priority: 76,
+    priority: 78,
   },
   {
     id: "nous-portal",
@@ -838,7 +859,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "NOUS_PORTAL_API_KEY",
     envKey: "AGENT_ONE_NOUS_PORTAL_API_KEY",
     factory: getNousPortal as ProviderFactory,
-    priority: 77,
+    priority: 79,
   },
   {
     id: "novita",
@@ -846,7 +867,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "NOVITA_API_KEY",
     envKey: "AGENT_ONE_NOVITA_API_KEY",
     factory: getNovita as ProviderFactory,
-    priority: 78,
+    priority: 80,
   },
   {
     id: "nvidia",
@@ -854,7 +875,23 @@ export const PROVIDER_REGISTRY = [
     storageKey: "NVIDIA_API_KEY",
     envKey: "AGENT_ONE_NVIDIA_API_KEY",
     factory: getNvidia as ProviderFactory,
-    priority: 79,
+    priority: 81,
+  },
+  {
+    id: "oathbreaker",
+    label: "Oathbreaker AI",
+    storageKey: "OATHBREAKER_API_KEY",
+    envKey: "AGENT_ONE_OATHBREAKER_API_KEY",
+    factory: getOathbreaker as ProviderFactory,
+    priority: 82,
+  },
+  {
+    id: "obscurify-ai",
+    label: "Obscurify.ai",
+    storageKey: "OBSCURIFY_API_KEY",
+    envKey: "AGENT_ONE_OBSCURIFY_API_KEY",
+    factory: getObscurifyAi as ProviderFactory,
+    priority: 83,
   },
   {
     id: "ofox",
@@ -862,7 +899,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "OFOX_API_KEY",
     envKey: "AGENT_ONE_OFOX_API_KEY",
     factory: getOfox as ProviderFactory,
-    priority: 80,
+    priority: 84,
   },
   {
     id: "ollama-cloud",
@@ -870,7 +907,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "OLLAMA_CLOUD_API_KEY",
     envKey: "AGENT_ONE_OLLAMA_CLOUD_API_KEY",
     factory: getOllamaCloud as ProviderFactory,
-    priority: 81,
+    priority: 85,
   },
   {
     id: "openai",
@@ -878,7 +915,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "OPENAI_API_KEY",
     envKey: "AGENT_ONE_OPENAI_API_KEY",
     factory: getOpenAI as ProviderFactory,
-    priority: 82,
+    priority: 86,
   },
   {
     id: "opencode-zen",
@@ -886,7 +923,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "OPENCODE_ZEN_API_KEY",
     envKey: "AGENT_ONE_OPENCODE_ZEN_API_KEY",
     factory: getOpencodeZen as ProviderFactory,
-    priority: 83,
+    priority: 87,
   },
   {
     id: "openrouter",
@@ -894,7 +931,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "OPENROUTER_API_KEY",
     envKey: "AGENT_ONE_OPENROUTER_API_KEY",
     factory: getOpenRouter as ProviderFactory,
-    priority: 84,
+    priority: 88,
   },
   {
     id: "opper",
@@ -902,7 +939,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "OPPER_API_KEY",
     envKey: "AGENT_ONE_OPPER_API_KEY",
     factory: getOpper as ProviderFactory,
-    priority: 85,
+    priority: 89,
   },
   {
     id: "orcarouter",
@@ -910,7 +947,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "ORCAROUTER_API_KEY",
     envKey: "AGENT_ONE_ORCAROUTER_API_KEY",
     factory: getOrcaRouter as ProviderFactory,
-    priority: 86,
+    priority: 90,
   },
   {
     id: "ovhcloud",
@@ -918,7 +955,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "OVHCLOUD_API_KEY",
     envKey: "AGENT_ONE_OVHCLOUD_API_KEY",
     factory: getOvhcloud as ProviderFactory,
-    priority: 87,
+    priority: 91,
   },
   {
     id: "perplexity",
@@ -926,7 +963,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "PERPLEXITY_API_KEY",
     envKey: "AGENT_ONE_PERPLEXITY_API_KEY",
     factory: getPerplexity as ProviderFactory,
-    priority: 88,
+    priority: 92,
   },
   {
     id: "poe",
@@ -934,7 +971,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "POE_API_KEY",
     envKey: "AGENT_ONE_POE_API_KEY",
     factory: getPoe as ProviderFactory,
-    priority: 89,
+    priority: 93,
   },
   {
     id: "prime",
@@ -942,7 +979,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "PRIME_API_KEY",
     envKey: "AGENT_ONE_PRIME_API_KEY",
     factory: getPrime as ProviderFactory,
-    priority: 90,
+    priority: 94,
   },
   {
     id: "qihang-ai",
@@ -950,7 +987,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "QIHANG_API_KEY",
     envKey: "AGENT_ONE_QIHANG_API_KEY",
     factory: getQihangAi as ProviderFactory,
-    priority: 91,
+    priority: 95,
   },
   {
     id: "qiniu",
@@ -958,7 +995,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "QINIU_API_KEY",
     envKey: "AGENT_ONE_QINIU_API_KEY",
     factory: getQiniu as ProviderFactory,
-    priority: 92,
+    priority: 96,
   },
   {
     id: "quiver",
@@ -966,7 +1003,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "QUIVER_AI_API_KEY",
     envKey: "AGENT_ONE_QUIVER_AI_API_KEY",
     factory: getQuiver as ProviderFactory,
-    priority: 93,
+    priority: 97,
   },
   {
     id: "requesty",
@@ -974,7 +1011,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "REQUESTY_API_KEY",
     envKey: "AGENT_ONE_REQUESTY_API_KEY",
     factory: getRequesty as ProviderFactory,
-    priority: 94,
+    priority: 98,
   },
   {
     id: "routing-run",
@@ -982,7 +1019,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "ROUTING_RUN_API_KEY",
     envKey: "AGENT_ONE_ROUTING_RUN_API_KEY",
     factory: getRoutingRun as ProviderFactory,
-    priority: 95,
+    priority: 99,
   },
   {
     id: "sakana",
@@ -990,7 +1027,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "SAKANA_API_KEY",
     envKey: "AGENT_ONE_SAKANA_API_KEY",
     factory: getSakana as ProviderFactory,
-    priority: 96,
+    priority: 100,
   },
   {
     id: "sea-lion",
@@ -998,7 +1035,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "SEA_LION_API_KEY",
     envKey: "AGENT_ONE_SEA_LION_API_KEY",
     factory: getSeaLion as ProviderFactory,
-    priority: 97,
+    priority: 101,
   },
   {
     id: "sensenova-token-plan",
@@ -1006,7 +1043,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "SENSENOVA_API_KEY",
     envKey: "AGENT_ONE_SENSENOVA_API_KEY",
     factory: getSensenovaTokenPlan as ProviderFactory,
-    priority: 98,
+    priority: 102,
   },
   {
     id: "speka",
@@ -1014,7 +1051,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "SPEKA_API_KEY",
     envKey: "AGENT_ONE_SPEKA_API_KEY",
     factory: getSpeka as ProviderFactory,
-    priority: 99,
+    priority: 103,
   },
   {
     id: "standardcompute",
@@ -1022,7 +1059,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "STANDARDCOMPUTE_API_KEY",
     envKey: "AGENT_ONE_STANDARDCOMPUTE_API_KEY",
     factory: getStandardcompute as ProviderFactory,
-    priority: 100,
+    priority: 104,
   },
   {
     id: "synthetic",
@@ -1030,7 +1067,15 @@ export const PROVIDER_REGISTRY = [
     storageKey: "SYNTHETIC_API_KEY",
     envKey: "AGENT_ONE_SYNTHETIC_API_KEY",
     factory: getSynthetic as ProviderFactory,
-    priority: 101,
+    priority: 105,
+  },
+  {
+    id: "tapix",
+    label: "Tapix AI",
+    storageKey: "TAPIX_API_KEY",
+    envKey: "AGENT_ONE_TAPIX_API_KEY",
+    factory: getTapix as ProviderFactory,
+    priority: 106,
   },
   {
     id: "tetrate",
@@ -1038,7 +1083,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "TARS_API_KEY",
     envKey: "AGENT_ONE_TARS_API_KEY",
     factory: getTetrate as ProviderFactory,
-    priority: 102,
+    priority: 107,
   },
   {
     id: "the-grid-ai",
@@ -1046,7 +1091,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "THEGRID_API_KEY",
     envKey: "AGENT_ONE_THEGRID_API_KEY",
     factory: getTheGridAi as ProviderFactory,
-    priority: 103,
+    priority: 108,
   },
   {
     id: "tinfoil",
@@ -1054,7 +1099,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "TINFOIL_API_KEY",
     envKey: "AGENT_ONE_TINFOIL_API_KEY",
     factory: getTinfoil as ProviderFactory,
-    priority: 104,
+    priority: 109,
   },
   {
     id: "togetherai",
@@ -1062,7 +1107,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "TOGETHERAI_API_KEY",
     envKey: "AGENT_ONE_TOGETHERAI_API_KEY",
     factory: getTogetherAI as ProviderFactory,
-    priority: 105,
+    priority: 110,
   },
   {
     id: "tokenrouter",
@@ -1070,7 +1115,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "TOKENROUTER_API_KEY",
     envKey: "AGENT_ONE_TOKENROUTER_API_KEY",
     factory: getTokenRouter as ProviderFactory,
-    priority: 106,
+    priority: 111,
   },
   {
     id: "trustedrouter",
@@ -1078,7 +1123,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "TRUSTEDROUTER_API_KEY",
     envKey: "AGENT_ONE_TRUSTEDROUTER_API_KEY",
     factory: getTrustedrouter as ProviderFactory,
-    priority: 107,
+    priority: 112,
   },
   {
     id: "typhoon",
@@ -1086,7 +1131,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "TYPHOON_API_KEY",
     envKey: "AGENT_ONE_TYPHOON_API_KEY",
     factory: getTyphoon as ProviderFactory,
-    priority: 108,
+    priority: 113,
   },
   {
     id: "umans-ai",
@@ -1094,7 +1139,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "UMANS_AI_API_KEY",
     envKey: "AGENT_ONE_UMANS_AI_API_KEY",
     factory: getUmansAi as ProviderFactory,
-    priority: 109,
+    priority: 114,
   },
   {
     id: "unorouter",
@@ -1102,7 +1147,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "UNOROUTER_API_KEY",
     envKey: "AGENT_ONE_UNOROUTER_API_KEY",
     factory: getUnorouter as ProviderFactory,
-    priority: 110,
+    priority: 115,
   },
   {
     id: "vancine",
@@ -1110,7 +1155,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "VANCINE_API_KEY",
     envKey: "AGENT_ONE_VANCINE_API_KEY",
     factory: getVancine as ProviderFactory,
-    priority: 111,
+    priority: 116,
   },
   {
     id: "venice",
@@ -1118,7 +1163,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "VENICE_API_KEY",
     envKey: "AGENT_ONE_VENICE_API_KEY",
     factory: getVenice as ProviderFactory,
-    priority: 112,
+    priority: 117,
   },
   {
     id: "vercel",
@@ -1126,7 +1171,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "AI_GATEWAY_API_KEY",
     envKey: "AGENT_ONE_AI_GATEWAY_API_KEY",
     factory: getVercel as ProviderFactory,
-    priority: 113,
+    priority: 118,
   },
   {
     id: "vispark",
@@ -1134,7 +1179,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "VISPARK_LAB_API_KEY",
     envKey: "AGENT_ONE_VISPARK_LAB_API_KEY",
     factory: getVispark as ProviderFactory,
-    priority: 114,
+    priority: 119,
   },
   {
     id: "vivgrid",
@@ -1142,7 +1187,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "VIVGRID_API_KEY",
     envKey: "AGENT_ONE_VIVGRID_API_KEY",
     factory: getVivgrid as ProviderFactory,
-    priority: 115,
+    priority: 120,
   },
   {
     id: "void-ai",
@@ -1150,7 +1195,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "VOID_API_KEY",
     envKey: "AGENT_ONE_VOID_API_KEY",
     factory: getVoidAi as ProviderFactory,
-    priority: 116,
+    priority: 121,
   },
   {
     id: "vultr",
@@ -1158,7 +1203,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "VULTR_API_KEY",
     envKey: "AGENT_ONE_VULTR_API_KEY",
     factory: getVultr as ProviderFactory,
-    priority: 117,
+    priority: 122,
   },
   {
     id: "wafer-ai",
@@ -1166,7 +1211,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "WAFER_AI_API_KEY",
     envKey: "AGENT_ONE_WAFER_AI_API_KEY",
     factory: getWaferAI as ProviderFactory,
-    priority: 118,
+    priority: 123,
   },
   {
     id: "wandb",
@@ -1174,7 +1219,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "WANDB_API_KEY",
     envKey: "AGENT_ONE_WANDB_API_KEY",
     factory: getWandb as ProviderFactory,
-    priority: 119,
+    priority: 124,
   },
   {
     id: "xai",
@@ -1182,7 +1227,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "XAI_API_KEY",
     envKey: "AGENT_ONE_XAI_API_KEY",
     factory: getXai as ProviderFactory,
-    priority: 120,
+    priority: 125,
   },
   {
     id: "xiaomi",
@@ -1190,7 +1235,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "XIAOMI_API_KEY",
     envKey: "AGENT_ONE_XIAOMI_API_KEY",
     factory: getXiaomi as ProviderFactory,
-    priority: 121,
+    priority: 126,
   },
   {
     id: "xpersona",
@@ -1198,7 +1243,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "XPERSONA_API_KEY",
     envKey: "AGENT_ONE_XPERSONA_API_KEY",
     factory: getXpersona as ProviderFactory,
-    priority: 122,
+    priority: 127,
   },
   {
     id: "zai",
@@ -1206,7 +1251,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "ZAI_API_KEY",
     envKey: "AGENT_ONE_ZAI_API_KEY",
     factory: getZai as ProviderFactory,
-    priority: 123,
+    priority: 128,
   },
   {
     id: "zenifra",
@@ -1214,7 +1259,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "ZENIFRA_AI_KEY",
     envKey: "AGENT_ONE_ZENIFRA_AI_KEY",
     factory: getZenifra as ProviderFactory,
-    priority: 124,
+    priority: 129,
   },
   {
     id: "zenmux",
@@ -1222,7 +1267,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "ZENMUX_API_KEY",
     envKey: "AGENT_ONE_ZENMUX_API_KEY",
     factory: getZenmux as ProviderFactory,
-    priority: 125,
+    priority: 130,
   },
   {
     id: "zylo",
@@ -1230,7 +1275,7 @@ export const PROVIDER_REGISTRY = [
     storageKey: "ZYLO_API_KEY",
     envKey: "AGENT_ONE_ZYLO_API_KEY",
     factory: getZylo as ProviderFactory,
-    priority: 126,
+    priority: 131,
   },
 ] as const satisfies readonly ProviderDefinition[];
 
