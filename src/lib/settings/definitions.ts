@@ -402,6 +402,7 @@ export const SETTINGS = {
   TTS: data<TtsSettings>({
     default: {
       provider: "",
+      splitting: { mode: "sentence", maxChunkLength: 400, prefetchCount: 2 },
       openai: { model: "gpt-4o-mini-tts", voice: "alloy", speed: 1, instructions: "" },
       elevenlabs: {
         model: "eleven_v3",

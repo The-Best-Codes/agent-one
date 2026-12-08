@@ -5,7 +5,12 @@ import { createOpenAI, type OpenAISpeechModelOptions } from "@ai-sdk/openai";
 import { generateSpeech } from "ai";
 
 import { providerFetch } from "@/lib/ai/providers/provider-fetch";
-import type { TtsProviderId, TtsSettings } from "@/lib/settings/types";
+import type {
+  TtsProviderId,
+  TtsSettings,
+  TtsSplitMode,
+  TtsSplitSettings,
+} from "@/lib/settings/types";
 
 type LegacyTtsSettings = Partial<TtsSettings> & {
   model?: string;
@@ -107,6 +112,102 @@ export const TTS_PROVIDER_OPTIONS = [
   voices: readonly string[];
 }>;
 
+export const TTS_SPLIT_MODE_OPTIONS = [
+  { id: "off", label: "Off" },
+  { id: "sentence", label: "By sentence" },
+  { id: "paragraph", label: "By paragraph" },
+] as const satisfies ReadonlyArray<{ id: TtsSplitMode; label: string }>;
+
+export const TTS_SPLIT_MAX_CHUNK_LENGTH = { min: 50, max: 4000, default: 400 };
+const TTS_SPLIT_FIRST_CHUNK_LENGTH = 120;
+export const TTS_SPLIT_PREFETCH_COUNT = { min: 1, max: 5, default: 2 };
+
+function clampInteger(value: unknown, range: { min: number; max: number; default: number }) {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return range.default;
+  }
+  return Math.min(range.max, Math.max(range.min, Math.round(value)));
+}
+
+function normalizeTtsSplitSettings(
+  settings: Partial<TtsSplitSettings> | undefined,
+): TtsSplitSettings {
+  return {
+    mode: TTS_SPLIT_MODE_OPTIONS.some((option) => option.id === settings?.mode)
+      ? (settings?.mode as TtsSplitMode)
+      : "sentence",
+    maxChunkLength: clampInteger(settings?.maxChunkLength, TTS_SPLIT_MAX_CHUNK_LENGTH),
+    prefetchCount: clampInteger(settings?.prefetchCount, TTS_SPLIT_PREFETCH_COUNT),
+  };
+}
+
+function segmentSentences(text: string): string[] {
+  if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
+    const segmenter = new Intl.Segmenter(undefined, {
+      granularity: "sentence",
+    });
+    return Array.from(segmenter.segment(text), (segment) => segment.segment);
+  }
+  return text.match(/[^.!?\n]+(?:[.!?]+|\n+|$)\s*/g) ?? [text];
+}
+
+function hardSplit(text: string, maxLength: number): string[] {
+  const pieces: string[] = [];
+  let rest = text.trim();
+  while (rest.length > maxLength) {
+    const window = rest.slice(0, maxLength + 1);
+    const breakAt = Math.max(
+      window.lastIndexOf(", "),
+      window.lastIndexOf("; "),
+      window.lastIndexOf(": "),
+    );
+    const cut = breakAt > maxLength / 3 ? breakAt + 1 : window.lastIndexOf(" ");
+    const end = cut > 0 ? cut : maxLength;
+    pieces.push(rest.slice(0, end).trim());
+    rest = rest.slice(end).trim();
+  }
+  if (rest) {
+    pieces.push(rest);
+  }
+  return pieces;
+}
+
+export function splitTtsText(text: string, splitting: TtsSplitSettings): string[] {
+  const trimmed = text.trim();
+  if (!trimmed) {
+    return [];
+  }
+  if (splitting.mode === "off") {
+    return [trimmed];
+  }
+
+  const units = (
+    splitting.mode === "paragraph" ? trimmed.split(/\n\s*\n/) : segmentSentences(trimmed)
+  )
+    .map((unit) => unit.trim())
+    .filter(Boolean)
+    .flatMap((unit) => hardSplit(unit, splitting.maxChunkLength));
+
+  const separator = splitting.mode === "paragraph" ? "\n\n" : " ";
+  const firstChunkLength = Math.min(splitting.maxChunkLength, TTS_SPLIT_FIRST_CHUNK_LENGTH);
+  const chunks: string[] = [];
+  let current = "";
+  for (const unit of units) {
+    const limit = chunks.length === 0 ? firstChunkLength : splitting.maxChunkLength;
+    const joined = current ? `${current}${separator}${unit}` : unit;
+    if (joined.length > limit && current) {
+      chunks.push(current);
+      current = unit;
+    } else {
+      current = joined;
+    }
+  }
+  if (current) {
+    chunks.push(current);
+  }
+  return chunks;
+}
+
 export function getDefaultTtsModel(provider: TtsProviderId): string {
   return TTS_PROVIDER_OPTIONS.find((option) => option.id === provider)?.models[0] ?? "";
 }
@@ -134,6 +235,7 @@ export function normalizeTtsSettings(settings: LegacyTtsSettings | undefined): T
 
   return {
     provider,
+    splitting: normalizeTtsSplitSettings(settings?.splitting),
     openai: {
       model:
         settings?.openai?.model?.trim() || settings?.model?.trim() || getDefaultTtsModel("openai"),

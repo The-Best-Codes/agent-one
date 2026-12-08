@@ -15,7 +15,13 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+  FieldSeparator,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -29,7 +35,14 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { modelDirectoryStatusAtom } from "@/lib/ai/models/model-directory";
 import { hasEnvKey, PROVIDER_REGISTRY } from "@/lib/ai/providers/registry";
-import { TTS_PROVIDER_OPTIONS, getSelectedTtsModel, normalizeTtsSettings } from "@/lib/ai/tts";
+import {
+  TTS_PROVIDER_OPTIONS,
+  TTS_SPLIT_MAX_CHUNK_LENGTH,
+  TTS_SPLIT_MODE_OPTIONS,
+  TTS_SPLIT_PREFETCH_COUNT,
+  getSelectedTtsModel,
+  normalizeTtsSettings,
+} from "@/lib/ai/tts";
 import { apiKeyAtomFamily } from "@/lib/jotai/api-key-atoms";
 import {
   deleteCustomProviderApiKeyAtom,
@@ -47,6 +60,7 @@ import {
   localProviderSearchItemsAtom,
 } from "@/lib/jotai/local-provider-atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
+import type { TtsSplitMode } from "@/lib/settings/types";
 
 import { AddProviderDropdown } from "./add-provider-dropdown";
 import {
@@ -672,6 +686,85 @@ export function TtsProviders() {
                 placeholder="Optional, for example: warm, calm, and conversational"
               />
             </Field>
+          </>
+        ) : null}
+
+        {ttsSettings.provider ? (
+          <>
+            <FieldSeparator />
+            <Field>
+              <FieldLabel htmlFor="tts-split-mode">Split Long Responses</FieldLabel>
+              <Select
+                value={ttsSettings.splitting.mode}
+                onValueChange={(value) =>
+                  updateTtsSettings({
+                    splitting: {
+                      ...ttsSettings.splitting,
+                      mode: value as TtsSplitMode,
+                    },
+                  })
+                }
+              >
+                <SelectTrigger id="tts-split-mode" className="w-full md:max-w-96">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {TTS_SPLIT_MODE_OPTIONS.map((option) => (
+                      <SelectItem key={option.id} value={option.id}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+              <FieldDescription>
+                Start talking after the first part is ready instead of waiting for the whole
+                response. Off reads everything in one go, which can take a while for long replies.
+              </FieldDescription>
+            </Field>
+            {ttsSettings.splitting.mode !== "off" ? (
+              <div className="grid gap-4 md:grid-cols-2">
+                <Field>
+                  <FieldLabel htmlFor="tts-split-max-length">Max Part Length</FieldLabel>
+                  <NumberInput
+                    id="tts-split-max-length"
+                    integer
+                    min={TTS_SPLIT_MAX_CHUNK_LENGTH.min}
+                    max={TTS_SPLIT_MAX_CHUNK_LENGTH.max}
+                    step="50"
+                    value={ttsSettings.splitting.maxChunkLength}
+                    onValueChange={(maxChunkLength) =>
+                      updateTtsSettings({
+                        splitting: { ...ttsSettings.splitting, maxChunkLength },
+                      })
+                    }
+                  />
+                  <FieldDescription>
+                    Characters per part. Short sentences are grouped up to this length.
+                  </FieldDescription>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="tts-split-prefetch">Parts to Prepare Ahead</FieldLabel>
+                  <NumberInput
+                    id="tts-split-prefetch"
+                    integer
+                    min={TTS_SPLIT_PREFETCH_COUNT.min}
+                    max={TTS_SPLIT_PREFETCH_COUNT.max}
+                    step="1"
+                    value={ttsSettings.splitting.prefetchCount}
+                    onValueChange={(prefetchCount) =>
+                      updateTtsSettings({
+                        splitting: { ...ttsSettings.splitting, prefetchCount },
+                      })
+                    }
+                  />
+                  <FieldDescription>
+                    Higher means fewer pauses between parts, but more requests at once.
+                  </FieldDescription>
+                </Field>
+              </div>
+            ) : null}
           </>
         ) : null}
       </FieldGroup>

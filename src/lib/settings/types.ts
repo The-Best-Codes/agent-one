@@ -62,8 +62,17 @@ export interface TtsGoogleSettings {
   instructions: string;
 }
 
+export type TtsSplitMode = "off" | "sentence" | "paragraph";
+
+export interface TtsSplitSettings {
+  mode: TtsSplitMode;
+  maxChunkLength: number;
+  prefetchCount: number;
+}
+
 export interface TtsSettings {
   provider: TtsProviderId | "";
+  splitting: TtsSplitSettings;
   openai: TtsOpenAISettings;
   elevenlabs: TtsElevenLabsSettings;
   hume: TtsHumeSettings;
