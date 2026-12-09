@@ -15,36 +15,41 @@ function supportsBlockBinding(modelId: string) {
   return BLOCK_BINDING_MODEL_PREFIXES.some((prefix) => modelId.startsWith(prefix));
 }
 
-export function getAnthropic(apiKey: string, headers?: Record<string, string>) {
-  const provider = createAnthropic({
-    apiKey: apiKey || "unset",
-    fetch: providerFetch,
-    headers,
-  });
+export function createAnthropicFactory(baseURL?: string) {
+  return (apiKey: string, headers?: Record<string, string>) => {
+    const provider = createAnthropic({
+      apiKey: apiKey || "unset",
+      baseURL,
+      fetch: providerFetch,
+      headers,
+    });
 
-  return {
-    languageModel: (modelId: string) => {
-      const model = provider.languageModel(modelId);
+    return {
+      languageModel: (modelId: string) => {
+        const model = provider.languageModel(modelId);
 
-      if (!supportsBlockBinding(modelId)) {
-        return model;
-      }
+        if (!supportsBlockBinding(modelId)) {
+          return model;
+        }
 
-      return wrapLanguageModel({
-        model,
-        middleware: defaultSettingsMiddleware({
-          settings: {
-            providerOptions: {
-              anthropic: {
-                thinking: {
-                  type: "adaptive",
-                  blockBinding: { prefixMismatchBehavior: "drop_block" },
-                },
-              } satisfies AnthropicLanguageModelOptions,
+        return wrapLanguageModel({
+          model,
+          middleware: defaultSettingsMiddleware({
+            settings: {
+              providerOptions: {
+                anthropic: {
+                  thinking: {
+                    type: "adaptive",
+                    blockBinding: { prefixMismatchBehavior: "drop_block" },
+                  },
+                } satisfies AnthropicLanguageModelOptions,
+              },
             },
-          },
-        }),
-      });
-    },
+          }),
+        });
+      },
+    };
   };
 }
+
+export const getAnthropic = createAnthropicFactory();
