@@ -82,7 +82,7 @@ import {
 import { ToolsIntro } from "@/components/settings-components/tools/tools-intro";
 import { TOOL_SETS, toolsEnabledAtom } from "@/components/settings-components/tools/tools-metadata";
 import { PROVIDER_REGISTRY } from "@/lib/ai/providers/registry";
-import { TTS_PROVIDER_OPTIONS } from "@/lib/ai/tts";
+import { SYSTEM_TTS_OPTION, TTS_PROVIDER_OPTIONS } from "@/lib/ai/tts";
 import { isComputerUseSupported } from "@/lib/computer-use";
 import { updatesManagedExternallyAtom } from "@/lib/jotai/atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
@@ -648,7 +648,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
         keywords: ["providers", "tts", "voice", "read aloud", "speech"],
         size: "sm",
         render: TtsProviders,
-        searchEntries: TTS_PROVIDER_OPTIONS.map((provider) => ({
+        searchEntries: [SYSTEM_TTS_OPTION, ...TTS_PROVIDER_OPTIONS].map((provider) => ({
           id: "tts-providers",
           label: `${provider.label} Text-to-Speech`,
           keywords: ["tts", "voice"],

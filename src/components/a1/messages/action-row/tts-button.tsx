@@ -3,7 +3,13 @@ import { useAtom, useAtomValue } from "jotai";
 
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { generateTtsAudio, normalizeTtsSettings, splitTtsText } from "@/lib/ai/tts";
+import {
+  generateTtsAudio,
+  normalizeTtsSettings,
+  speakWithSystemVoice,
+  splitTtsText,
+  SYSTEM_TTS_OPTION,
+} from "@/lib/ai/tts";
 import { apiKeyAtomFamily } from "@/lib/jotai/api-key-atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 import { ttsPlaybackControllerAtom, ttsPlaybackStateAtom } from "@/lib/jotai/tts-atoms";
@@ -27,7 +33,6 @@ export function TtsButton({
   const apiKeys = {
     openai: useAtomValue(apiKeyAtomFamily("tts-openai")),
     elevenlabs: useAtomValue(apiKeyAtomFamily("tts-elevenlabs")),
-    hume: useAtomValue(apiKeyAtomFamily("tts-hume")),
     google: useAtomValue(apiKeyAtomFamily("tts-google")),
   };
   const ttsSettings = normalizeTtsSettings(rawTtsSettings);
@@ -55,6 +60,34 @@ export function TtsButton({
 
     const abortController = new AbortController();
     const { signal } = abortController;
+
+    const fail = (error: unknown) => {
+      setController(null);
+      logger.error("Error generating speech:", error);
+      setTtsState({ status: "error", messageId });
+      window.setTimeout(() => setTtsState({ status: "idle", messageId: null }), 1500);
+    };
+
+    if (ttsSettings.provider === SYSTEM_TTS_OPTION.id) {
+      setController({ stop: () => abortController.abort() });
+      setTtsState({ status: "loading", messageId });
+      try {
+        await speakWithSystemVoice(chunks, ttsSettings.system, signal, () =>
+          setTtsState({ status: "playing", messageId }),
+        );
+        if (signal.aborted) {
+          return;
+        }
+        setController(null);
+        setTtsState({ status: "idle", messageId: null });
+      } catch (error) {
+        if (!signal.aborted) {
+          abortController.abort();
+          fail(error);
+        }
+      }
+      return;
+    }
     const audio = new Audio();
     let objectUrl: string | null = null;
 
@@ -75,7 +108,6 @@ export function TtsButton({
     const keys = {
       openai: apiKeys.openai,
       elevenlabs: apiKeys.elevenlabs,
-      hume: apiKeys.hume,
       google: apiKeys.google,
     };
     const requests: Array<ReturnType<typeof generateTtsAudio>> = [];
@@ -147,10 +179,7 @@ export function TtsButton({
 
       abortController.abort();
       cleanup();
-      setController(null);
-      logger.error("Error generating speech:", error);
-      setTtsState({ status: "error", messageId });
-      window.setTimeout(() => setTtsState({ status: "idle", messageId: null }), 1500);
+      fail(error);
     }
   };
 

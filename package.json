@@ -26,7 +26,6 @@
     "@ai-sdk/gateway": "^4.0.160",
     "@ai-sdk/google": "^4.0.130",
     "@ai-sdk/groq": "^4.0.90",
-    "@ai-sdk/hume": "^3.0.87",
     "@ai-sdk/mcp": "^2.0.108",
     "@ai-sdk/mistral": "^4.0.93",
     "@ai-sdk/openai": "^4.0.127",

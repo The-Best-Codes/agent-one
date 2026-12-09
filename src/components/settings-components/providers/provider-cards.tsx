@@ -1,6 +1,6 @@
 import { IconInfoCircle, IconPlugConnected } from "@tabler/icons-react";
 import { useAtomValue, useSetAtom } from "jotai";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { SecretInput } from "@/components/a1/input/secret-input";
 import { SearchInput } from "@/components/a1/search-input";
@@ -36,6 +36,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { modelDirectoryStatusAtom } from "@/lib/ai/models/model-directory";
 import { hasEnvKey, PROVIDER_REGISTRY } from "@/lib/ai/providers/registry";
 import {
+  isSystemTtsAvailable,
+  SYSTEM_TTS_OPTION,
+  SYSTEM_TTS_PITCH,
+  SYSTEM_TTS_RATE,
   TTS_PROVIDER_OPTIONS,
   TTS_SPLIT_MAX_CHUNK_LENGTH,
   TTS_SPLIT_MODE_OPTIONS,
@@ -60,7 +64,7 @@ import {
   localProviderSearchItemsAtom,
 } from "@/lib/jotai/local-provider-atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
-import type { TtsSplitMode } from "@/lib/settings/types";
+import type { TtsSettings, TtsSplitMode } from "@/lib/settings/types";
 
 import { AddProviderDropdown } from "./add-provider-dropdown";
 import {
@@ -258,12 +262,110 @@ export function CustomProviders() {
   );
 }
 
+const SYSTEM_DEFAULT_VOICE = "__system-default__";
+
+function useSystemVoices() {
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() =>
+    isSystemTtsAvailable() ? window.speechSynthesis.getVoices() : [],
+  );
+
+  useEffect(() => {
+    if (!isSystemTtsAvailable()) {
+      return;
+    }
+    const synth = window.speechSynthesis;
+    const update = () => setVoices(synth.getVoices());
+    update();
+    synth.addEventListener("voiceschanged", update);
+    return () => synth.removeEventListener("voiceschanged", update);
+  }, []);
+
+  return useMemo(() => {
+    const language = navigator.language.split("-")[0].toLowerCase();
+    const rank = (voice: SpeechSynthesisVoice) =>
+      voice.lang.toLowerCase().split(/[-_]/)[0] === language ? 0 : 1;
+    return [...voices].sort(
+      (a, b) => rank(a) - rank(b) || a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name),
+    );
+  }, [voices]);
+}
+
+function SystemTtsFields({
+  settings,
+  onChange,
+}: {
+  settings: TtsSettings["system"];
+  onChange: (system: TtsSettings["system"]) => void;
+}) {
+  const voices = useSystemVoices();
+
+  return (
+    <>
+      <Field>
+        <FieldLabel htmlFor="tts-system-voice">Voice</FieldLabel>
+        <Select
+          value={settings.voice || SYSTEM_DEFAULT_VOICE}
+          onValueChange={(voice) =>
+            onChange({
+              ...settings,
+              voice: voice === SYSTEM_DEFAULT_VOICE ? "" : voice,
+            })
+          }
+        >
+          <SelectTrigger id="tts-system-voice" className="w-full md:max-w-96">
+            <SelectValue placeholder="Choose a voice" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              <SelectItem value={SYSTEM_DEFAULT_VOICE}>System default</SelectItem>
+              {settings.voice && !voices.some((voice) => voice.voiceURI === settings.voice) ? (
+                <SelectItem value={settings.voice}>{settings.voice}</SelectItem>
+              ) : null}
+              {voices.map((voice) => (
+                <SelectItem key={voice.voiceURI} value={voice.voiceURI}>
+                  {voice.name} ({voice.lang})
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+        <FieldDescription>
+          Uses the voices installed on this device. Works offline and needs no API key.
+        </FieldDescription>
+      </Field>
+      <div className="grid gap-4 md:grid-cols-2">
+        <Field>
+          <FieldLabel htmlFor="tts-system-rate">Speech Rate</FieldLabel>
+          <NumberInput
+            id="tts-system-rate"
+            min={SYSTEM_TTS_RATE.min}
+            max={SYSTEM_TTS_RATE.max}
+            step="0.05"
+            value={settings.rate}
+            onValueChange={(rate) => onChange({ ...settings, rate })}
+          />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="tts-system-pitch">Pitch</FieldLabel>
+          <NumberInput
+            id="tts-system-pitch"
+            min={SYSTEM_TTS_PITCH.min}
+            max={SYSTEM_TTS_PITCH.max}
+            step="0.05"
+            value={settings.pitch}
+            onValueChange={(pitch) => onChange({ ...settings, pitch })}
+          />
+        </Field>
+      </div>
+    </>
+  );
+}
+
 export function TtsProviders() {
   const rawTtsSettings = useAtomValue(settingAtoms.TTS);
   const setTtsSettings = useSetAtom(settingAtoms.TTS);
   const setOpenAiTtsApiKey = useSetAtom(apiKeyAtomFamily("tts-openai"));
   const setElevenLabsTtsApiKey = useSetAtom(apiKeyAtomFamily("tts-elevenlabs"));
-  const setHumeTtsApiKey = useSetAtom(apiKeyAtomFamily("tts-hume"));
   const setGoogleTtsApiKey = useSetAtom(apiKeyAtomFamily("tts-google"));
   const ttsSettings = normalizeTtsSettings(rawTtsSettings);
   const selectedTtsProvider = TTS_PROVIDER_OPTIONS.find(
@@ -272,7 +374,6 @@ export function TtsProviders() {
   const selectedTtsModel = getSelectedTtsModel(ttsSettings);
   const openAiTtsApiKey = useAtomValue(apiKeyAtomFamily("tts-openai"));
   const elevenLabsTtsApiKey = useAtomValue(apiKeyAtomFamily("tts-elevenlabs"));
-  const humeTtsApiKey = useAtomValue(apiKeyAtomFamily("tts-hume"));
   const googleTtsApiKey = useAtomValue(apiKeyAtomFamily("tts-google"));
 
   const updateTtsSettings = (updates: Partial<typeof ttsSettings>) => {
@@ -290,7 +391,7 @@ export function TtsProviders() {
           <Select
             value={ttsSettings.provider}
             onValueChange={(value) => {
-              const provider = value as (typeof TTS_PROVIDER_OPTIONS)[number]["id"];
+              const provider = value as TtsSettings["provider"];
 
               updateTtsSettings({
                 provider,
@@ -302,6 +403,9 @@ export function TtsProviders() {
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
+                {isSystemTtsAvailable() || ttsSettings.provider === SYSTEM_TTS_OPTION.id ? (
+                  <SelectItem value={SYSTEM_TTS_OPTION.id}>{SYSTEM_TTS_OPTION.label}</SelectItem>
+                ) : null}
                 {TTS_PROVIDER_OPTIONS.map((provider) => (
                   <SelectItem key={provider.id} value={provider.id}>
                     {provider.label}
@@ -315,45 +419,48 @@ export function TtsProviders() {
           </FieldDescription>
         </Field>
 
-        <Field>
-          <FieldLabel htmlFor="tts-model">Voice Model</FieldLabel>
-          <Select
-            value={selectedTtsModel}
-            onValueChange={(model) => {
-              if (ttsSettings.provider === "openai") {
-                updateTtsSettings({
-                  openai: { ...ttsSettings.openai, model },
-                });
-              } else if (ttsSettings.provider === "elevenlabs") {
-                updateTtsSettings({
-                  elevenlabs: { ...ttsSettings.elevenlabs, model },
-                });
-              } else if (ttsSettings.provider === "hume") {
-                updateTtsSettings({
-                  hume: { ...ttsSettings.hume, model },
-                });
-              } else if (ttsSettings.provider === "google") {
-                updateTtsSettings({
-                  google: { ...ttsSettings.google, model },
-                });
-              }
-            }}
-            disabled={!selectedTtsProvider}
-          >
-            <SelectTrigger id="tts-model" className="w-full md:max-w-96">
-              <SelectValue placeholder="Choose a voice model" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {(selectedTtsProvider?.models ?? []).map((model) => (
-                  <SelectItem key={model} value={model}>
-                    {model}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </Field>
+        {ttsSettings.provider === SYSTEM_TTS_OPTION.id ? (
+          <SystemTtsFields
+            settings={ttsSettings.system}
+            onChange={(system) => updateTtsSettings({ system })}
+          />
+        ) : (
+          <Field>
+            <FieldLabel htmlFor="tts-model">Voice Model</FieldLabel>
+            <Select
+              value={selectedTtsModel}
+              onValueChange={(model) => {
+                if (ttsSettings.provider === "openai") {
+                  updateTtsSettings({
+                    openai: { ...ttsSettings.openai, model },
+                  });
+                } else if (ttsSettings.provider === "elevenlabs") {
+                  updateTtsSettings({
+                    elevenlabs: { ...ttsSettings.elevenlabs, model },
+                  });
+                } else if (ttsSettings.provider === "google") {
+                  updateTtsSettings({
+                    google: { ...ttsSettings.google, model },
+                  });
+                }
+              }}
+              disabled={!selectedTtsProvider}
+            >
+              <SelectTrigger id="tts-model" className="w-full md:max-w-96">
+                <SelectValue placeholder="Choose a voice model" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {(selectedTtsProvider?.models ?? []).map((model) => (
+                    <SelectItem key={model} value={model}>
+                      {model}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </Field>
+        )}
 
         {ttsSettings.provider === "openai" ? (
           <Field>
@@ -376,19 +483,6 @@ export function TtsProviders() {
               value={elevenLabsTtsApiKey}
               onChange={setElevenLabsTtsApiKey}
               placeholder="Enter your ElevenLabs API key"
-              showSaveCancel
-            />
-          </Field>
-        ) : null}
-
-        {ttsSettings.provider === "hume" ? (
-          <Field>
-            <FieldLabel htmlFor="tts-hume-api-key">API Key</FieldLabel>
-            <SecretInput
-              id="tts-hume-api-key"
-              value={humeTtsApiKey}
-              onChange={setHumeTtsApiKey}
-              placeholder="Enter your Hume API key"
               showSaveCancel
             />
           </Field>
@@ -591,47 +685,6 @@ export function TtsProviders() {
           </>
         ) : null}
 
-        {ttsSettings.provider === "hume" ? (
-          <>
-            <Field>
-              <FieldLabel htmlFor="tts-hume-voice">Voice ID</FieldLabel>
-              <Input
-                id="tts-hume-voice"
-                value={ttsSettings.hume.voice}
-                onChange={(event) =>
-                  updateTtsSettings({
-                    hume: { ...ttsSettings.hume, voice: event.target.value },
-                  })
-                }
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="tts-hume-speed">Speech Rate</FieldLabel>
-              <NumberInput
-                id="tts-hume-speed"
-                step="0.05"
-                value={ttsSettings.hume.speed}
-                onValueChange={(speed) =>
-                  updateTtsSettings({ hume: { ...ttsSettings.hume, speed } })
-                }
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="tts-hume-instructions">How It Should Sound</FieldLabel>
-              <Textarea
-                id="tts-hume-instructions"
-                value={ttsSettings.hume.instructions}
-                onChange={(event) =>
-                  updateTtsSettings({
-                    hume: { ...ttsSettings.hume, instructions: event.target.value },
-                  })
-                }
-                placeholder="Optional, for example: upbeat and friendly"
-              />
-            </Field>
-          </>
-        ) : null}
-
         {ttsSettings.provider === "google" ? (
           <>
             <Field>
@@ -744,25 +797,27 @@ export function TtsProviders() {
                     Characters per part. Short sentences are grouped up to this length.
                   </FieldDescription>
                 </Field>
-                <Field>
-                  <FieldLabel htmlFor="tts-split-prefetch">Parts to Prepare Ahead</FieldLabel>
-                  <NumberInput
-                    id="tts-split-prefetch"
-                    integer
-                    min={TTS_SPLIT_PREFETCH_COUNT.min}
-                    max={TTS_SPLIT_PREFETCH_COUNT.max}
-                    step="1"
-                    value={ttsSettings.splitting.prefetchCount}
-                    onValueChange={(prefetchCount) =>
-                      updateTtsSettings({
-                        splitting: { ...ttsSettings.splitting, prefetchCount },
-                      })
-                    }
-                  />
-                  <FieldDescription>
-                    Higher means fewer pauses between parts, but more requests at once.
-                  </FieldDescription>
-                </Field>
+                {ttsSettings.provider !== SYSTEM_TTS_OPTION.id ? (
+                  <Field>
+                    <FieldLabel htmlFor="tts-split-prefetch">Parts to Prepare Ahead</FieldLabel>
+                    <NumberInput
+                      id="tts-split-prefetch"
+                      integer
+                      min={TTS_SPLIT_PREFETCH_COUNT.min}
+                      max={TTS_SPLIT_PREFETCH_COUNT.max}
+                      step="1"
+                      value={ttsSettings.splitting.prefetchCount}
+                      onValueChange={(prefetchCount) =>
+                        updateTtsSettings({
+                          splitting: { ...ttsSettings.splitting, prefetchCount },
+                        })
+                      }
+                    />
+                    <FieldDescription>
+                      Higher means fewer pauses between parts, but more requests at once.
+                    </FieldDescription>
+                  </Field>
+                ) : null}
               </div>
             ) : null}
           </>

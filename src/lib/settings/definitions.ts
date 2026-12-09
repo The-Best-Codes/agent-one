@@ -405,7 +405,7 @@ export const SETTINGS = {
       splitting: { mode: "sentence", maxChunkLength: 400, prefetchCount: 2 },
       openai: { model: "gpt-4o-mini-tts", voice: "alloy", speed: 1, instructions: "" },
       elevenlabs: {
-        model: "eleven_v3",
+        model: "eleven_v4",
         voice: "21m00Tcm4TlvDq8ikWAM",
         speed: 1,
         languageCode: "",
@@ -415,13 +415,8 @@ export const SETTINGS = {
         useSpeakerBoost: false,
         applyTextNormalization: "auto",
       },
-      hume: {
-        model: "default",
-        voice: "d8ab67c6-953d-4bd8-9370-8fa53a0f1453",
-        speed: 1,
-        instructions: "",
-      },
       google: { model: "gemini-3.8-flash-tts", voice: "Kore", speed: 1, instructions: "" },
+      system: { voice: "", rate: 1, pitch: 1 },
     },
   }),
   MAX_MESSAGE_LENGTH: number({
