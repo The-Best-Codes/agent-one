@@ -4,6 +4,7 @@ import { atom } from "jotai";
 import { atomFamily } from "jotai-family";
 import { useMemo } from "react";
 
+import defaultModels from "@/assets/default-models.json";
 import { useApiKeys } from "@/contexts/use-api-keys/api-keys-hooks";
 import { useWebAuth } from "@/contexts/use-web-auth/web-auth-hooks";
 import {
@@ -104,22 +105,9 @@ export function getReasoningEffort(modelConfig: ModelConfig): ReasoningEffort | 
 
 export const DEFAULT_CHAT_MODEL_ID = "groq-moonshotai/kimi-k2-instruct-0905";
 
-const PREFERRED_MODELS_BY_PROVIDER: Partial<Record<ProviderId, string[]>> = {
-  "agent-one": ["agent-one-auto"],
-  openrouter: ["openrouter-x-ai/grok-4.1-fast"],
-  groq: ["groq-moonshotai/kimi-k2-instruct-0905"],
-  google: ["google-gemini-2.5-flash"],
-  cerebras: ["cerebras-zai-glm-4.7"],
-  openai: ["openai-gpt-5.2-chat-latest"],
-  anthropic: ["anthropic-claude-sonnet-4-6"],
-  mistral: ["mistral-devstral-medium-2507"],
-  deepseek: ["deepseek-deepseek-chat"],
-  xai: ["xai-grok-4-1-fast"],
-  cohere: ["cohere-command-a-reasoning-08-2025"],
-  deepinfra: ["deepinfra-moonshotai/Kimi-K2.5"],
-  perplexity: ["perplexity-sonar-deep-research"],
-  togetherai: ["togetherai-moonshotai/Kimi-K2.5"],
-  "fireworks-ai": ["fireworks-ai-accounts/fireworks/models/kimi-k2p5"],
+const PREFERRED_MODEL_BY_PROVIDER: Partial<Record<string, string>> = {
+  ...defaultModels.defaults,
+  ...defaultModels.pinned,
 };
 
 function getProviderModels(
@@ -353,12 +341,12 @@ export function useModelCatalog() {
           continue;
         }
 
-        const preferredModels = PREFERRED_MODELS_BY_PROVIDER[providerId] || [];
-        for (const preferredId of preferredModels) {
-          const model = getChatModelById(preferredId);
-          if (model) {
-            return model;
-          }
+        const preferredModelId = PREFERRED_MODEL_BY_PROVIDER[providerId];
+        const preferredModel = preferredModelId
+          ? getChatModelById(`${providerId}-${preferredModelId}`)
+          : undefined;
+        if (preferredModel) {
+          return preferredModel;
         }
 
         const firstModelFromProvider = AVAILABLE_ENABLED_CHAT_MODELS.find((model) =>

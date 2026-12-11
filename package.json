@@ -14,7 +14,8 @@
     "typecheck": "tsc --version && tsc -b --incremental --noEmit",
     "fmt": "oxfmt --write . && cd src-tauri && cargo fmt",
     "fmt:check": "oxfmt --check . && cd src-tauri && cargo fmt --check",
-    "spellcheck": "cspell --gitignore ."
+    "spellcheck": "cspell --gitignore .",
+    "update-default-models": "node scripts/update-default-models.js"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.113",
