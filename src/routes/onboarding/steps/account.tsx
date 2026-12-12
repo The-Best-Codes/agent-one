@@ -39,11 +39,12 @@ interface AccountStepProps {
 }
 
 export function AccountStep({ onSignedIn, onContinueWithoutAccount }: AccountStepProps) {
-  const { user, isLoading, isSigningIn } = useWebAuth();
+  const { user, isLoading, isSigningIn, startSignIn } = useWebAuth();
   const [view, setView] = useState<"account" | "byok">("account");
   const [isExiting, setIsExiting] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const hasEnabledProvider = useAtomValue(hasEnabledProviderAtom);
+  const isSignedOut = !user && !isLoading && !isSigningIn;
 
   const handleViewChange = (newView: "account" | "byok") => {
     setIsExiting(true);
@@ -138,9 +139,20 @@ export function AccountStep({ onSignedIn, onContinueWithoutAccount }: AccountSte
         </div>
 
         <div className="flex flex-col gap-4">
-          <div className="border-border rounded-md border p-4">
-            <AuthStatusDisplay />
-          </div>
+          {isSignedOut ? (
+            <div className="flex flex-col gap-2">
+              <Button size="lg" onClick={() => void startSignIn("sign-up")}>
+                Sign up
+              </Button>
+              <Button size="lg" variant="outline" onClick={() => void startSignIn("sign-in")}>
+                I already have an account
+              </Button>
+            </div>
+          ) : (
+            <div className="border-border rounded-md border p-4">
+              <AuthStatusDisplay />
+            </div>
+          )}
 
           {user ? (
             <Button size="lg" onClick={() => exitThen(onSignedIn)} disabled={isSubmitting}>
@@ -148,17 +160,11 @@ export function AccountStep({ onSignedIn, onContinueWithoutAccount }: AccountSte
               <IconArrowRight data-icon="inline-end" />
             </Button>
           ) : (
-            !isLoading &&
-            !isSigningIn && (
-              <>
-                <p className="text-muted-foreground text-center text-sm">
-                  Don&apos;t have an account? Click Sign in to create one.
-                </p>
-                <Button variant="link" onClick={() => handleViewChange("byok")}>
-                  I want to use my own API keys instead
-                  <IconArrowRight data-icon="inline-end" />
-                </Button>
-              </>
+            isSignedOut && (
+              <Button variant="link" onClick={() => handleViewChange("byok")}>
+                I want to use my own API keys instead
+                <IconArrowRight data-icon="inline-end" />
+              </Button>
             )
           )}
         </div>

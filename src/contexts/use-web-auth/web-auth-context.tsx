@@ -12,6 +12,7 @@ import { encryptedSyncManager } from "@/lib/sync/encrypted-sync-manager";
 import { settingsSyncManager } from "@/lib/sync/settings-sync-manager";
 
 import {
+  type AuthIntent,
   type CustomerState,
   type DeviceFlowState,
   getActivePaidSubscription,
@@ -23,6 +24,12 @@ const logger = getLogger(import.meta.url);
 
 const TOKEN_KEY = "agent-one-web-auth-token";
 const DEVICE_GRANT_TYPE = "urn:ietf:params:oauth:grant-type:device_code" as const;
+
+function getAuthUrl(verificationUri: string, intent: AuthIntent): string {
+  const url = new URL(verificationUri);
+  const redirectTo = url.pathname + url.search;
+  return `${url.origin}/${intent}?redirectTo=${encodeURIComponent(redirectTo)}`;
+}
 
 export const WebAuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const setAgentOneApiKey = useSetAtom(getApiKeyBaseAtom("agent-one"));
@@ -226,43 +233,46 @@ export const WebAuthProvider: React.FC<{ children: ReactNode }> = ({ children })
     [fetchSession],
   );
 
-  const startSignIn = useCallback(async () => {
-    cancelledRef.current = false;
-    setIsSigningIn(true);
-    stopPolling();
+  const startSignIn = useCallback(
+    async (intent: AuthIntent = "sign-in") => {
+      cancelledRef.current = false;
+      setIsSigningIn(true);
+      stopPolling();
 
-    try {
-      const { data, error } = await authClient.device.code({
-        client_id: CLIENT_ID,
-      });
+      try {
+        const { data, error } = await authClient.device.code({
+          client_id: CLIENT_ID,
+        });
 
-      if (error || !data) {
-        logger.error("Failed to request device code:", error);
+        if (error || !data) {
+          logger.error("Failed to request device code:", error);
+          setIsSigningIn(false);
+          return;
+        }
+
+        const interval = data.interval ?? 5;
+        const expiresAt = Date.now() + (data.expires_in ?? 1800) * 1000;
+
+        const authUrl = getAuthUrl(data.verification_uri_complete || data.verification_uri, intent);
+
+        setDeviceFlow({
+          userCode: data.user_code,
+          authUrl,
+          deviceCode: data.device_code,
+          expiresAt,
+          interval,
+        });
+
+        await openUrl(authUrl);
+
+        pollForToken(data.device_code, interval, expiresAt);
+      } catch (error) {
+        logger.error("Failed to start device sign-in:", error);
         setIsSigningIn(false);
-        return;
       }
-
-      const interval = data.interval ?? 5;
-      const expiresAt = Date.now() + (data.expires_in ?? 1800) * 1000;
-
-      setDeviceFlow({
-        userCode: data.user_code,
-        verificationUri: data.verification_uri,
-        verificationUriComplete: data.verification_uri_complete,
-        deviceCode: data.device_code,
-        expiresAt,
-        interval,
-      });
-
-      const url = data.verification_uri_complete || data.verification_uri;
-      await openUrl(url);
-
-      pollForToken(data.device_code, interval, expiresAt);
-    } catch (error) {
-      logger.error("Failed to start device sign-in:", error);
-      setIsSigningIn(false);
-    }
-  }, [stopPolling, pollForToken]);
+    },
+    [stopPolling, pollForToken],
+  );
 
   const cancelSignIn = useCallback(() => {
     cancelledRef.current = true;
