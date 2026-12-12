@@ -1,8 +1,8 @@
-import type { ToolSet } from "ai";
+import { toolSearch, type ToolSet } from "ai";
 import { useAtom } from "jotai";
 import React, { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import type { ToolBehavior } from "@/hooks/ai/use-model-catalog";
+import type { ToolBehavior, ToolSearchMode } from "@/hooks/ai/use-model-catalog";
 import {
   createCreateFileTool,
   createDateTimeTool,
@@ -48,6 +48,7 @@ import {
 import { clearMcpOAuthCredentials, dismissMcpLoginToasts } from "@/lib/ai/tools/mcp/oauth";
 import type { ChatToolsContext } from "@/lib/ai/tools/readChat";
 import type { SubAgentExecutionContext } from "@/lib/ai/tools/subAgent";
+import { TOOL_SEARCH_TOOL_NAME } from "@/lib/ai/tools/toolSearch";
 import { isComputerUseSupported } from "@/lib/computer-use";
 import { mcpAuthStatesAtom, mcpServerLoadStatesAtom, mcpServersAtom } from "@/lib/jotai/mcp-atoms";
 import type { McpServerToolInfo } from "@/lib/jotai/mcp-atoms";
@@ -64,6 +65,7 @@ export interface ToolsContextType {
   getTools: (options?: {
     subAgentContext?: SubAgentExecutionContext;
     toolBehavior?: ToolBehavior;
+    toolSearch?: ToolSearchMode;
     chatContext?: ChatToolsContext;
     analyzeFile?: AnalyzeFileContext;
   }) => Promise<ToolSet>;
@@ -486,6 +488,7 @@ export const ToolsProvider: React.FC<ToolsProviderProps> = ({ children }) => {
     async (options?: {
       subAgentContext?: SubAgentExecutionContext;
       toolBehavior?: ToolBehavior;
+      toolSearch?: ToolSearchMode;
       chatContext?: ChatToolsContext;
       analyzeFile?: AnalyzeFileContext;
     }): Promise<ToolSet> => {
@@ -614,17 +617,36 @@ export const ToolsProvider: React.FC<ToolsProviderProps> = ({ children }) => {
         await loadingPromiseRef.current;
       }
 
+      const toolSearchMode = options?.toolSearch ?? "off";
+      const deferredTools =
+        toolSearchMode === "all"
+          ? { ...filteredStaticTools, ...mcpToolsRef.current }
+          : toolSearchMode === "extensions"
+            ? mcpToolsRef.current
+            : {};
+      const hasDeferredTools = Object.keys(deferredTools).length > 0;
+
       let tools: ToolSet = {
         ...filteredStaticTools,
         ...mcpToolsRef.current,
+        ...Object.fromEntries(
+          Object.entries(deferredTools).map(([name, tool]) => [
+            name,
+            { ...tool, deferLoading: true },
+          ]),
+        ),
         ...(Object.keys(mcpToolsRef.current).length > 0 && {
           describeNextTool: createDescribeNextToolTool(),
+        }),
+        ...(hasDeferredTools && {
+          [TOOL_SEARCH_TOOL_NAME]: toolSearch({ maxResults: 10 }),
         }),
       };
 
       if (options?.toolBehavior === "ask" || options?.toolBehavior === "yolo") {
         tools = applyApprovalConfigToTools(tools, options.toolBehavior === "ask", {
           describeNextTool: false,
+          [TOOL_SEARCH_TOOL_NAME]: false,
         });
       }
 

@@ -67,11 +67,16 @@ export const REASONING_EFFORTS = [
 
 export type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
 
+export const TOOL_SEARCH_MODES = ["off", "extensions", "all"] as const;
+
+export type ToolSearchMode = (typeof TOOL_SEARCH_MODES)[number];
+
 export interface ModelConfig {
   temperature?: number;
   maxTokens?: number;
   maxSteps?: number;
   toolCallConcurrency?: number;
+  toolSearch?: ToolSearchMode;
   topP?: number;
   topK?: number;
   frequencyPenalty?: number;
@@ -87,6 +92,7 @@ export const DEFAULT_MODEL_CONFIG: ModelConfig = {
   maxTokens: undefined,
   maxSteps: undefined,
   toolCallConcurrency: undefined,
+  toolSearch: undefined,
   topP: undefined,
   topK: undefined,
   frequencyPenalty: undefined,
@@ -108,6 +114,10 @@ export function getToolCallConcurrency(modelConfig: ModelConfig): number {
   return typeof concurrency === "number" && Number.isInteger(concurrency) && concurrency >= 1
     ? concurrency
     : DEFAULT_TOOL_CALL_CONCURRENCY;
+}
+
+export function getToolSearchMode(modelConfig: ModelConfig): ToolSearchMode {
+  return TOOL_SEARCH_MODES.find((mode) => mode === modelConfig.toolSearch) ?? "off";
 }
 
 export function getReasoningEffort(modelConfig: ModelConfig): ReasoningEffort | undefined {

@@ -21,8 +21,10 @@ import {
   getReasoningEffort,
   getToolCallConcurrency,
   getToolBehavior,
+  getToolSearchMode,
   type ModelConfig,
   type ToolBehavior,
+  type ToolSearchMode,
 } from "@/hooks/ai/use-model-catalog";
 import {
   addMessageTokenUsage,
@@ -51,6 +53,7 @@ import { toolApproval } from "@/lib/ai/tools/approval";
 import { createAutoModeApproval } from "@/lib/ai/tools/auto-mode";
 import type { ChatToolsContext } from "@/lib/ai/tools/readChat";
 import type { SubAgentExecutionContext } from "@/lib/ai/tools/subAgent";
+import { loadToolsUsedInMessages } from "@/lib/ai/tools/toolSearch";
 import { FILE_KINDS, type FileKind } from "@/lib/attachments";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 import { getLogger } from "@/lib/logger";
@@ -71,6 +74,7 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
   private getTools: (options?: {
     subAgentContext?: SubAgentExecutionContext;
     toolBehavior?: ToolBehavior;
+    toolSearch?: ToolSearchMode;
     chatContext?: ChatToolsContext;
     analyzeFile?: AnalyzeFileContext;
   }) => Promise<ToolSet>;
@@ -87,6 +91,7 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
     getTools: (options?: {
       subAgentContext?: SubAgentExecutionContext;
       toolBehavior?: ToolBehavior;
+      toolSearch?: ToolSearchMode;
       chatContext?: ChatToolsContext;
       analyzeFile?: AnalyzeFileContext;
     }) => Promise<ToolSet>,
@@ -154,6 +159,7 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
     getTools: (options?: {
       subAgentContext?: SubAgentExecutionContext;
       toolBehavior?: ToolBehavior;
+      toolSearch?: ToolSearchMode;
       chatContext?: ChatToolsContext;
       analyzeFile?: AnalyzeFileContext;
     }) => Promise<ToolSet>,
@@ -217,6 +223,7 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
     const basePrompt = this.getSystemPrompt(project);
     const systemPrompt = agentsSection ? `${basePrompt}\n\n${agentsSection}` : basePrompt;
     const toolBehavior = getToolBehavior(modelConfig);
+    const toolSearch = getToolSearchMode(modelConfig);
     const mcpAppContextInstructions = this.getMcpAppModelContextInstructions();
     const instructions = mcpAppContextInstructions
       ? `${systemPrompt}\n\n${mcpAppContextInstructions}`
@@ -258,19 +265,28 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
       modelConfig,
       systemPrompt,
       extractReasoningEnabled,
-      getTools: () => this.getTools({ subAgentContext, toolBehavior, chatContext, analyzeFile }),
+      getTools: () =>
+        this.getTools({ subAgentContext, toolBehavior, toolSearch, chatContext, analyzeFile }),
       createToolApproval:
         toolBehavior === "auto"
           ? (abortSignal) => createAutoApproval(abortSignal, { contextMessages: messages })
           : undefined,
     };
+    const { compaction: existingCompaction, messages: uncompactedMessages } =
+      getMessagesAfterCompaction(options.messages);
     const tools =
       toolBehavior === "disable"
         ? {}
-        : await this.getTools({ subAgentContext, toolBehavior, chatContext, analyzeFile });
-
-    const { compaction: existingCompaction, messages: uncompactedMessages } =
-      getMessagesAfterCompaction(options.messages);
+        : loadToolsUsedInMessages(
+            await this.getTools({
+              subAgentContext,
+              toolBehavior,
+              toolSearch,
+              chatContext,
+              analyzeFile,
+            }),
+            uncompactedMessages,
+          );
     const convertedMessages = await convertToModelMessages(uncompactedMessages, { tools });
     const messages = existingCompaction?.data.summary
       ? withCompactionSummary(existingCompaction.data.summary, convertedMessages)

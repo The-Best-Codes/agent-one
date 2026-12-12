@@ -39,7 +39,9 @@ import {
   DEFAULT_TOOL_CALL_CONCURRENCY,
   getReasoningEffort,
   getToolBehavior,
+  getToolSearchMode,
   type ReasoningEffort,
+  type ToolSearchMode,
   type ToolBehavior,
 } from "@/hooks/ai/use-model-catalog";
 import { usePendingToolApproval } from "@/hooks/use-pending-tool-approval";
@@ -91,6 +93,12 @@ const TOOL_BEHAVIORS: { value: ToolBehavior; label: string; description: string 
     label: "No tools",
     description: "Do not make any tools available to the model.",
   },
+];
+
+const TOOL_SEARCH_OPTIONS: { value: ToolSearchMode; label: string }[] = [
+  { value: "off", label: "Off" },
+  { value: "extensions", label: "Extensions only" },
+  { value: "all", label: "All tools" },
 ];
 
 const DEFAULT_REASONING_EFFORT = "default";
@@ -297,6 +305,8 @@ export const ChatModelConfig = ({
   const effectiveOpen = disabled ? false : open;
   const toolBehavior = getToolBehavior(currentModelConfig);
   const selectedBehavior = TOOL_BEHAVIORS.find((behavior) => behavior.value === toolBehavior);
+  const toolSearch = getToolSearchMode(currentModelConfig);
+  const selectedToolSearch = TOOL_SEARCH_OPTIONS.find((option) => option.value === toolSearch);
   const reasoningEffort = getReasoningEffort(currentModelConfig);
   const compactionThreshold = getCompactionThreshold(currentModelConfig);
   const selectedReasoningEffort = REASONING_EFFORT_OPTIONS.find(
@@ -340,6 +350,10 @@ export const ChatModelConfig = ({
   const handleYoloConfirm = (dontShowAgain: boolean) => {
     if (dontShowAgain) setConfirmYoloMode(false);
     setToolBehavior("yolo");
+  };
+
+  const handleToolSearchChange = (value: ToolSearchMode) => {
+    setModelConfig({ ...configRef.current, toolSearch: value === "off" ? undefined : value });
   };
 
   const handleReasoningEffortChange = (value: string) => {
@@ -417,6 +431,7 @@ export const ChatModelConfig = ({
       maxTokens: DEFAULT_MODEL_CONFIG.maxTokens,
       maxSteps: DEFAULT_MODEL_CONFIG.maxSteps,
       toolCallConcurrency: DEFAULT_MODEL_CONFIG.toolCallConcurrency,
+      toolSearch: DEFAULT_MODEL_CONFIG.toolSearch,
       topP: DEFAULT_MODEL_CONFIG.topP,
       topK: DEFAULT_MODEL_CONFIG.topK,
       frequencyPenalty: DEFAULT_MODEL_CONFIG.frequencyPenalty,
@@ -439,6 +454,7 @@ export const ChatModelConfig = ({
     currentModelConfig.presencePenalty === DEFAULT_MODEL_CONFIG.presencePenalty &&
     currentModelConfig.seed === DEFAULT_MODEL_CONFIG.seed &&
     toolBehavior === DEFAULT_MODEL_CONFIG.toolBehavior &&
+    toolSearch === getToolSearchMode(DEFAULT_MODEL_CONFIG) &&
     reasoningEffort === DEFAULT_MODEL_CONFIG.reasoningEffort &&
     compactionThreshold === getCompactionThreshold(DEFAULT_MODEL_CONFIG);
 
@@ -460,7 +476,7 @@ export const ChatModelConfig = ({
 
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2">
-          <Label>Tool Behavior</Label>
+          <Label htmlFor="toolBehavior">Tool Approvals</Label>
           <AdaptiveTooltip>
             <AdaptiveTooltipTrigger asChild>
               <IconInfoCircle className="text-muted-foreground size-3 cursor-help" />
@@ -492,6 +508,40 @@ export const ChatModelConfig = ({
                       {behavior.description}
                     </AdaptiveTooltipContent>
                   </AdaptiveTooltip>
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center gap-2">
+          <Label htmlFor="toolSearch">Load Tools on Demand</Label>
+          <AdaptiveTooltip>
+            <AdaptiveTooltipTrigger asChild>
+              <IconInfoCircle className="text-muted-foreground size-3 cursor-help" />
+            </AdaptiveTooltipTrigger>
+            <AdaptiveTooltipContent side="right" className="max-w-xs">
+              Hide tools from the model until it searches for them. This saves space in the context
+              window when you have many tools or extensions, but the model may take an extra step to
+              find a tool.
+            </AdaptiveTooltipContent>
+          </AdaptiveTooltip>
+        </div>
+        <Select
+          value={toolSearch}
+          onValueChange={(value) => handleToolSearchChange(value as ToolSearchMode)}
+          disabled={toolBehavior === "disable"}
+        >
+          <SelectTrigger id="toolSearch" className="w-full">
+            <SelectValue>{selectedToolSearch?.label ?? ""}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              {TOOL_SEARCH_OPTIONS.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
                 </SelectItem>
               ))}
             </SelectGroup>
