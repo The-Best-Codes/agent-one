@@ -73,6 +73,8 @@ const TOOL_BEHAVIORS: { value: ToolBehavior; label: string; description: string 
     description:
       "A model checks each tool that would need your approval. It runs safe ones, blocks risky ones, and asks you when it can't tell. You can pick the model in Settings.",
   },
+  // Per-tool approval is no longer the default, auto mode is
+  // But for backward compat, it still uses the `default` value
   {
     value: "default",
     label: "Per-tool approval",
