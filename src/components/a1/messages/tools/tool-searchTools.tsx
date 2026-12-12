@@ -1,47 +1,86 @@
-import { IconCircleX, IconTool } from "@tabler/icons-react";
+import { IconCircleCheck, IconCircleX, IconTool, IconX } from "@tabler/icons-react";
 import type { ToolUIPart } from "ai";
 import { useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { getToolDisplayName } from "@/lib/ai/tools/mcp";
+import { useChatApprovalHandler } from "@/contexts/use-chat/chat-hooks";
 import { TOOL_CANCELLED_BY_USER_SYMBOL } from "@/lib/constants";
 
 import { ToolErrorAccordion } from "./tool-error-accordion";
 
-interface SearchToolsInput {
-  query?: string;
-}
-
 interface SearchToolsOutput {
-  tools?: { name: string }[];
+  tools?: unknown[];
 }
 
 export const MessagePartToolSearchTools = ({ part }: { part: ToolUIPart }) => {
   const callId = part.toolCallId;
+  const approvalHandler = useChatApprovalHandler();
   const [isErrorAccordionOpen, setIsErrorAccordionOpen] = useState<boolean | undefined>();
-  const query = (part.input as SearchToolsInput | undefined)?.query;
+
+  const denied = (
+    <div key={callId} className="flex items-center gap-1">
+      <IconCircleX className="text-muted-foreground size-4 shrink-0" />
+      <span className="text-muted-foreground text-sm font-bold">Tool search denied</span>
+    </div>
+  );
 
   switch (part.state) {
-    case "output-available": {
-      const tools = (part.output as SearchToolsOutput | undefined)?.tools ?? [];
+    case "approval-requested":
       return (
-        <div key={callId} className="flex flex-col gap-1">
+        <div
+          key={callId}
+          className="border-border flex w-fit max-w-full flex-col gap-2 rounded-md border p-2"
+        >
           <div className="flex items-center gap-1">
             <IconTool className="text-foreground size-4 shrink-0" />
             <span className="text-foreground text-sm font-bold">
-              {tools.length === 0
-                ? "No tools found"
-                : tools.length === 1
-                  ? "Found 1 tool"
-                  : `Found ${tools.length} tools`}
-              {query ? ` for "${query}"` : ""}
+              AgentOne wants to search for tools
             </span>
           </div>
-          {tools.length > 0 && (
-            <span className="text-muted-foreground pl-5 text-xs">
-              {tools.map((tool) => getToolDisplayName(tool.name)).join(", ")}
-            </span>
-          )}
+          <div className="flex items-center justify-end gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => approvalHandler?.({ id: part.approval.id, approved: false })}
+            >
+              <IconX data-icon="inline-start" />
+              Deny
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => approvalHandler?.({ id: part.approval.id, approved: true })}
+            >
+              <IconCircleCheck data-icon="inline-start" />
+              Approve
+            </Button>
+          </div>
+        </div>
+      );
+
+    case "output-denied":
+      return denied;
+
+    case "input-streaming":
+    case "approval-responded":
+    case "input-available":
+      if (part.approval?.approved === false) return denied;
+      return (
+        <div key={callId} className="flex items-center gap-1">
+          <Spinner />
+          <span className="text-foreground text-sm font-bold">Searching for tools...</span>
+        </div>
+      );
+
+    case "output-available": {
+      const count = (part.output as SearchToolsOutput | undefined)?.tools?.length ?? 0;
+      return (
+        <div key={callId} className="flex items-center gap-1">
+          <IconTool className="text-foreground size-4 shrink-0" />
+          <span className="text-foreground text-sm font-bold">
+            {count === 1 ? "Found 1 tool" : `Found ${count} tools`}
+          </span>
         </div>
       );
     }
@@ -51,9 +90,7 @@ export const MessagePartToolSearchTools = ({ part }: { part: ToolUIPart }) => {
         return (
           <div key={callId} className="flex items-center gap-1">
             <IconCircleX className="text-muted-foreground size-4 shrink-0" />
-            <span className="text-muted-foreground text-sm font-bold">
-              Searching for tools was cancelled
-            </span>
+            <span className="text-muted-foreground text-sm font-bold">Tool search cancelled</span>
           </div>
         );
       }
@@ -67,23 +104,11 @@ export const MessagePartToolSearchTools = ({ part }: { part: ToolUIPart }) => {
         />
       );
 
-    case "output-denied":
-      return (
-        <div key={callId} className="flex items-center gap-1">
-          <IconCircleX className="text-muted-foreground size-4 shrink-0" />
-          <span className="text-muted-foreground text-sm font-bold">
-            Searching for tools was denied
-          </span>
-        </div>
-      );
-
     default:
       return (
         <div key={callId} className="flex items-center gap-1">
-          <Spinner />
-          <span className="text-foreground text-sm font-bold">
-            {query ? `Searching for tools: "${query}"...` : "Searching for tools..."}
-          </span>
+          <IconTool className="text-foreground size-4 shrink-0" />
+          <span className="text-foreground text-sm font-bold">Searched for tools</span>
         </div>
       );
   }

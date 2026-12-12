@@ -1,4 +1,4 @@
-import { toolSearch, type ToolSet } from "ai";
+import type { ToolSet } from "ai";
 import { useAtom } from "jotai";
 import React, { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -47,8 +47,8 @@ import {
 } from "@/lib/ai/tools/mcp";
 import { clearMcpOAuthCredentials, dismissMcpLoginToasts } from "@/lib/ai/tools/mcp/oauth";
 import type { ChatToolsContext } from "@/lib/ai/tools/readChat";
+import { createToolSearchTool, TOOL_SEARCH_TOOL_NAME } from "@/lib/ai/tools/searchTools";
 import type { SubAgentExecutionContext } from "@/lib/ai/tools/subAgent";
-import { TOOL_SEARCH_TOOL_NAME } from "@/lib/ai/tools/toolSearch";
 import { isComputerUseSupported } from "@/lib/computer-use";
 import { mcpAuthStatesAtom, mcpServerLoadStatesAtom, mcpServersAtom } from "@/lib/jotai/mcp-atoms";
 import type { McpServerToolInfo } from "@/lib/jotai/mcp-atoms";
@@ -639,7 +639,7 @@ export const ToolsProvider: React.FC<ToolsProviderProps> = ({ children }) => {
           describeNextTool: createDescribeNextToolTool(),
         }),
         ...(hasDeferredTools && {
-          [TOOL_SEARCH_TOOL_NAME]: toolSearch({ maxResults: 10 }),
+          [TOOL_SEARCH_TOOL_NAME]: createToolSearchTool(),
         }),
       };
 

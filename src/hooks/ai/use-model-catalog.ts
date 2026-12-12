@@ -116,8 +116,12 @@ export function getToolCallConcurrency(modelConfig: ModelConfig): number {
     : DEFAULT_TOOL_CALL_CONCURRENCY;
 }
 
+export const DEFAULT_TOOL_SEARCH_MODE: ToolSearchMode = "extensions";
+
 export function getToolSearchMode(modelConfig: ModelConfig): ToolSearchMode {
-  return TOOL_SEARCH_MODES.find((mode) => mode === modelConfig.toolSearch) ?? "off";
+  return (
+    TOOL_SEARCH_MODES.find((mode) => mode === modelConfig.toolSearch) ?? DEFAULT_TOOL_SEARCH_MODE
+  );
 }
 
 export function getReasoningEffort(modelConfig: ModelConfig): ReasoningEffort | undefined {

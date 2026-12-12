@@ -37,6 +37,7 @@ import { useModel } from "@/contexts/use-model/model-hooks";
 import {
   DEFAULT_MODEL_CONFIG,
   DEFAULT_TOOL_CALL_CONCURRENCY,
+  DEFAULT_TOOL_SEARCH_MODE,
   getReasoningEffort,
   getToolBehavior,
   getToolSearchMode,
@@ -355,7 +356,10 @@ export const ChatModelConfig = ({
   };
 
   const handleToolSearchChange = (value: ToolSearchMode) => {
-    setModelConfig({ ...configRef.current, toolSearch: value === "off" ? undefined : value });
+    setModelConfig({
+      ...configRef.current,
+      toolSearch: value === DEFAULT_TOOL_SEARCH_MODE ? undefined : value,
+    });
   };
 
   const handleReasoningEffortChange = (value: string) => {
@@ -456,7 +460,7 @@ export const ChatModelConfig = ({
     currentModelConfig.presencePenalty === DEFAULT_MODEL_CONFIG.presencePenalty &&
     currentModelConfig.seed === DEFAULT_MODEL_CONFIG.seed &&
     toolBehavior === DEFAULT_MODEL_CONFIG.toolBehavior &&
-    toolSearch === getToolSearchMode(DEFAULT_MODEL_CONFIG) &&
+    toolSearch === DEFAULT_TOOL_SEARCH_MODE &&
     reasoningEffort === DEFAULT_MODEL_CONFIG.reasoningEffort &&
     compactionThreshold === getCompactionThreshold(DEFAULT_MODEL_CONFIG);
 
