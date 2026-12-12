@@ -75,7 +75,6 @@ Here's some screenshots of various AgentOne setups and themes.
 - **Cross-device sync:** Sign in to sync your settings across devices.
 - **Per-chat model configuration:** Adjust the model configuration used for each chat, including temperature, top-p, and other parameters. Turn YOLO mode on for one chat, leave it off for another.
 - **Multi-chat:** You should be able to have as many chats running simultaneously as you want. We support this fully, including easily switching models in each chat or in the middle of a session.
-- **Localized:** Localized into multiple languages, including English, Spanish, French, German, Italian, and Russian.
 
 ## Tech Stack
 
