@@ -14,7 +14,11 @@ import {
 } from "ai";
 import { z } from "zod";
 
-import { getReasoningEffort, type ModelConfig } from "@/hooks/ai/use-model-catalog";
+import {
+  getReasoningEffort,
+  getToolCallConcurrency,
+  type ModelConfig,
+} from "@/hooks/ai/use-model-catalog";
 import { getAgentOneRequestHeaders } from "@/lib/ai/providers/agent-one-headers";
 import { toolApproval } from "@/lib/ai/tools/approval";
 import type { AutoModeToolApproval } from "@/lib/ai/tools/auto-mode";
@@ -361,6 +365,7 @@ async function* streamSubAgentRun({
       toolApproval: subAgentToolApproval,
       toolChoice: "auto",
       stopWhen: isStepCount(getSubAgentMaxSteps(maxSteps, context.modelConfig.maxSteps)),
+      toolCallConcurrency: getToolCallConcurrency(context.modelConfig),
       instructions: buildSubAgentInstructions(context.systemPrompt),
     });
 

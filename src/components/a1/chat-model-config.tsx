@@ -36,6 +36,7 @@ import { useChatFunctions, useChatMessages, useChatStatus } from "@/contexts/use
 import { useModel } from "@/contexts/use-model/model-hooks";
 import {
   DEFAULT_MODEL_CONFIG,
+  DEFAULT_TOOL_CALL_CONCURRENCY,
   getReasoningEffort,
   getToolBehavior,
   type ReasoningEffort,
@@ -308,6 +309,7 @@ export const ChatModelConfig = ({
     maxTokens: currentModelConfig.maxTokens,
     topK: currentModelConfig.topK,
     maxSteps: currentModelConfig.maxSteps,
+    toolCallConcurrency: currentModelConfig.toolCallConcurrency,
     seed: currentModelConfig.seed,
   });
 
@@ -380,6 +382,13 @@ export const ChatModelConfig = ({
     debouncedSetModelConfig({ ...configRef.current, maxSteps: val });
   };
 
+  const handleToolCallConcurrencyChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const parsed = parseInt(e.target.value);
+    const val = Number.isInteger(parsed) && parsed >= 1 ? parsed : undefined;
+    setLocalInputs((prev) => ({ ...prev, toolCallConcurrency: val }));
+    debouncedSetModelConfig({ ...configRef.current, toolCallConcurrency: val });
+  };
+
   const handleFrequencyPenaltyChange = (value: number | undefined) => {
     setModelConfig({ ...configRef.current, frequencyPenalty: value });
   };
@@ -400,12 +409,14 @@ export const ChatModelConfig = ({
       maxTokens: DEFAULT_MODEL_CONFIG.maxTokens,
       topK: DEFAULT_MODEL_CONFIG.topK,
       maxSteps: DEFAULT_MODEL_CONFIG.maxSteps,
+      toolCallConcurrency: DEFAULT_MODEL_CONFIG.toolCallConcurrency,
       seed: DEFAULT_MODEL_CONFIG.seed,
     });
     setModelConfig({
       temperature: DEFAULT_MODEL_CONFIG.temperature,
       maxTokens: DEFAULT_MODEL_CONFIG.maxTokens,
       maxSteps: DEFAULT_MODEL_CONFIG.maxSteps,
+      toolCallConcurrency: DEFAULT_MODEL_CONFIG.toolCallConcurrency,
       topP: DEFAULT_MODEL_CONFIG.topP,
       topK: DEFAULT_MODEL_CONFIG.topK,
       frequencyPenalty: DEFAULT_MODEL_CONFIG.frequencyPenalty,
@@ -421,6 +432,7 @@ export const ChatModelConfig = ({
     currentModelConfig.temperature === DEFAULT_MODEL_CONFIG.temperature &&
     currentModelConfig.maxTokens === DEFAULT_MODEL_CONFIG.maxTokens &&
     currentModelConfig.maxSteps === DEFAULT_MODEL_CONFIG.maxSteps &&
+    currentModelConfig.toolCallConcurrency === DEFAULT_MODEL_CONFIG.toolCallConcurrency &&
     currentModelConfig.topP === DEFAULT_MODEL_CONFIG.topP &&
     currentModelConfig.topK === DEFAULT_MODEL_CONFIG.topK &&
     currentModelConfig.frequencyPenalty === DEFAULT_MODEL_CONFIG.frequencyPenalty &&
@@ -613,6 +625,33 @@ export const ChatModelConfig = ({
           max={1000}
           value={localInputs.maxSteps ?? ""}
           onChange={handleMaxStepsChange}
+          disabled={toolBehavior === "disable"}
+        />
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center gap-2">
+          <Label htmlFor="toolCallConcurrency">Parallel Tool Calls</Label>
+          <AdaptiveTooltip>
+            <AdaptiveTooltipTrigger asChild>
+              <IconInfoCircle className="text-muted-foreground size-3 cursor-help" />
+            </AdaptiveTooltipTrigger>
+            <AdaptiveTooltipContent side="right" className="max-w-xs">
+              How many tool calls from one step can run at the same time. At 1, they run one after
+              another, so each call sees what the previous one did. Higher values are faster, but
+              calls that change the same files may conflict. Leave empty for{" "}
+              {DEFAULT_TOOL_CALL_CONCURRENCY}.
+            </AdaptiveTooltipContent>
+          </AdaptiveTooltip>
+        </div>
+        <Input
+          id="toolCallConcurrency"
+          type="number"
+          placeholder="Default"
+          min={1}
+          max={100}
+          value={localInputs.toolCallConcurrency ?? ""}
+          onChange={handleToolCallConcurrencyChange}
           disabled={toolBehavior === "disable"}
         />
       </div>

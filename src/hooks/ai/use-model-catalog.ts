@@ -71,6 +71,7 @@ export interface ModelConfig {
   temperature?: number;
   maxTokens?: number;
   maxSteps?: number;
+  toolCallConcurrency?: number;
   topP?: number;
   topK?: number;
   frequencyPenalty?: number;
@@ -85,6 +86,7 @@ export const DEFAULT_MODEL_CONFIG: ModelConfig = {
   temperature: undefined,
   maxTokens: undefined,
   maxSteps: undefined,
+  toolCallConcurrency: undefined,
   topP: undefined,
   topK: undefined,
   frequencyPenalty: undefined,
@@ -97,6 +99,15 @@ export const DEFAULT_MODEL_CONFIG: ModelConfig = {
 
 export function getToolBehavior(modelConfig: ModelConfig): ToolBehavior {
   return modelConfig.toolBehavior ?? "auto";
+}
+
+export const DEFAULT_TOOL_CALL_CONCURRENCY = 1;
+
+export function getToolCallConcurrency(modelConfig: ModelConfig): number {
+  const concurrency = modelConfig.toolCallConcurrency;
+  return typeof concurrency === "number" && Number.isInteger(concurrency) && concurrency >= 1
+    ? concurrency
+    : DEFAULT_TOOL_CALL_CONCURRENCY;
 }
 
 export function getReasoningEffort(modelConfig: ModelConfig): ReasoningEffort | undefined {

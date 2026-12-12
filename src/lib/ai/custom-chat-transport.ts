@@ -19,6 +19,7 @@ import { getDefaultStore } from "jotai";
 
 import {
   getReasoningEffort,
+  getToolCallConcurrency,
   getToolBehavior,
   type ModelConfig,
   type ToolBehavior,
@@ -417,6 +418,7 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
         toolBehavior === "auto" ? createAutoApproval(options.abortSignal) : toolApproval,
       toolChoice: toolBehavior === "disable" ? "none" : "auto",
       stopWhen: stopWhenCondition,
+      toolCallConcurrency: getToolCallConcurrency(modelConfig),
       instructions,
       prepareStep: async ({ steps, stepNumber, messages: stepMessages, responseMessages }) => {
         const lastStep = steps.at(-1);
