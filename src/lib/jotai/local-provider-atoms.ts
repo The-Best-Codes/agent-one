@@ -15,27 +15,18 @@ export interface LocalProvider {
   models: ProviderModelMetadata[];
 }
 
-export const OLLAMA_PROVIDER_ID = "ollama";
-export const LM_STUDIO_PROVIDER_ID = "lm-studio";
-export const LLAMA_APP_PROVIDER_ID = "llama-app";
 export const LEMONADE_PROVIDER_ID = "lemonade";
+export const LLAMA_APP_PROVIDER_ID = "llama-app";
+export const LM_STUDIO_PROVIDER_ID = "lm-studio";
+export const MESH_LLM_PROVIDER_ID = "mesh-llm";
+export const OLLAMA_PROVIDER_ID = "ollama";
 const STORAGE_KEY = "agent-one-local-providers";
 
 const DEFAULT_LOCAL_PROVIDERS: LocalProvider[] = [
   {
-    id: OLLAMA_PROVIDER_ID,
-    name: "Ollama",
-    baseUrl: "http://127.0.0.1:11434/v1",
-    headers: {
-      Origin: "http://localhost",
-    },
-    enabled: true,
-    models: [],
-  },
-  {
-    id: LM_STUDIO_PROVIDER_ID,
-    name: "LM Studio",
-    baseUrl: "http://127.0.0.1:1234/v1",
+    id: LEMONADE_PROVIDER_ID,
+    name: "Lemonade",
+    baseUrl: "http://127.0.0.1:13305/v1",
     headers: {},
     enabled: true,
     models: [],
@@ -49,10 +40,28 @@ const DEFAULT_LOCAL_PROVIDERS: LocalProvider[] = [
     models: [],
   },
   {
-    id: LEMONADE_PROVIDER_ID,
-    name: "Lemonade",
-    baseUrl: "http://127.0.0.1:13305/v1",
+    id: LM_STUDIO_PROVIDER_ID,
+    name: "LM Studio",
+    baseUrl: "http://127.0.0.1:1234/v1",
     headers: {},
+    enabled: true,
+    models: [],
+  },
+  {
+    id: MESH_LLM_PROVIDER_ID,
+    name: "Mesh LLM",
+    baseUrl: "http://127.0.0.1:9337/v1",
+    headers: {},
+    enabled: true,
+    models: [],
+  },
+  {
+    id: OLLAMA_PROVIDER_ID,
+    name: "Ollama",
+    baseUrl: "http://127.0.0.1:11434/v1",
+    headers: {
+      Origin: "http://localhost",
+    },
     enabled: true,
     models: [],
   },
