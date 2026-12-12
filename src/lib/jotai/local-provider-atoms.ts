@@ -15,9 +15,10 @@ export interface LocalProvider {
   models: ProviderModelMetadata[];
 }
 
-const OLLAMA_PROVIDER_ID = "ollama";
+export const OLLAMA_PROVIDER_ID = "ollama";
 export const LM_STUDIO_PROVIDER_ID = "lm-studio";
 export const LLAMA_APP_PROVIDER_ID = "llama-app";
+export const LEMONADE_PROVIDER_ID = "lemonade";
 const STORAGE_KEY = "agent-one-local-providers";
 
 const DEFAULT_LOCAL_PROVIDERS: LocalProvider[] = [
@@ -43,6 +44,14 @@ const DEFAULT_LOCAL_PROVIDERS: LocalProvider[] = [
     id: LLAMA_APP_PROVIDER_ID,
     name: "Llama",
     baseUrl: "http://127.0.0.1:9931/v1",
+    headers: {},
+    enabled: true,
+    models: [],
+  },
+  {
+    id: LEMONADE_PROVIDER_ID,
+    name: "Lemonade",
+    baseUrl: "http://127.0.0.1:13305/v1",
     headers: {},
     enabled: true,
     models: [],

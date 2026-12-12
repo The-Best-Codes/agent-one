@@ -1,9 +1,27 @@
 import { IconBuilding } from "@tabler/icons-react";
 
+import lemonadeLogo from "@/assets/provider-logos/lemonade.svg";
+import llamaAppLogo from "@/assets/provider-logos/llama-app.svg";
+import lmStudioLogo from "@/assets/provider-logos/lm-studio.svg";
+import ollamaLogo from "@/assets/provider-logos/ollama.svg";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  LEMONADE_PROVIDER_ID,
+  LLAMA_APP_PROVIDER_ID,
+  LM_STUDIO_PROVIDER_ID,
+  OLLAMA_PROVIDER_ID,
+} from "@/lib/jotai/local-provider-atoms";
 import { cn } from "@/lib/utils";
 
+const BUNDLED_PROVIDER_LOGOS: Record<string, string> = {
+  [OLLAMA_PROVIDER_ID]: ollamaLogo,
+  [LM_STUDIO_PROVIDER_ID]: lmStudioLogo,
+  [LLAMA_APP_PROVIDER_ID]: llamaAppLogo,
+  [LEMONADE_PROVIDER_ID]: lemonadeLogo,
+};
+
 const getProviderLogoUrl = (providerId: string) =>
+  BUNDLED_PROVIDER_LOGOS[providerId] ??
   `https://raw.githubusercontent.com/The-Best-Codes/ai-model-directory/refs/heads/main/data/providers/${providerId}/logo-raw-bg.svg`;
 
 interface ProviderLogoProps {

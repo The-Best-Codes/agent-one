@@ -23,7 +23,7 @@ const PROVIDER_CARDS = [
   },
   {
     title: "Local",
-    description: "Use models running on your device, like Ollama, LM Studio, or Llama.",
+    description: "Use models running on your device, like Ollama, LM Studio, Llama, or Lemonade.",
     Content: LocalProviders,
   },
   {
