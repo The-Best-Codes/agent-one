@@ -1,7 +1,6 @@
 import { IconSettings } from "@tabler/icons-react";
 import { useAtom } from "jotai";
 import { useState } from "react";
-import { Link } from "react-router";
 
 import {
   AdaptiveTooltip,
@@ -155,14 +154,6 @@ export function ScheduledAgentsApprovalToggle() {
       toolIds={TOOL_SETS.scheduledAgentChanges}
       label="Ask before changing scheduled agents"
     />
-  );
-}
-
-export function OpenScheduledAgentsButton() {
-  return (
-    <Button variant="outline" size="sm" asChild>
-      <Link to="/scheduled-agents">Open</Link>
-    </Button>
   );
 }
 

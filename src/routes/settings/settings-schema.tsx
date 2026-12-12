@@ -68,7 +68,6 @@ import {
   FeedbackApprovalToggle,
   FeedbackToolToggle,
   MemoryToolToggle,
-  OpenScheduledAgentsButton,
   ReadFilesToolToggle,
   ScheduledAgentsApprovalToggle,
   ScheduledAgentsToolToggle,
@@ -79,7 +78,10 @@ import {
   ToolGroupSeparator,
   WebToolToggle,
 } from "@/components/settings-components/tools/tool-controls";
-import { ToolsIntro } from "@/components/settings-components/tools/tools-intro";
+import {
+  ScheduledAgentsNote,
+  ToolsIntro,
+} from "@/components/settings-components/tools/tools-intro";
 import { TOOL_SETS, toolsEnabledAtom } from "@/components/settings-components/tools/tools-metadata";
 import { PROVIDER_REGISTRY } from "@/lib/ai/providers/registry";
 import { SYSTEM_TTS_OPTION, TTS_PROVIDER_OPTIONS } from "@/lib/ai/tts";
@@ -162,6 +164,7 @@ export interface SettingsSection {
   label: string;
   searchPriority?: number;
   intro?: ComponentType;
+  introSearchEntries?: Omit<SettingsSearchEntry, "id">[];
   cards: SettingsCard[];
 }
 
@@ -455,8 +458,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             label: "Scheduled agents",
             description: "Create, edit, and run your scheduled agents.",
             keywords: ["schedule", "cron", "automation", "recurring"],
-            layout: "row",
-            control: OpenScheduledAgentsButton,
+            render: ScheduledAgentsNote,
           },
           {
             id: "allow-scheduled-agents",
@@ -670,6 +672,13 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     label: "Tools",
     searchPriority: 0.8,
     intro: ToolsIntro,
+    introSearchEntries: [
+      {
+        label: "Extensions",
+        description: "Browse Extensions to add more tools and capabilities.",
+        keywords: ["mcp", "add tools", "integrations", "plugins", "servers"],
+      },
+    ],
     cards: [
       {
         title: "Configure",
