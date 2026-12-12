@@ -24,8 +24,8 @@ tauri-plugin-opener = "2.7.3"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 regex = "1.13.2"
-tokio = { version = "1.54.1", features = ["full"] }
-rand = "0.10.4"
+tokio = { version = "1.54.2", features = ["full"] }
+rand = "0.10.5"
 htmd = "0.7.0"
 tauri-plugin-sql = { version = "2", features = ["sqlite"] }
 wreq = { version = "0.16.5", features = ["json", "gzip", "brotli", "deflate", "cookies"] }
@@ -44,7 +44,7 @@ keyring-core = "1.1.0"
 tauri-plugin-http = { version = "2.10.0", features = ["unsafe-headers"] }
 axum = "0.8.9"
 url = "2.5.9"
-rmcp = { version = "3.12.0", features = [
+rmcp = { version = "3.13.0", features = [
   "auth",
   "client",
   "transport-streamable-http-client",
