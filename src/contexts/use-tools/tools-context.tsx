@@ -3,6 +3,7 @@ import { useAtom } from "jotai";
 import React, { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { ToolBehavior, ToolSearchMode } from "@/hooks/ai/use-model-catalog";
+import { hideUntilLoaded } from "@/lib/ai/tool-catalog";
 import {
   createCreateFileTool,
   createDateTimeTool,
@@ -47,7 +48,6 @@ import {
 } from "@/lib/ai/tools/mcp";
 import { clearMcpOAuthCredentials, dismissMcpLoginToasts } from "@/lib/ai/tools/mcp/oauth";
 import type { ChatToolsContext } from "@/lib/ai/tools/readChat";
-import { hideUntilSearched } from "@/lib/ai/tools/searchTools";
 import type { SubAgentExecutionContext } from "@/lib/ai/tools/subAgent";
 import { isComputerUseSupported } from "@/lib/computer-use";
 import { mcpAuthStatesAtom, mcpServerLoadStatesAtom, mcpServersAtom } from "@/lib/jotai/mcp-atoms";
@@ -629,7 +629,7 @@ export const ToolsProvider: React.FC<ToolsProviderProps> = ({ children }) => {
         ...filteredStaticTools,
         ...mcpToolsRef.current,
         ...Object.fromEntries(
-          Object.entries(deferredTools).map(([name, tool]) => [name, hideUntilSearched(tool)]),
+          Object.entries(deferredTools).map(([name, tool]) => [name, hideUntilLoaded(tool)]),
         ),
         ...(Object.keys(mcpToolsRef.current).length > 0 && {
           describeNextTool: createDescribeNextToolTool(),

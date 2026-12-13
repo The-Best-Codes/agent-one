@@ -7,13 +7,18 @@ import { TOOL_CANCELLED_BY_USER_SYMBOL } from "@/lib/constants";
 
 import { ToolErrorAccordion } from "./tool-error-accordion";
 
-interface LoadToolsOutput {
+interface ToolCatalogInput {
+  action?: "search" | "load";
+}
+
+interface ToolCatalogOutput {
   tools?: unknown[];
 }
 
-export const MessagePartToolLoadTools = ({ part }: { part: ToolUIPart }) => {
+export const MessagePartToolToolCatalog = ({ part }: { part: ToolUIPart }) => {
   const callId = part.toolCallId;
   const [isErrorAccordionOpen, setIsErrorAccordionOpen] = useState<boolean | undefined>();
+  const isLoad = (part.input as ToolCatalogInput | undefined)?.action === "load";
 
   switch (part.state) {
     case "input-streaming":
@@ -21,17 +26,19 @@ export const MessagePartToolLoadTools = ({ part }: { part: ToolUIPart }) => {
       return (
         <div key={callId} className="flex items-center gap-1">
           <Spinner />
-          <span className="text-foreground text-sm font-bold">Loading tools...</span>
+          <span className="text-foreground text-sm font-bold">
+            {isLoad ? "Loading tools..." : "Searching for tools..."}
+          </span>
         </div>
       );
 
     case "output-available": {
-      const count = (part.output as LoadToolsOutput | undefined)?.tools?.length ?? 0;
+      const count = (part.output as ToolCatalogOutput | undefined)?.tools?.length ?? 0;
       return (
         <div key={callId} className="flex items-center gap-1">
           <IconTool className="text-foreground size-4 shrink-0" />
           <span className="text-foreground text-sm font-bold">
-            {count === 1 ? "Loaded 1 tool" : `Loaded ${count} tools`}
+            {isLoad ? "Loaded" : "Found"} {count === 1 ? "1 tool" : `${count} tools`}
           </span>
         </div>
       );
@@ -42,7 +49,9 @@ export const MessagePartToolLoadTools = ({ part }: { part: ToolUIPart }) => {
         return (
           <div key={callId} className="flex items-center gap-1">
             <IconCircleX className="text-muted-foreground size-4 shrink-0" />
-            <span className="text-muted-foreground text-sm font-bold">Loading tools cancelled</span>
+            <span className="text-muted-foreground text-sm font-bold">
+              {isLoad ? "Loading tools cancelled" : "Tool search cancelled"}
+            </span>
           </div>
         );
       }
@@ -52,7 +61,7 @@ export const MessagePartToolLoadTools = ({ part }: { part: ToolUIPart }) => {
           errorText={part.errorText}
           isOpen={isErrorAccordionOpen}
           onOpenChange={setIsErrorAccordionOpen}
-          title="Couldn't load tools"
+          title={isLoad ? "Couldn't load tools" : "Couldn't search for tools"}
         />
       );
 
@@ -60,10 +69,12 @@ export const MessagePartToolLoadTools = ({ part }: { part: ToolUIPart }) => {
       return (
         <div key={callId} className="flex items-center gap-1">
           <IconTool className="text-foreground size-4 shrink-0" />
-          <span className="text-foreground text-sm font-bold">Loaded tools</span>
+          <span className="text-foreground text-sm font-bold">
+            {isLoad ? "Loaded tools" : "Searched for tools"}
+          </span>
         </div>
       );
   }
 };
 
-MessagePartToolLoadTools.displayName = "MessagePartToolLoadTools";
+MessagePartToolToolCatalog.displayName = "MessagePartToolToolCatalog";

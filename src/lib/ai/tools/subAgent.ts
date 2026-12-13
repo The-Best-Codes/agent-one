@@ -20,9 +20,9 @@ import {
   type ModelConfig,
 } from "@/hooks/ai/use-model-catalog";
 import { getAgentOneRequestHeaders } from "@/lib/ai/providers/agent-one-headers";
+import { prepareToolCatalog } from "@/lib/ai/tool-catalog";
 import { toolApproval } from "@/lib/ai/tools/approval";
 import type { AutoModeToolApproval } from "@/lib/ai/tools/auto-mode";
-import { prepareToolSearch } from "@/lib/ai/tools/searchTools";
 import { getLogger } from "@/lib/logger";
 
 const logger = getLogger(import.meta.url);
@@ -339,9 +339,9 @@ async function* streamSubAgentRun({
   while (true) {
     abortSignal?.throwIfAborted();
 
-    const toolSearch = prepareToolSearch(tools, subAgentMessages);
+    const toolCatalog = prepareToolCatalog(tools, subAgentMessages);
     const promptMessages = await convertToModelMessages(subAgentMessages, {
-      tools: toolSearch.tools,
+      tools: toolCatalog.tools,
       ignoreIncompleteToolCalls: true,
     });
     const lastMessage = subAgentMessages.at(-1);
@@ -363,19 +363,19 @@ async function* streamSubAgentRun({
         chatId: context.chatId,
         parentTurnId: context.parentTurnId,
       }),
-      tools: toolSearch.tools,
+      tools: toolCatalog.tools,
       toolApproval: subAgentToolApproval,
       toolChoice: "auto",
       stopWhen: isStepCount(getSubAgentMaxSteps(maxSteps, context.modelConfig.maxSteps)),
       toolCallConcurrency: getToolCallConcurrency(context.modelConfig),
       instructions: buildSubAgentInstructions(context.systemPrompt),
-      prepareStep: () => ({ activeTools: toolSearch.getActiveTools() }),
+      prepareStep: () => ({ activeTools: toolCatalog.getActiveTools() }),
     });
 
     let latestMessage: UIMessage | undefined;
 
     for await (const message of readUIMessageStream({
-      stream: toUIMessageStream({ stream: result.stream, tools: toolSearch.tools }),
+      stream: toUIMessageStream({ stream: result.stream, tools: toolCatalog.tools }),
       message: lastMessage?.role === "assistant" ? lastMessage : undefined,
     })) {
       latestMessage = cloneMessage(message);

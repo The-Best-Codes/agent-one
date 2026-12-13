@@ -24,13 +24,12 @@ import { MessagePartToolGetUrlContent } from "./tools/tool-getUrlContent";
 import { MessagePartToolListScheduledAgents } from "./tools/tool-listScheduledAgents";
 import { MessagePartToolListSettings } from "./tools/tool-listSettings";
 import { MessagePartToolListSkills } from "./tools/tool-listSkills";
-import { MessagePartToolLoadTools } from "./tools/tool-loadTools";
 import { MessagePartToolMemory } from "./tools/tool-memory";
 import { MessagePartToolReadChat } from "./tools/tool-readChat";
 import { MessagePartToolSearchChats } from "./tools/tool-searchChats";
-import { MessagePartToolSearchTools } from "./tools/tool-searchTools";
 import { MessagePartToolSendFeedback } from "./tools/tool-sendFeedback";
 import { MessagePartToolSubAgent } from "./tools/tool-subAgent";
+import { MessagePartToolToolCatalog } from "./tools/tool-toolCatalog";
 import { MessagePartToolUpdateScheduledAgent } from "./tools/tool-updateScheduledAgent";
 import { MessagePartToolUpdateSetting } from "./tools/tool-updateSetting";
 import { MessagePartToolViewFile } from "./tools/tool-viewFile";
@@ -88,10 +87,8 @@ function ToolPart({ part }: MessageToolHandlerProps) {
       return <MessagePartToolUpdateScheduledAgent part={part} />;
     case "tool-deleteScheduledAgent":
       return <MessagePartToolDeleteScheduledAgent part={part} />;
-    case "tool-searchTools":
-      return <MessagePartToolSearchTools part={part} />;
-    case "tool-loadTools":
-      return <MessagePartToolLoadTools part={part} />;
+    case "tool-toolCatalog":
+      return <MessagePartToolToolCatalog part={part} />;
     case "tool-searchChats":
       return <MessagePartToolSearchChats part={part} />;
     case "tool-readChat":

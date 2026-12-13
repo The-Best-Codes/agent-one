@@ -48,11 +48,11 @@ import {
   createAgentOneTurnId,
   getAgentOneRequestHeaders,
 } from "@/lib/ai/providers/agent-one-headers";
+import { prepareToolCatalog } from "@/lib/ai/tool-catalog";
 import type { AnalyzeFileContext } from "@/lib/ai/tools/analyzeFile";
 import { toolApproval } from "@/lib/ai/tools/approval";
 import { createAutoModeApproval } from "@/lib/ai/tools/auto-mode";
 import type { ChatToolsContext } from "@/lib/ai/tools/readChat";
-import { prepareToolSearch } from "@/lib/ai/tools/searchTools";
 import type { SubAgentExecutionContext } from "@/lib/ai/tools/subAgent";
 import { FILE_KINDS, type FileKind } from "@/lib/attachments";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
@@ -274,7 +274,7 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
     };
     const { compaction: existingCompaction, messages: uncompactedMessages } =
       getMessagesAfterCompaction(options.messages);
-    const { tools, getActiveTools, resetLoadedTools } = prepareToolSearch(
+    const { tools, getActiveTools, resetLoadedTools } = prepareToolCatalog(
       toolBehavior === "disable"
         ? {}
         : await this.getTools({
