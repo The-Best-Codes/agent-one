@@ -47,7 +47,7 @@ import {
 } from "@/lib/ai/tools/mcp";
 import { clearMcpOAuthCredentials, dismissMcpLoginToasts } from "@/lib/ai/tools/mcp/oauth";
 import type { ChatToolsContext } from "@/lib/ai/tools/readChat";
-import { createToolSearchTool, TOOL_SEARCH_TOOL_NAME } from "@/lib/ai/tools/searchTools";
+import { hideUntilSearched } from "@/lib/ai/tools/searchTools";
 import type { SubAgentExecutionContext } from "@/lib/ai/tools/subAgent";
 import { isComputerUseSupported } from "@/lib/computer-use";
 import { mcpAuthStatesAtom, mcpServerLoadStatesAtom, mcpServersAtom } from "@/lib/jotai/mcp-atoms";
@@ -624,29 +624,21 @@ export const ToolsProvider: React.FC<ToolsProviderProps> = ({ children }) => {
           : toolSearchMode === "extensions"
             ? mcpToolsRef.current
             : {};
-      const hasDeferredTools = Object.keys(deferredTools).length > 0;
 
       let tools: ToolSet = {
         ...filteredStaticTools,
         ...mcpToolsRef.current,
         ...Object.fromEntries(
-          Object.entries(deferredTools).map(([name, tool]) => [
-            name,
-            { ...tool, deferLoading: true },
-          ]),
+          Object.entries(deferredTools).map(([name, tool]) => [name, hideUntilSearched(tool)]),
         ),
         ...(Object.keys(mcpToolsRef.current).length > 0 && {
           describeNextTool: createDescribeNextToolTool(),
-        }),
-        ...(hasDeferredTools && {
-          [TOOL_SEARCH_TOOL_NAME]: createToolSearchTool(),
         }),
       };
 
       if (options?.toolBehavior === "ask" || options?.toolBehavior === "yolo") {
         tools = applyApprovalConfigToTools(tools, options.toolBehavior === "ask", {
           describeNextTool: false,
-          [TOOL_SEARCH_TOOL_NAME]: false,
         });
       }
 

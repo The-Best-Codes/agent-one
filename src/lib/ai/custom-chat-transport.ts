@@ -52,7 +52,7 @@ import type { AnalyzeFileContext } from "@/lib/ai/tools/analyzeFile";
 import { toolApproval } from "@/lib/ai/tools/approval";
 import { createAutoModeApproval } from "@/lib/ai/tools/auto-mode";
 import type { ChatToolsContext } from "@/lib/ai/tools/readChat";
-import { loadToolsUsedInMessages } from "@/lib/ai/tools/searchTools";
+import { prepareToolSearch } from "@/lib/ai/tools/searchTools";
 import type { SubAgentExecutionContext } from "@/lib/ai/tools/subAgent";
 import { FILE_KINDS, type FileKind } from "@/lib/attachments";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
@@ -274,19 +274,18 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
     };
     const { compaction: existingCompaction, messages: uncompactedMessages } =
       getMessagesAfterCompaction(options.messages);
-    const tools =
+    const { tools, getActiveTools, resetLoadedTools } = prepareToolSearch(
       toolBehavior === "disable"
         ? {}
-        : loadToolsUsedInMessages(
-            await this.getTools({
-              subAgentContext,
-              toolBehavior,
-              toolSearch,
-              chatContext,
-              analyzeFile,
-            }),
-            uncompactedMessages,
-          );
+        : await this.getTools({
+            subAgentContext,
+            toolBehavior,
+            toolSearch,
+            chatContext,
+            analyzeFile,
+          }),
+      uncompactedMessages,
+    );
     const convertedMessages = await convertToModelMessages(uncompactedMessages, { tools });
     const messages = existingCompaction?.data.summary
       ? withCompactionSummary(existingCompaction.data.summary, convertedMessages)
@@ -467,7 +466,7 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
         }
 
         if (!needsCompaction || !canAutoCompact) {
-          return undefined;
+          return { activeTools: getActiveTools() };
         }
 
         logger.verbose(
@@ -482,8 +481,9 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
 
         activeCompactionId = compactionId;
         lastCompactionStepNumber = stepNumber;
+        resetLoadedTools();
 
-        return { messages: withCompactionSummary(summary, []) };
+        return { messages: withCompactionSummary(summary, []), activeTools: getActiveTools() };
       },
       onError: (error) => {
         logger.error("Error occurred in CustomChatTransport streamText:", error);
