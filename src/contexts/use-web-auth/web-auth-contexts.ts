@@ -9,10 +9,11 @@ export interface WebAuthUser {
   email: string;
 }
 
+export type AuthIntent = "sign-in" | "sign-up";
+
 export interface DeviceFlowState {
   userCode: string;
-  verificationUri: string;
-  verificationUriComplete?: string;
+  authUrl: string;
   deviceCode: string;
   expiresAt: number;
   interval: number;
@@ -108,7 +109,7 @@ export interface WebAuthContextType {
   billingLoading: boolean;
   billingError: string | null;
   refreshBilling: () => void;
-  startSignIn: () => Promise<void>;
+  startSignIn: (intent?: AuthIntent) => Promise<void>;
   cancelSignIn: () => void;
   signOut: () => Promise<void>;
 }

@@ -68,7 +68,6 @@ import {
   FeedbackApprovalToggle,
   FeedbackToolToggle,
   MemoryToolToggle,
-  OpenScheduledAgentsButton,
   ReadFilesToolToggle,
   ScheduledAgentsApprovalToggle,
   ScheduledAgentsToolToggle,
@@ -79,10 +78,13 @@ import {
   ToolGroupSeparator,
   WebToolToggle,
 } from "@/components/settings-components/tools/tool-controls";
-import { ToolsIntro } from "@/components/settings-components/tools/tools-intro";
+import {
+  ScheduledAgentsNote,
+  ToolsIntro,
+} from "@/components/settings-components/tools/tools-intro";
 import { TOOL_SETS, toolsEnabledAtom } from "@/components/settings-components/tools/tools-metadata";
 import { PROVIDER_REGISTRY } from "@/lib/ai/providers/registry";
-import { TTS_PROVIDER_OPTIONS } from "@/lib/ai/tts";
+import { SYSTEM_TTS_OPTION, TTS_PROVIDER_OPTIONS } from "@/lib/ai/tts";
 import { isComputerUseSupported } from "@/lib/computer-use";
 import { updatesManagedExternallyAtom } from "@/lib/jotai/atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
@@ -162,6 +164,7 @@ export interface SettingsSection {
   label: string;
   searchPriority?: number;
   intro?: ComponentType;
+  introSearchEntries?: Omit<SettingsSearchEntry, "id">[];
   cards: SettingsCard[];
 }
 
@@ -455,8 +458,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             label: "Scheduled agents",
             description: "Create, edit, and run your scheduled agents.",
             keywords: ["schedule", "cron", "automation", "recurring"],
-            layout: "row",
-            control: OpenScheduledAgentsButton,
+            render: ScheduledAgentsNote,
           },
           {
             id: "allow-scheduled-agents",
@@ -627,7 +629,16 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
         title: "Local",
         description:
           "Configure built-in local providers that can automatically discover models on startup.",
-        keywords: ["providers", "ollama", "lm studio", "llama", "llama.app", "offline"],
+        keywords: [
+          "providers",
+          "offline",
+          "lemonade",
+          "llama",
+          "llama.app",
+          "lm studio",
+          "mesh llm",
+          "ollama",
+        ],
         size: "sm",
         render: LocalProviders,
       },
@@ -648,7 +659,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
         keywords: ["providers", "tts", "voice", "read aloud", "speech"],
         size: "sm",
         render: TtsProviders,
-        searchEntries: TTS_PROVIDER_OPTIONS.map((provider) => ({
+        searchEntries: [SYSTEM_TTS_OPTION, ...TTS_PROVIDER_OPTIONS].map((provider) => ({
           id: "tts-providers",
           label: `${provider.label} Text-to-Speech`,
           keywords: ["tts", "voice"],
@@ -661,6 +672,13 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     label: "Tools",
     searchPriority: 0.8,
     intro: ToolsIntro,
+    introSearchEntries: [
+      {
+        label: "Extensions",
+        description: "Browse Extensions to add more tools and capabilities.",
+        keywords: ["mcp", "add tools", "integrations", "plugins", "servers"],
+      },
+    ],
     cards: [
       {
         title: "Configure",
@@ -810,8 +828,8 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
         id: "auto-mode",
         title: "Auto Mode",
         description:
-          "When a chat's tool behavior is set to Auto, a model checks each tool call that would need your approval and decides whether it can run.",
-        keywords: ["auto mode", "classifier", "approval", "tool behavior"],
+          "When a chat's tool approvals are set to Auto, a model checks each tool call that would need your approval and decides whether it can run.",
+        keywords: ["auto mode", "classifier", "approval", "tool approvals", "tool behavior"],
         items: [
           {
             id: "auto-mode-model",

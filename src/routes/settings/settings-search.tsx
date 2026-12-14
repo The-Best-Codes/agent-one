@@ -30,8 +30,19 @@ interface SearchTarget {
   order: number;
 }
 
-const SEARCH_TARGETS: SearchTarget[] = SETTINGS_SECTIONS.flatMap((section) =>
-  section.cards.flatMap((card) => {
+const SEARCH_TARGETS: SearchTarget[] = SETTINGS_SECTIONS.flatMap((section) => [
+  ...(section.introSearchEntries ?? []).map((entry) => ({
+    id: `setting-${section.id}-intro`,
+    label: entry.label,
+    description: entry.description ?? "",
+    terms: (entry.keywords ?? []).join(" "),
+    location: section.label,
+    context: section.label,
+    section: section.label,
+    priority: 1.1,
+    order: 0,
+  })),
+  ...section.cards.flatMap((card) => {
     const location = card.title ?? section.label;
     const context = card.title ? `${section.label} ${card.title}` : section.label;
     const toTarget = (entry: SettingsSearchEntry, extraTerms: string[] = []) => ({
@@ -78,7 +89,7 @@ const SEARCH_TARGETS: SearchTarget[] = SETTINGS_SECTIONS.flatMap((section) =>
 
     return [...cardTargets, ...itemTargets];
   }),
-).map((target, order) => ({ ...target, order }));
+]).map((target, order) => ({ ...target, order }));
 
 function searchSettings(query: string) {
   const results = fuzzysort

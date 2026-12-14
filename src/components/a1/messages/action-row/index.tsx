@@ -114,7 +114,6 @@ function TtsAction({ messageId, getText }: { messageId: string; getText: () => s
   const apiKeys = {
     openai: useAtomValue(apiKeyAtomFamily("tts-openai")),
     elevenlabs: useAtomValue(apiKeyAtomFamily("tts-elevenlabs")),
-    hume: useAtomValue(apiKeyAtomFamily("tts-hume")),
     google: useAtomValue(apiKeyAtomFamily("tts-google")),
   };
 

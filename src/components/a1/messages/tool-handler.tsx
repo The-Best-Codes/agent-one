@@ -29,6 +29,7 @@ import { MessagePartToolReadChat } from "./tools/tool-readChat";
 import { MessagePartToolSearchChats } from "./tools/tool-searchChats";
 import { MessagePartToolSendFeedback } from "./tools/tool-sendFeedback";
 import { MessagePartToolSubAgent } from "./tools/tool-subAgent";
+import { MessagePartToolToolCatalog } from "./tools/tool-toolCatalog";
 import { MessagePartToolUpdateScheduledAgent } from "./tools/tool-updateScheduledAgent";
 import { MessagePartToolUpdateSetting } from "./tools/tool-updateSetting";
 import { MessagePartToolViewFile } from "./tools/tool-viewFile";
@@ -86,6 +87,8 @@ function ToolPart({ part }: MessageToolHandlerProps) {
       return <MessagePartToolUpdateScheduledAgent part={part} />;
     case "tool-deleteScheduledAgent":
       return <MessagePartToolDeleteScheduledAgent part={part} />;
+    case "tool-toolCatalog":
+      return <MessagePartToolToolCatalog part={part} />;
     case "tool-searchChats":
       return <MessagePartToolSearchChats part={part} />;
     case "tool-readChat":

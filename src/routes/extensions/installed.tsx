@@ -1,4 +1,12 @@
-import { IconPlus, IconPuzzle, IconSearch } from "@tabler/icons-react";
+import {
+  IconChevronDown,
+  IconFileImport,
+  IconPlus,
+  IconPuzzle,
+  IconSearch,
+  IconTerminal2,
+  IconWorld,
+} from "@tabler/icons-react";
 import fuzzysort from "fuzzysort";
 import { useMemo, useState } from "react";
 import { Link, useOutletContext } from "react-router";
@@ -20,6 +28,14 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
   Empty,
   EmptyContent,
   EmptyDescription,
@@ -34,12 +50,12 @@ import { getExtensionSourceLabel, getInstalledExtensionMetadata } from "@/lib/ex
 
 import { ExtensionIcon } from "./components/extension-icon";
 import { ServerStatusDot } from "./components/server-status";
-import { getExtensionPath, getServerStatus } from "./model";
+import { type AddCustomChoice, getExtensionPath, getServerStatus } from "./model";
 import { useExtensionActions } from "./use-extension-actions";
 
 export default function InstalledRoute() {
   const { servers, loadStates, authStates, updateServer } = useExtensionActions();
-  const openAddDialog = useOutletContext<() => void>();
+  const addCustom = useOutletContext<(choice: AddCustomChoice) => void>();
   const [query, setQuery] = useState("");
 
   const rows = useMemo(
@@ -81,10 +97,31 @@ export default function InstalledRoute() {
           aria-label="Search installed extensions"
           containerClassName="flex-1"
         />
-        <Button onClick={openAddDialog}>
-          <IconPlus data-icon="inline-start" />
-          Add Custom
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button>
+              Add Custom
+              <IconChevronDown data-icon="inline-end" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-auto min-w-48">
+            <DropdownMenuGroup>
+              <DropdownMenuItem onSelect={() => addCustom("http")}>
+                <IconWorld />
+                HTTP (Remote)
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => addCustom("stdio")}>
+                <IconTerminal2 />
+                STDIO (Local)
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => addCustom("import")}>
+              <IconFileImport />
+              Import File (.mcpb)
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       {rows.length === 0 ? (

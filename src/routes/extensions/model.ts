@@ -1,4 +1,7 @@
 import type { McpAuthState, McpServerLoadState } from "@/lib/jotai/mcp-atoms";
+import type { McpServerType } from "@/lib/settings/types";
+
+export type AddCustomChoice = McpServerType | "import";
 
 export function getExtensionPath(serverId: string): string {
   return `/extensions/view/${serverId.split("/").map(encodeURIComponent).join("/")}`;
@@ -47,4 +50,8 @@ export function getServerStatus(
     };
   }
   return { tone: "loading", label: "Connecting", description: "Getting this extension ready." };
+}
+
+export function isOAuthAppIncomplete(clientId: string, clientSecret: string): boolean {
+  return clientSecret.trim() !== "" && clientId.trim() === "";
 }

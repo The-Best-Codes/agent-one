@@ -3,7 +3,13 @@ import { useAtom, useAtomValue } from "jotai";
 
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { generateTtsAudio, normalizeTtsSettings } from "@/lib/ai/tts";
+import {
+  generateTtsAudio,
+  normalizeTtsSettings,
+  speakWithSystemVoice,
+  splitTtsText,
+  SYSTEM_TTS_OPTION,
+} from "@/lib/ai/tts";
 import { apiKeyAtomFamily } from "@/lib/jotai/api-key-atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 import { ttsPlaybackControllerAtom, ttsPlaybackStateAtom } from "@/lib/jotai/tts-atoms";
@@ -27,7 +33,6 @@ export function TtsButton({
   const apiKeys = {
     openai: useAtomValue(apiKeyAtomFamily("tts-openai")),
     elevenlabs: useAtomValue(apiKeyAtomFamily("tts-elevenlabs")),
-    hume: useAtomValue(apiKeyAtomFamily("tts-hume")),
     google: useAtomValue(apiKeyAtomFamily("tts-google")),
   };
   const ttsSettings = normalizeTtsSettings(rawTtsSettings);
@@ -46,27 +51,91 @@ export function TtsButton({
       return;
     }
 
-    const text = getText();
-    if (!text.trim()) {
+    const chunks = splitTtsText(getText(), ttsSettings.splitting);
+    if (chunks.length === 0) {
       return;
     }
 
     stopPlayback();
 
     const abortController = new AbortController();
+    const { signal } = abortController;
+
+    const fail = (error: unknown) => {
+      setController(null);
+      logger.error("Error generating speech:", error);
+      setTtsState({ status: "error", messageId });
+      window.setTimeout(() => setTtsState({ status: "idle", messageId: null }), 1500);
+    };
+
+    if (ttsSettings.provider === SYSTEM_TTS_OPTION.id) {
+      setController({ stop: () => abortController.abort() });
+      setTtsState({ status: "loading", messageId });
+      try {
+        await speakWithSystemVoice(chunks, ttsSettings.system, signal, () =>
+          setTtsState({ status: "playing", messageId }),
+        );
+        if (signal.aborted) {
+          return;
+        }
+        setController(null);
+        setTtsState({ status: "idle", messageId: null });
+      } catch (error) {
+        if (!signal.aborted) {
+          abortController.abort();
+          fail(error);
+        }
+      }
+      return;
+    }
     const audio = new Audio();
     let objectUrl: string | null = null;
 
-    const cleanup = () => {
-      audio.pause();
-      audio.src = "";
-      audio.onended = null;
-      audio.onerror = null;
+    const releaseObjectUrl = () => {
       if (objectUrl) {
         URL.revokeObjectURL(objectUrl);
         objectUrl = null;
       }
     };
+
+    const cleanup = () => {
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+      releaseObjectUrl();
+    };
+
+    const keys = {
+      openai: apiKeys.openai,
+      elevenlabs: apiKeys.elevenlabs,
+      google: apiKeys.google,
+    };
+    const requests: Array<ReturnType<typeof generateTtsAudio>> = [];
+    const requestUpTo = (index: number) => {
+      while (requests.length < chunks.length && requests.length <= index) {
+        const request = generateTtsAudio(chunks[requests.length], ttsSettings, keys, signal);
+        request.catch(() => undefined);
+        requests.push(request);
+      }
+    };
+
+    const playToEnd = () =>
+      new Promise<void>((resolve, reject) => {
+        const finish = () => {
+          audio.onended = null;
+          audio.onerror = null;
+          signal.removeEventListener("abort", finish);
+          resolve();
+        };
+        audio.onended = finish;
+        audio.onerror = () => {
+          audio.onended = null;
+          audio.onerror = null;
+          signal.removeEventListener("abort", finish);
+          reject(new Error("Audio playback failed."));
+        };
+        signal.addEventListener("abort", finish, { once: true });
+      });
 
     setController({
       stop: () => {
@@ -77,53 +146,40 @@ export function TtsButton({
     setTtsState({ status: "loading", messageId });
 
     try {
-      const { uint8Array, mediaType } = await generateTtsAudio(
-        text,
-        ttsSettings,
-        {
-          openai: apiKeys.openai,
-          elevenlabs: apiKeys.elevenlabs,
-          hume: apiKeys.hume,
-          google: apiKeys.google,
-        },
-        abortController.signal,
-      );
+      for (let index = 0; index < chunks.length; index++) {
+        requestUpTo(index + ttsSettings.splitting.prefetchCount);
+        const { uint8Array, mediaType } = await requests[index];
+        if (signal.aborted) {
+          return;
+        }
 
-      if (abortController.signal.aborted) {
-        cleanup();
-        setController(null);
-        setTtsState({ status: "idle", messageId: null });
-        return;
+        releaseObjectUrl();
+        objectUrl = URL.createObjectURL(
+          new Blob([new Uint8Array(uint8Array)], { type: mediaType }),
+        );
+        audio.src = objectUrl;
+        const ended = playToEnd();
+        await audio.play();
+        if (index === 0) {
+          setTtsState({ status: "playing", messageId });
+        }
+        await ended;
+        if (signal.aborted) {
+          return;
+        }
       }
 
-      objectUrl = URL.createObjectURL(new Blob([new Uint8Array(uint8Array)], { type: mediaType }));
-      audio.src = objectUrl;
-      audio.onended = () => {
-        cleanup();
-        setController(null);
-        setTtsState({ status: "idle", messageId: null });
-      };
-      audio.onerror = () => {
-        cleanup();
-        setController(null);
-        setTtsState({ status: "error", messageId });
-        window.setTimeout(() => setTtsState({ status: "idle", messageId: null }), 1500);
-      };
-
-      await audio.play();
-      setTtsState({ status: "playing", messageId });
-    } catch (error) {
       cleanup();
       setController(null);
-
-      if (abortController.signal.aborted) {
-        setTtsState({ status: "idle", messageId: null });
+      setTtsState({ status: "idle", messageId: null });
+    } catch (error) {
+      if (signal.aborted) {
         return;
       }
 
-      logger.error("Error generating speech:", error);
-      setTtsState({ status: "error", messageId });
-      window.setTimeout(() => setTtsState({ status: "idle", messageId: null }), 1500);
+      abortController.abort();
+      cleanup();
+      fail(error);
     }
   };
 

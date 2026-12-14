@@ -402,9 +402,10 @@ export const SETTINGS = {
   TTS: data<TtsSettings>({
     default: {
       provider: "",
+      splitting: { mode: "sentence", maxChunkLength: 400, prefetchCount: 2 },
       openai: { model: "gpt-4o-mini-tts", voice: "alloy", speed: 1, instructions: "" },
       elevenlabs: {
-        model: "eleven_v3",
+        model: "eleven_v4",
         voice: "21m00Tcm4TlvDq8ikWAM",
         speed: 1,
         languageCode: "",
@@ -414,13 +415,8 @@ export const SETTINGS = {
         useSpeakerBoost: false,
         applyTextNormalization: "auto",
       },
-      hume: {
-        model: "default",
-        voice: "d8ab67c6-953d-4bd8-9370-8fa53a0f1453",
-        speed: 1,
-        instructions: "",
-      },
       google: { model: "gemini-3.8-flash-tts", voice: "Kore", speed: 1, instructions: "" },
+      system: { voice: "", rate: 1, pitch: 1 },
     },
   }),
   MAX_MESSAGE_LENGTH: number({
@@ -525,10 +521,18 @@ export const SETTINGS = {
   }),
   TOOL_CONFIGS: data<ToolConfigs>({ default: DEFAULT_TOOL_CONFIGS }),
   CONFIRM_YOLO_MODE: toggle({
-    keywords: ["yolo", "auto-run", "approval", "warning", "confirmation", "tool behavior"],
+    keywords: [
+      "yolo",
+      "auto-run",
+      "approval",
+      "warning",
+      "confirmation",
+      "tool approvals",
+      "tool behavior",
+    ],
     label: "Confirm before turning on YOLO mode",
     description:
-      "Show a warning before switching tool behavior to YOLO, which runs tools without asking for your approval.",
+      "Show a warning before switching tool approvals to YOLO, which runs tools without asking for your approval.",
     default: true,
   }),
   AUTO_UPDATE: toggle({
@@ -538,14 +542,23 @@ export const SETTINGS = {
     default: true,
   }),
   AUTO_MODE_MODEL: data<string>({
-    keywords: ["auto mode", "classifier", "approval", "model", "tool behavior"],
+    keywords: ["auto mode", "classifier", "approval", "model", "tool approvals", "tool behavior"],
     label: "Auto mode model",
     description:
       "The model that decides whether a tool call can run in auto mode. Leave empty to use the chat's own model.",
     default: "",
   }),
   AUTO_MODE_RULES: text({
-    keywords: ["auto mode", "classifier", "approval", "rules", "allow", "block", "tool behavior"],
+    keywords: [
+      "auto mode",
+      "classifier",
+      "approval",
+      "rules",
+      "allow",
+      "block",
+      "tool approvals",
+      "tool behavior",
+    ],
     label: "Auto mode rules",
     description:
       "Extra rules for auto mode, like actions it should always allow or always block. These are added to the built-in rules.",

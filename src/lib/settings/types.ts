@@ -13,7 +13,7 @@ export type ChatBackgroundPresetOption =
   | "sunset"
   | "night"
   | "island";
-export type TtsProviderId = "openai" | "elevenlabs" | "hume" | "google";
+export type TtsProviderId = "openai" | "elevenlabs" | "google";
 
 export interface ChatBackgroundSettings {
   preset: ChatBackgroundPresetOption;
@@ -48,13 +48,6 @@ export interface TtsElevenLabsSettings {
   applyTextNormalization: "auto" | "on" | "off";
 }
 
-export interface TtsHumeSettings {
-  model: string;
-  voice: string;
-  speed: number;
-  instructions: string;
-}
-
 export interface TtsGoogleSettings {
   model: string;
   voice: string;
@@ -62,12 +55,27 @@ export interface TtsGoogleSettings {
   instructions: string;
 }
 
+export interface TtsSystemSettings {
+  voice: string;
+  rate: number;
+  pitch: number;
+}
+
+export type TtsSplitMode = "off" | "sentence" | "paragraph";
+
+export interface TtsSplitSettings {
+  mode: TtsSplitMode;
+  maxChunkLength: number;
+  prefetchCount: number;
+}
+
 export interface TtsSettings {
-  provider: TtsProviderId | "";
+  provider: TtsProviderId | "system" | "";
+  splitting: TtsSplitSettings;
   openai: TtsOpenAISettings;
   elevenlabs: TtsElevenLabsSettings;
-  hume: TtsHumeSettings;
   google: TtsGoogleSettings;
+  system: TtsSystemSettings;
 }
 
 export type TitleGenerationMethodOption =

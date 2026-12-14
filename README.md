@@ -21,8 +21,8 @@
 <p align="center">
   <img src="https://img.shields.io/badge/license-AGPL--3.0-blue.svg" alt="License: AGPL-3.0" />
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg" alt="Platforms" />
-  <img src="https://img.shields.io/badge/AI%20models-10%2C000%2B-8B5CF6.svg" alt="10,000+ AI models" />
-  <img src="https://img.shields.io/badge/extensions-20%2C000%2B-10B981.svg" alt="20,000+ extensions" />
+  <img src="https://img.shields.io/badge/AI%20models-34%2C000%2B-8B5CF6.svg" alt="34,000+ AI models" />
+  <img src="https://img.shields.io/badge/extensions-100%2C000%2B-10B981.svg" alt="100,000+ extensions" />
 </p>
 
 ---
@@ -31,9 +31,9 @@
 
 Most AI tools are either too simple (a chatbot) or too specialized (they only work for one task). **AgentOne unifies all of your tools and does the work**, from first step to finished result.
 
-AgentOne is special because it has one place to browser and connect with over **20,000+ extensions** (apps, services, websites, etc.). Under the hood, this uses **MCP servers**. Right now, the **Extensions** browser (reachable from "Browse Extensions" in the app sidebar) is a UI browser for the official MCP registry, making it easy to discover and connect to anything. I'm building a proprietary registry to provide a richer experience (similar to the Chrome Web Store), which is currently in [private beta](https://www.agent-one.dev/discord). Support for MCP Apps is also in beta.
+AgentOne is special because it has one place to browser and connect with over **100,000+ extensions** (apps, services, websites, etc.). Under the hood, this uses **MCP servers**. Right now, the **Extensions** browser (reachable from "Browse Extensions" in the app sidebar) is a UI browser for the official MCP registry, making it easy to discover and connect to anything. I'm building a proprietary registry to provide a richer experience (similar to the Chrome Web Store), which is currently in [private beta](https://www.agent-one.dev/discord). Support for MCP Apps is also in beta.
 
-AgentOne also supports over **22,000+ AI models** from 120+ built-in providers, powered by the [AI Model Directory](https://www.modeldirectory.dev/). Because the AI Model Directory is automatically updated every 24 hours, you don't have to wait for AgentOne to support a new model - it's designed to work out of the box, as soon as it becomes available, without any updates made on our end. Additionally, you can add as many OpenAI-compatible providers as you like.
+AgentOne also supports over **34,000+ AI models** from 230+ built-in providers, powered by the [AI Model Directory](https://www.modeldirectory.dev/). Because the AI Model Directory is automatically updated every 24 hours, you don't have to wait for AgentOne to support a new model - it's designed to work out of the box, as soon as it becomes available, without any updates made on our end. Additionally, you can add as many OpenAI-compatible providers as you like.
 
 Unlike many other open-source agents, we offer a [free plan](https://www.agent-one.dev/pricing), so you can try AgentOne easily without spending any money or needing to get an API key. Signed-in users also get features like setting synchronization and our smart router API (closed-source) which ensures high uptimes. Of course, you can use AgentOne without an account too.
 
@@ -69,13 +69,12 @@ Here's some screenshots of various AgentOne setups and themes.
 ## Key Features
 
 - **Subagents:** Obviously. Everyone supports these. Async subagents are coming soon, though!
-- **Extensions & MCP:** AgentOne ships with **20,000+ built-in extensions** and supports the [Model Context Protocol (MCP)](https://modelcontextprotocol.io) for custom servers, both local (STDIO) and remote (HTTP). Extensions can also render interactive apps directly inside your chats (MCP Apps, beta).
-- **Bring your own key:** Use your own API keys from OpenRouter, Groq, Google, Cerebras, and dozens more directly from your device, with no price markup. Or let AgentOne handle the models for you. Local models via Ollama, LM Studio, and Llama are supported too.
+- **Extensions & MCP:** AgentOne ships with **100,000+ built-in extensions** and supports the [Model Context Protocol (MCP)](https://modelcontextprotocol.io) for custom servers, both local (STDIO) and remote (HTTP). Extensions can also render interactive apps directly inside your chats (MCP Apps, beta).
+- **Bring your own key:** Use your own API keys from OpenRouter, Groq, Google, Cerebras, and dozens more directly from your device, with no price markup. Or let AgentOne handle the models for you. Local models via Ollama, LM Studio, and more are supported too.
 - **Private by default:** Everything runs locally on your device.
 - **Cross-device sync:** Sign in to sync your settings across devices.
 - **Per-chat model configuration:** Adjust the model configuration used for each chat, including temperature, top-p, and other parameters. Turn YOLO mode on for one chat, leave it off for another.
 - **Multi-chat:** You should be able to have as many chats running simultaneously as you want. We support this fully, including easily switching models in each chat or in the middle of a session.
-- **Localized:** Localized into multiple languages, including English, Spanish, French, German, Italian, and Russian.
 
 ## Tech Stack
 

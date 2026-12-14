@@ -21,7 +21,6 @@ const vendorManualChunks = {
     "@ai-sdk/gateway",
     "@ai-sdk/google",
     "@ai-sdk/groq",
-    "@ai-sdk/hume",
     "@ai-sdk/mistral",
     "@ai-sdk/openai",
     "@ai-sdk/openai-compatible",

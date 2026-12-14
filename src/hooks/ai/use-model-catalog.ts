@@ -4,6 +4,7 @@ import { atom } from "jotai";
 import { atomFamily } from "jotai-family";
 import { useMemo } from "react";
 
+import defaultModels from "@/assets/default-models.json";
 import { useApiKeys } from "@/contexts/use-api-keys/api-keys-hooks";
 import { useWebAuth } from "@/contexts/use-web-auth/web-auth-hooks";
 import {
@@ -66,10 +67,16 @@ export const REASONING_EFFORTS = [
 
 export type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
 
+export const TOOL_SEARCH_MODES = ["off", "extensions", "all"] as const;
+
+export type ToolSearchMode = (typeof TOOL_SEARCH_MODES)[number];
+
 export interface ModelConfig {
   temperature?: number;
   maxTokens?: number;
   maxSteps?: number;
+  toolCallConcurrency?: number;
+  toolSearch?: ToolSearchMode;
   topP?: number;
   topK?: number;
   frequencyPenalty?: number;
@@ -84,6 +91,8 @@ export const DEFAULT_MODEL_CONFIG: ModelConfig = {
   temperature: undefined,
   maxTokens: undefined,
   maxSteps: undefined,
+  toolCallConcurrency: undefined,
+  toolSearch: undefined,
   topP: undefined,
   topK: undefined,
   frequencyPenalty: undefined,
@@ -98,28 +107,32 @@ export function getToolBehavior(modelConfig: ModelConfig): ToolBehavior {
   return modelConfig.toolBehavior ?? "auto";
 }
 
+export const DEFAULT_TOOL_CALL_CONCURRENCY = 1;
+
+export function getToolCallConcurrency(modelConfig: ModelConfig): number {
+  const concurrency = modelConfig.toolCallConcurrency;
+  return typeof concurrency === "number" && Number.isInteger(concurrency) && concurrency >= 1
+    ? concurrency
+    : DEFAULT_TOOL_CALL_CONCURRENCY;
+}
+
+export const DEFAULT_TOOL_SEARCH_MODE: ToolSearchMode = "extensions";
+
+export function getToolSearchMode(modelConfig: ModelConfig): ToolSearchMode {
+  return (
+    TOOL_SEARCH_MODES.find((mode) => mode === modelConfig.toolSearch) ?? DEFAULT_TOOL_SEARCH_MODE
+  );
+}
+
 export function getReasoningEffort(modelConfig: ModelConfig): ReasoningEffort | undefined {
   return REASONING_EFFORTS.find((effort) => effort === modelConfig.reasoningEffort);
 }
 
 export const DEFAULT_CHAT_MODEL_ID = "groq-moonshotai/kimi-k2-instruct-0905";
 
-const PREFERRED_MODELS_BY_PROVIDER: Partial<Record<ProviderId, string[]>> = {
-  "agent-one": ["agent-one-auto"],
-  openrouter: ["openrouter-x-ai/grok-4.1-fast"],
-  groq: ["groq-moonshotai/kimi-k2-instruct-0905"],
-  google: ["google-gemini-2.5-flash"],
-  cerebras: ["cerebras-zai-glm-4.7"],
-  openai: ["openai-gpt-5.2-chat-latest"],
-  anthropic: ["anthropic-claude-sonnet-4-6"],
-  mistral: ["mistral-devstral-medium-2507"],
-  deepseek: ["deepseek-deepseek-chat"],
-  xai: ["xai-grok-4-1-fast"],
-  cohere: ["cohere-command-a-reasoning-08-2025"],
-  deepinfra: ["deepinfra-moonshotai/Kimi-K2.5"],
-  perplexity: ["perplexity-sonar-deep-research"],
-  togetherai: ["togetherai-moonshotai/Kimi-K2.5"],
-  "fireworks-ai": ["fireworks-ai-accounts/fireworks/models/kimi-k2p5"],
+const PREFERRED_MODEL_BY_PROVIDER: Partial<Record<string, string>> = {
+  ...defaultModels.defaults,
+  ...defaultModels.pinned,
 };
 
 function getProviderModels(
@@ -353,12 +366,12 @@ export function useModelCatalog() {
           continue;
         }
 
-        const preferredModels = PREFERRED_MODELS_BY_PROVIDER[providerId] || [];
-        for (const preferredId of preferredModels) {
-          const model = getChatModelById(preferredId);
-          if (model) {
-            return model;
-          }
+        const preferredModelId = PREFERRED_MODEL_BY_PROVIDER[providerId];
+        const preferredModel = preferredModelId
+          ? getChatModelById(`${providerId}-${preferredModelId}`)
+          : undefined;
+        if (preferredModel) {
+          return preferredModel;
         }
 
         const firstModelFromProvider = AVAILABLE_ENABLED_CHAT_MODELS.find((model) =>

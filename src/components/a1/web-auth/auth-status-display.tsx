@@ -60,7 +60,7 @@ export function AuthStatusDisplay({ className, signedInAction }: AuthStatusDispl
         title="Link your account"
         description={
           <a
-            href={deviceFlow.verificationUriComplete || deviceFlow.verificationUri}
+            href={deviceFlow.authUrl}
             className="flex flex-row items-center justify-center gap-1 hover:underline"
             target="_blank"
             rel="noopener noreferrer"
@@ -123,9 +123,14 @@ export function AuthStatusDisplay({ className, signedInAction }: AuthStatusDispl
       title="Not signed in"
       description="Sign in to sync data & more"
       action={
-        <Button onClick={startSignIn} size="sm">
-          Sign in
-        </Button>
+        <>
+          <Button variant="outline" size="sm" onClick={() => void startSignIn("sign-up")}>
+            Sign up
+          </Button>
+          <Button size="sm" onClick={() => void startSignIn("sign-in")}>
+            Sign in
+          </Button>
+        </>
       }
     />
   );

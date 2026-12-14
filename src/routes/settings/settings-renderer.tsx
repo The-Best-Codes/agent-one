@@ -123,7 +123,11 @@ export function SettingsSections() {
       <h2 id={`section-${section.id}-heading`} className="text-xl font-semibold">
         {section.label}
       </h2>
-      {section.intro && <section.intro />}
+      {section.intro && (
+        <SettingsTarget id={`setting-${section.id}-intro`}>
+          <section.intro />
+        </SettingsTarget>
+      )}
       {section.cards.map((card, index) => (
         <SettingsCardView
           key={index}

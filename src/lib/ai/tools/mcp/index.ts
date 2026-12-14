@@ -441,12 +441,15 @@ async function getMcpClientAndTools(
 
   signal.addEventListener("abort", onAbort, { once: true });
 
+  let clientCreated = false;
+
   try {
     const client = await createMCPClient({
       transport,
       clientName: "agent-one",
       capabilities: mcpAppClientCapabilities,
     });
+    clientCreated = true;
 
     if (signal.aborted) {
       await transport.close();
@@ -475,6 +478,9 @@ async function getMcpClientAndTools(
     return { client, tools, appVisibleToolNames, transport, hasToken };
   } catch (error) {
     signal.removeEventListener("abort", onAbort);
+    if (clientCreated && !signal.aborted) {
+      await transport.close().catch(() => {});
+    }
     throw error;
   }
 }

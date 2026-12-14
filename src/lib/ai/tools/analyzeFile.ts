@@ -74,7 +74,7 @@ export interface AnalyzeFileContext {
 export const createAnalyzeFileTool = (context: AnalyzeFileContext) =>
   tool({
     description:
-      "Analyze any file, like an image, video, audio, or PDF, by sending it to another AI model and asking about it. Use this when you need to know what's in a file that you can't read yourself, whether the user attached it or not. The other model costs the user money each time, so don't use this for files you can read with your other tools. Describe exactly what you need in the prompt, because the other model only sees the file and your prompt. Only call this after whatever creates or changes the file has finished, never in the same step as it, because tool calls in one step run at the same time and the file may not exist yet.",
+      "Analyze any file, like an image, video, audio, or PDF, by sending it to another AI model and asking about it. Use this when you need to know what's in a file that you can't read yourself, whether the user attached it or not. The other model costs the user money each time, so don't use this for files you can read with your other tools. Describe exactly what you need in the prompt, because the other model only sees the file and your prompt.",
     inputSchema: z.object({
       path: z
         .string()
