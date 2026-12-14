@@ -599,3 +599,6 @@ siliconflow
 stepfun
 thinkingmachines
 thudm
+hypot
+closedhand
+wght
