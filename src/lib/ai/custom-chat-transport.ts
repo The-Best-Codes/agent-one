@@ -21,8 +21,10 @@ import {
   getReasoningEffort,
   getToolCallConcurrency,
   getToolBehavior,
+  getToolSearchMode,
   type ModelConfig,
   type ToolBehavior,
+  type ToolSearchMode,
 } from "@/hooks/ai/use-model-catalog";
 import {
   addMessageTokenUsage,
@@ -46,6 +48,7 @@ import {
   createAgentOneTurnId,
   getAgentOneRequestHeaders,
 } from "@/lib/ai/providers/agent-one-headers";
+import { prepareToolCatalog } from "@/lib/ai/tool-catalog";
 import type { AnalyzeFileContext } from "@/lib/ai/tools/analyzeFile";
 import { toolApproval } from "@/lib/ai/tools/approval";
 import { createAutoModeApproval } from "@/lib/ai/tools/auto-mode";
@@ -71,6 +74,7 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
   private getTools: (options?: {
     subAgentContext?: SubAgentExecutionContext;
     toolBehavior?: ToolBehavior;
+    toolSearch?: ToolSearchMode;
     chatContext?: ChatToolsContext;
     analyzeFile?: AnalyzeFileContext;
   }) => Promise<ToolSet>;
@@ -87,6 +91,7 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
     getTools: (options?: {
       subAgentContext?: SubAgentExecutionContext;
       toolBehavior?: ToolBehavior;
+      toolSearch?: ToolSearchMode;
       chatContext?: ChatToolsContext;
       analyzeFile?: AnalyzeFileContext;
     }) => Promise<ToolSet>,
@@ -154,6 +159,7 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
     getTools: (options?: {
       subAgentContext?: SubAgentExecutionContext;
       toolBehavior?: ToolBehavior;
+      toolSearch?: ToolSearchMode;
       chatContext?: ChatToolsContext;
       analyzeFile?: AnalyzeFileContext;
     }) => Promise<ToolSet>,
@@ -217,6 +223,7 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
     const basePrompt = this.getSystemPrompt(project);
     const systemPrompt = agentsSection ? `${basePrompt}\n\n${agentsSection}` : basePrompt;
     const toolBehavior = getToolBehavior(modelConfig);
+    const toolSearch = getToolSearchMode(modelConfig);
     const mcpAppContextInstructions = this.getMcpAppModelContextInstructions();
     const instructions = mcpAppContextInstructions
       ? `${systemPrompt}\n\n${mcpAppContextInstructions}`
@@ -258,19 +265,27 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
       modelConfig,
       systemPrompt,
       extractReasoningEnabled,
-      getTools: () => this.getTools({ subAgentContext, toolBehavior, chatContext, analyzeFile }),
+      getTools: () =>
+        this.getTools({ subAgentContext, toolBehavior, toolSearch, chatContext, analyzeFile }),
       createToolApproval:
         toolBehavior === "auto"
           ? (abortSignal) => createAutoApproval(abortSignal, { contextMessages: messages })
           : undefined,
     };
-    const tools =
-      toolBehavior === "disable"
-        ? {}
-        : await this.getTools({ subAgentContext, toolBehavior, chatContext, analyzeFile });
-
     const { compaction: existingCompaction, messages: uncompactedMessages } =
       getMessagesAfterCompaction(options.messages);
+    const { tools, getActiveTools, resetLoadedTools } = prepareToolCatalog(
+      toolBehavior === "disable"
+        ? {}
+        : await this.getTools({
+            subAgentContext,
+            toolBehavior,
+            toolSearch,
+            chatContext,
+            analyzeFile,
+          }),
+      uncompactedMessages,
+    );
     const convertedMessages = await convertToModelMessages(uncompactedMessages, { tools });
     const messages = existingCompaction?.data.summary
       ? withCompactionSummary(existingCompaction.data.summary, convertedMessages)
@@ -451,7 +466,7 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
         }
 
         if (!needsCompaction || !canAutoCompact) {
-          return undefined;
+          return { activeTools: getActiveTools() };
         }
 
         logger.verbose(
@@ -466,8 +481,9 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
 
         activeCompactionId = compactionId;
         lastCompactionStepNumber = stepNumber;
+        resetLoadedTools();
 
-        return { messages: withCompactionSummary(summary, []) };
+        return { messages: withCompactionSummary(summary, []), activeTools: getActiveTools() };
       },
       onError: (error) => {
         logger.error("Error occurred in CustomChatTransport streamText:", error);

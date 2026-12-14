@@ -2,7 +2,8 @@ import type { ToolSet } from "ai";
 import { useAtom } from "jotai";
 import React, { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import type { ToolBehavior } from "@/hooks/ai/use-model-catalog";
+import type { ToolBehavior, ToolSearchMode } from "@/hooks/ai/use-model-catalog";
+import { hideUntilLoaded } from "@/lib/ai/tool-catalog";
 import {
   createCreateFileTool,
   createDateTimeTool,
@@ -64,6 +65,7 @@ export interface ToolsContextType {
   getTools: (options?: {
     subAgentContext?: SubAgentExecutionContext;
     toolBehavior?: ToolBehavior;
+    toolSearch?: ToolSearchMode;
     chatContext?: ChatToolsContext;
     analyzeFile?: AnalyzeFileContext;
   }) => Promise<ToolSet>;
@@ -486,6 +488,7 @@ export const ToolsProvider: React.FC<ToolsProviderProps> = ({ children }) => {
     async (options?: {
       subAgentContext?: SubAgentExecutionContext;
       toolBehavior?: ToolBehavior;
+      toolSearch?: ToolSearchMode;
       chatContext?: ChatToolsContext;
       analyzeFile?: AnalyzeFileContext;
     }): Promise<ToolSet> => {
@@ -614,9 +617,20 @@ export const ToolsProvider: React.FC<ToolsProviderProps> = ({ children }) => {
         await loadingPromiseRef.current;
       }
 
+      const toolSearchMode = options?.toolSearch ?? "off";
+      const deferredTools =
+        toolSearchMode === "all"
+          ? { ...filteredStaticTools, ...mcpToolsRef.current }
+          : toolSearchMode === "extensions"
+            ? mcpToolsRef.current
+            : {};
+
       let tools: ToolSet = {
         ...filteredStaticTools,
         ...mcpToolsRef.current,
+        ...Object.fromEntries(
+          Object.entries(deferredTools).map(([name, tool]) => [name, hideUntilLoaded(tool)]),
+        ),
         ...(Object.keys(mcpToolsRef.current).length > 0 && {
           describeNextTool: createDescribeNextToolTool(),
         }),
