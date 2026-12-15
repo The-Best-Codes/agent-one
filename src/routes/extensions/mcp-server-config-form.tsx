@@ -1,8 +1,7 @@
 import { IconAlertTriangle } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 
-import { EnvVarsEditor } from "@/components/common/env-vars-editor";
-import { HttpHeadersEditor } from "@/components/common/http-headers-editor";
+import { EnvVarsEditor, HttpHeadersEditor } from "@/components/common/key-value-editor";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Field,

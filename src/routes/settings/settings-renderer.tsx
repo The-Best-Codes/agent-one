@@ -8,6 +8,7 @@ import {
   SliderLabel,
 } from "@/components/settings/setting-controls";
 import { SettingsTarget } from "@/components/settings/settings-target";
+import { ToolSettingControl } from "@/components/settings/tools/tool-controls";
 import {
   Card,
   CardAction,
@@ -51,7 +52,10 @@ function SettingsItemView({ item }: { item: SettingsItem }) {
   }
 
   const definition = item.key ? SETTINGS[item.key] : undefined;
-  const layout = item.layout ?? (definition ? DEFAULT_LAYOUTS[definition.control] : "responsive");
+  const layout =
+    item.layout ??
+    (definition ? DEFAULT_LAYOUTS[definition.control] : item.tool ? "row" : "responsive");
+  const label = item.label ?? definition?.label;
   const controlId = `${item.id}-control`;
 
   return (
@@ -61,16 +65,18 @@ function SettingsItemView({ item }: { item: SettingsItem }) {
           item.key && definition?.control === "slider" ? (
             <SliderLabel settingKey={item.key} />
           ) : (
-            (item.label ?? definition?.label)
+            label
           )
         }
         description={item.description ?? definition?.description}
-        htmlFor={item.control ? undefined : controlId}
+        htmlFor={item.control || item.tool ? undefined : controlId}
         layout={layout}
         action={item.key && layout !== "stacked" ? <ResetButton settingKey={item.key} /> : null}
       >
         {item.control ? (
           <item.control />
+        ) : item.tool ? (
+          <ToolSettingControl tool={item.tool} label={label ?? ""} />
         ) : (
           item.key && (
             <SettingControl settingKey={item.key} id={controlId} disabledAtom={item.disabled} />

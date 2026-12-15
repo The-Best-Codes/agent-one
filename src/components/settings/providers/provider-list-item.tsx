@@ -2,7 +2,7 @@ import { IconAlertTriangle, IconSettings, IconTrash } from "@tabler/icons-react"
 import { useAtomValue, useSetAtom } from "jotai";
 import { memo, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { HttpHeadersEditor } from "@/components/common/http-headers-editor";
+import { HttpHeadersEditor } from "@/components/common/key-value-editor";
 import { ProviderLogo } from "@/components/common/provider-logo";
 import { SecretInput } from "@/components/common/secret-input";
 import {

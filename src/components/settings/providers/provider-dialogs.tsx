@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { HttpHeadersEditor } from "@/components/common/http-headers-editor";
+import { HttpHeadersEditor } from "@/components/common/key-value-editor";
 import { SecretInput } from "@/components/common/secret-input";
 import { Button } from "@/components/ui/button";
 import {

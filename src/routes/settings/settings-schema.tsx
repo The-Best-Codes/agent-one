@@ -54,25 +54,10 @@ import type { SettingsLayout } from "@/components/settings/setting-controls";
 import { AutoModeModelControl } from "@/components/settings/tools/auto-mode-controls";
 import { ComputerUsePermissions } from "@/components/settings/tools/computer-use-permissions";
 import {
-  ChangeFilesApprovalToggle,
-  ChangeFilesToolToggle,
-  ChatHistoryToolToggle,
-  CommandsApprovalToggle,
-  CommandsToolToggle,
-  ComputerUseApprovalToggle,
   ComputerUseToolToggle,
-  FeedbackApprovalToggle,
-  FeedbackToolToggle,
-  MemoryToolToggle,
-  ReadFilesToolToggle,
-  ScheduledAgentsApprovalToggle,
-  ScheduledAgentsToolToggle,
-  SettingsApprovalToggle,
-  SettingsToolToggle,
-  SubAgentsToolToggle,
+  type ToolSettingControlConfig,
   ToolGroupHeading,
   ToolGroupSeparator,
-  WebToolToggle,
 } from "@/components/settings/tools/tool-controls";
 import { ScheduledAgentsNote, ToolsIntro } from "@/components/settings/tools/tools-intro";
 import { TOOL_SETS, toolsEnabledAtom } from "@/components/settings/tools/tools-metadata";
@@ -133,6 +118,7 @@ export interface SettingsItem {
   keywords?: string[];
   layout?: SettingsLayout;
   control?: ComponentType;
+  tool?: ToolSettingControlConfig;
   render?: ComponentType;
   visible?: Atom<boolean>;
   disabled?: Atom<boolean>;
@@ -214,8 +200,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             label: "Allow AgentOne to change settings",
             description: "AgentOne can look up and change your AgentOne settings when you ask.",
             keywords: ["settings", "tool", "configure", "preferences"],
-            layout: "row",
-            control: SettingsToolToggle,
+            tool: { access: TOOL_SETS.settings },
           },
           {
             id: "ask-before-settings-changes",
@@ -223,9 +208,8 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             description:
               "Confirm each change AgentOne wants to make to your settings, unless in Auto mode.",
             keywords: ["settings", "approval", "confirm", "tool"],
-            layout: "row",
             visible: toolsEnabledAtom(TOOL_SETS.settings),
-            control: SettingsApprovalToggle,
+            tool: { approval: TOOL_SETS.settingsChanges },
           },
         ],
       },
@@ -261,16 +245,20 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             label: "Allow AgentOne to edit memories",
             description: "AgentOne can add, change, and remove memories on its own as you chat.",
             keywords: ["memory", "remember", "tool", "personalize"],
-            layout: "row",
-            control: MemoryToolToggle,
+            tool: { access: TOOL_SETS.memory },
           },
           {
             id: "allow-chat-history",
             label: "Allow AgentOne to read past chats",
             description: "AgentOne can search and read your earlier conversations for context.",
             keywords: ["chat history", "recall", "search chats", "read chat", "tool", "past"],
-            layout: "row",
-            control: ChatHistoryToolToggle,
+            tool: {
+              access: TOOL_SETS.chatHistory,
+              options: {
+                title: "Past chats",
+                description: "How much AgentOne reads when it looks through your past chats.",
+              },
+            },
           },
         ],
       },
@@ -467,8 +455,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             label: "Allow AgentOne to manage scheduled agents",
             description: "AgentOne can view, create, and change scheduled agents when you ask.",
             keywords: ["schedule", "cron", "automation", "tool"],
-            layout: "row",
-            control: ScheduledAgentsToolToggle,
+            tool: { access: TOOL_SETS.scheduledAgents },
           },
           {
             id: "ask-before-scheduled-agent-changes",
@@ -476,9 +463,8 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             description:
               "Confirm before AgentOne creates, changes, or deletes a scheduled agent, unless in Auto mode.",
             keywords: ["schedule", "approval", "confirm", "tool"],
-            layout: "row",
             visible: toolsEnabledAtom(TOOL_SETS.scheduledAgents),
-            control: ScheduledAgentsApprovalToggle,
+            tool: { approval: TOOL_SETS.scheduledAgentChanges },
           },
         ],
       },
@@ -701,8 +687,13 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             label: "Allow web access",
             description: "Search the web, read web pages, and look things up on Wikipedia.",
             keywords: ["internet", "browse", "search", "wikipedia", "tool", "online"],
-            layout: "row",
-            control: WebToolToggle,
+            tool: {
+              access: TOOL_SETS.web,
+              options: {
+                title: "Web access",
+                description: "Limits for searching the web, reading pages, and Wikipedia.",
+              },
+            },
           },
           {
             id: "tools-files",
@@ -717,24 +708,27 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             id: "allow-read-files",
             label: "Allow AgentOne to read files",
             keywords: ["view file", "open file", "tool"],
-            layout: "row",
-            control: ReadFilesToolToggle,
+            tool: {
+              access: TOOL_SETS.readFiles,
+              options: {
+                title: "Read files",
+                description: "How much of a file AgentOne reads at once.",
+              },
+            },
           },
           {
             id: "allow-change-files",
             label: "Allow AgentOne to change files",
             description: "Create, edit, and delete files.",
             keywords: ["edit file", "create file", "delete file", "write", "tool"],
-            layout: "row",
-            control: ChangeFilesToolToggle,
+            tool: { access: TOOL_SETS.changeFiles },
           },
           {
             id: "ask-before-file-changes",
             label: "Ask before changing files",
             keywords: ["approval", "confirm", "tool"],
-            layout: "row",
             visible: toolsEnabledAtom(TOOL_SETS.changeFiles),
-            control: ChangeFilesApprovalToggle,
+            tool: { approval: TOOL_SETS.changeFiles },
           },
           {
             id: "tools-system",
@@ -750,16 +744,20 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             label: "Allow AgentOne to run commands",
             description: "Run terminal commands on your computer.",
             keywords: ["terminal", "shell", "execute", "command", "tool"],
-            layout: "row",
-            control: CommandsToolToggle,
+            tool: {
+              access: TOOL_SETS.commands,
+              options: {
+                title: "Run commands",
+                description: "Timeouts and output limits for terminal commands.",
+              },
+            },
           },
           {
             id: "ask-before-commands",
             label: "Ask before running commands",
             keywords: ["approval", "confirm", "terminal", "tool"],
-            layout: "row",
             visible: toolsEnabledAtom(TOOL_SETS.commands),
-            control: CommandsApprovalToggle,
+            tool: { approval: TOOL_SETS.commands },
           },
           {
             id: "allow-subagents",
@@ -767,8 +765,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             description:
               "Hand focused work to a subagent that uses your current model and enabled tools.",
             keywords: ["subagent", "delegate", "spawn", "tool"],
-            layout: "row",
-            control: SubAgentsToolToggle,
+            tool: { access: TOOL_SETS.subAgents },
           },
           {
             id: "tools-computer-use",
@@ -801,9 +798,8 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             id: "ask-before-computer-use",
             label: "Ask before using apps",
             keywords: ["computer use", "approval", "confirm", "tool"],
-            layout: "row",
             visible: atom((get) => get(computerUseSupportedAtom) && get(computerUseEnabledAtom)),
-            control: ComputerUseApprovalToggle,
+            tool: { approval: TOOL_SETS.computerUse },
           },
           { id: "tools-other", render: ToolGroupSeparator },
           {
@@ -812,16 +808,14 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             description:
               "When something goes wrong, AgentOne can send a short report about it to the AgentOne developers.",
             keywords: ["feedback", "bug", "report", "issue", "telemetry", "tool"],
-            layout: "row",
-            control: FeedbackToolToggle,
+            tool: { access: TOOL_SETS.feedback },
           },
           {
             id: "ask-before-feedback",
             label: "Ask before reporting problems",
             keywords: ["feedback", "bug", "report", "approval", "confirm", "tool"],
-            layout: "row",
             visible: toolsEnabledAtom(TOOL_SETS.feedback),
-            control: FeedbackApprovalToggle,
+            tool: { approval: TOOL_SETS.feedback },
           },
           { id: "confirm-yolo-mode", key: "CONFIRM_YOLO_MODE" },
         ],

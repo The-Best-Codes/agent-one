@@ -46,31 +46,77 @@ function hasEmptyKeys(draft: DraftEntry[]): boolean {
   return draft.some(([key]) => !key.trim());
 }
 
+interface KeyValueEditorCopy {
+  label: string;
+  keyName: string;
+  keyPrefix: string;
+  empty: string;
+  maskValues: boolean;
+  saveVariant: "outline" | "default";
+  revertVariant: "outline" | "destructive";
+}
+
+const ENV_VARS_COPY: KeyValueEditorCopy = {
+  label: "Environment Variables",
+  keyName: "Variable name",
+  keyPrefix: "env",
+  empty: "No environment variables configured.",
+  maskValues: true,
+  saveVariant: "outline",
+  revertVariant: "outline",
+};
+
+const HTTP_HEADERS_COPY: KeyValueEditorCopy = {
+  label: "HTTP Headers",
+  keyName: "Header name",
+  keyPrefix: "header",
+  empty: "No headers configured.",
+  maskValues: false,
+  saveVariant: "default",
+  revertVariant: "destructive",
+};
+
+interface KeyValueEditorProps {
+  id: string;
+  onChange: (record: Record<string, string>) => void;
+  labelClassName?: string;
+}
+
 export function EnvVarsEditor({
-  id,
   env,
+  ...props
+}: KeyValueEditorProps & { env: Record<string, string> }) {
+  return <KeyValueEditor {...props} record={env} copy={ENV_VARS_COPY} />;
+}
+
+export function HttpHeadersEditor({
+  headers,
+  ...props
+}: KeyValueEditorProps & { headers: Record<string, string> }) {
+  return <KeyValueEditor {...props} record={headers} copy={HTTP_HEADERS_COPY} />;
+}
+
+function KeyValueEditor({
+  id,
+  record,
   onChange,
   labelClassName,
-}: {
-  id: string;
-  env: Record<string, string>;
-  onChange: (env: Record<string, string>) => void;
-  labelClassName?: string;
-}) {
-  const [syncedEnv, setSyncedEnv] = useState(env);
-  const [draft, setDraft] = useState<DraftEntry[]>(() => toDraft(env));
+  copy,
+}: KeyValueEditorProps & { record: Record<string, string>; copy: KeyValueEditorCopy }) {
+  const [syncedRecord, setSyncedRecord] = useState(record);
+  const [draft, setDraft] = useState<DraftEntry[]>(() => toDraft(record));
   const [visibleValues, setVisibleValues] = useState<Set<number>>(new Set());
 
-  if (syncedEnv !== env) {
-    setSyncedEnv(env);
-    setDraft(toDraft(env));
+  if (syncedRecord !== record) {
+    setSyncedRecord(record);
+    setDraft(toDraft(record));
     setVisibleValues(new Set());
   }
 
   const duplicateKeys = useMemo(() => getDuplicateKeys(draft), [draft]);
   const emptyKeys = hasEmptyKeys(draft);
 
-  const hasChanges = JSON.stringify(toRecord(draft)) !== JSON.stringify(env);
+  const hasChanges = JSON.stringify(toRecord(draft)) !== JSON.stringify(record);
   const canSave = hasChanges && !emptyKeys && duplicateKeys.size === 0;
 
   const addEntry = () => {
@@ -121,20 +167,20 @@ export function EnvVarsEditor({
   };
 
   const handleRevert = () => {
-    setDraft(toDraft(env));
+    setDraft(toDraft(record));
     setVisibleValues(new Set());
   };
 
   return (
     <div className="rounded-md border p-3">
       <div className="mb-3 flex items-start justify-between gap-2">
-        <Label className={labelClassName || "text-xs"}>Environment Variables</Label>
+        <Label className={labelClassName || "text-xs"}>{copy.label}</Label>
         <div className="flex gap-1.5">
           {hasChanges && (
             <>
               <Button
                 type="button"
-                variant="outline"
+                variant={copy.saveVariant}
                 size="sm"
                 onClick={handleSave}
                 disabled={!canSave}
@@ -145,7 +191,7 @@ export function EnvVarsEditor({
               </Button>
               <Button
                 type="button"
-                variant="outline"
+                variant={copy.revertVariant}
                 size="sm"
                 onClick={handleRevert}
                 title="Revert changes"
@@ -169,10 +215,10 @@ export function EnvVarsEditor({
             const hasError = isDupe || isEmpty;
             const isVisible = visibleValues.has(idx);
             return (
-              <div key={`${id}-env-${idx}`}>
+              <div key={`${id}-${copy.keyPrefix}-${idx}`}>
                 <div className="flex gap-2">
                   <Input
-                    placeholder="Variable name"
+                    placeholder={copy.keyName}
                     value={key}
                     onChange={(e) => updateKey(idx, e.target.value)}
                     aria-invalid={hasError}
@@ -181,26 +227,28 @@ export function EnvVarsEditor({
 
                   <Input
                     placeholder="Value"
-                    type={isVisible ? "text" : "password"}
-                    autoComplete="off"
+                    type={copy.maskValues ? (isVisible ? "text" : "password") : undefined}
+                    autoComplete={copy.maskValues ? "off" : undefined}
                     value={value}
                     onChange={(e) => updateValue(idx, e.target.value)}
                     className="flex-1"
                   />
 
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    onClick={() => toggleVisibility(idx)}
-                    title={isVisible ? "Hide value" : "Show value"}
-                  >
-                    {isVisible ? (
-                      <IconEyeClosed data-icon="inline-start" />
-                    ) : (
-                      <IconEye data-icon="inline-start" />
-                    )}
-                  </Button>
+                  {copy.maskValues && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={() => toggleVisibility(idx)}
+                      title={isVisible ? "Hide value" : "Show value"}
+                    >
+                      {isVisible ? (
+                        <IconEyeClosed data-icon="inline-start" />
+                      ) : (
+                        <IconEye data-icon="inline-start" />
+                      )}
+                    </Button>
+                  )}
                   <Button
                     type="button"
                     variant="destructive"
@@ -211,11 +259,11 @@ export function EnvVarsEditor({
                   </Button>
                 </div>
                 {isDupe && (
-                  <p className="text-destructive mt-1 ml-0.5 text-xs">Duplicate variable name</p>
+                  <p className="text-destructive mt-1 ml-0.5 text-xs">{`Duplicate ${copy.keyName.toLowerCase()}`}</p>
                 )}
                 {isEmpty && !isDupe && (
                   <p className="text-destructive mt-1 ml-0.5 text-xs">
-                    Variable name cannot be empty
+                    {`${copy.keyName} cannot be empty`}
                   </p>
                 )}
               </div>
@@ -224,7 +272,7 @@ export function EnvVarsEditor({
         </div>
       ) : (
         <p className="text-muted-foreground flex h-9 flex-col items-center justify-center rounded-md border border-dashed p-2 text-sm">
-          No environment variables configured.
+          {copy.empty}
         </p>
       )}
     </div>

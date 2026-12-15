@@ -110,118 +110,31 @@ function ToolOptionsButton({ toolIds, title, description }: ToolOptionsButtonPro
   );
 }
 
-export function MemoryToolToggle() {
-  return <ToolAccessSwitch toolIds={TOOL_SETS.memory} label="Allow AgentOne to edit memories" />;
-}
+export type ToolSettingControlConfig =
+  | { access: ToolId[]; options?: { title: string; description: string } }
+  | { approval: ToolId[] };
 
-export function ChatHistoryToolToggle() {
+export function ToolSettingControl({
+  tool,
+  label,
+}: {
+  tool: ToolSettingControlConfig;
+  label: string;
+}) {
+  if ("approval" in tool) return <ToolApprovalSwitch toolIds={tool.approval} label={label} />;
+
   return (
     <>
-      <ToolOptionsButton
-        toolIds={TOOL_SETS.chatHistory}
-        title="Past chats"
-        description="How much AgentOne reads when it looks through your past chats."
-      />
-      <ToolAccessSwitch toolIds={TOOL_SETS.chatHistory} label="Allow AgentOne to read past chats" />
+      {tool.options && (
+        <ToolOptionsButton
+          toolIds={tool.access}
+          title={tool.options.title}
+          description={tool.options.description}
+        />
+      )}
+      <ToolAccessSwitch toolIds={tool.access} label={label} />
     </>
   );
-}
-
-export function SettingsToolToggle() {
-  return (
-    <ToolAccessSwitch toolIds={TOOL_SETS.settings} label="Allow AgentOne to change settings" />
-  );
-}
-
-export function SettingsApprovalToggle() {
-  return (
-    <ToolApprovalSwitch toolIds={TOOL_SETS.settingsChanges} label="Ask before changing settings" />
-  );
-}
-
-export function ScheduledAgentsToolToggle() {
-  return (
-    <ToolAccessSwitch
-      toolIds={TOOL_SETS.scheduledAgents}
-      label="Allow AgentOne to manage scheduled agents"
-    />
-  );
-}
-
-export function ScheduledAgentsApprovalToggle() {
-  return (
-    <ToolApprovalSwitch
-      toolIds={TOOL_SETS.scheduledAgentChanges}
-      label="Ask before changing scheduled agents"
-    />
-  );
-}
-
-export function WebToolToggle() {
-  return (
-    <>
-      <ToolOptionsButton
-        toolIds={TOOL_SETS.web}
-        title="Web access"
-        description="Limits for searching the web, reading pages, and Wikipedia."
-      />
-      <ToolAccessSwitch toolIds={TOOL_SETS.web} label="Allow web access" />
-    </>
-  );
-}
-
-export function ReadFilesToolToggle() {
-  return (
-    <>
-      <ToolOptionsButton
-        toolIds={TOOL_SETS.readFiles}
-        title="Read files"
-        description="How much of a file AgentOne reads at once."
-      />
-      <ToolAccessSwitch toolIds={TOOL_SETS.readFiles} label="Allow AgentOne to read files" />
-    </>
-  );
-}
-
-export function ChangeFilesToolToggle() {
-  return (
-    <ToolAccessSwitch toolIds={TOOL_SETS.changeFiles} label="Allow AgentOne to change files" />
-  );
-}
-
-export function ChangeFilesApprovalToggle() {
-  return <ToolApprovalSwitch toolIds={TOOL_SETS.changeFiles} label="Ask before changing files" />;
-}
-
-export function CommandsToolToggle() {
-  return (
-    <>
-      <ToolOptionsButton
-        toolIds={TOOL_SETS.commands}
-        title="Run commands"
-        description="Timeouts and output limits for terminal commands."
-      />
-      <ToolAccessSwitch toolIds={TOOL_SETS.commands} label="Allow AgentOne to run commands" />
-    </>
-  );
-}
-
-export function CommandsApprovalToggle() {
-  return <ToolApprovalSwitch toolIds={TOOL_SETS.commands} label="Ask before running commands" />;
-}
-
-export function SubAgentsToolToggle() {
-  return <ToolAccessSwitch toolIds={TOOL_SETS.subAgents} label="Allow AgentOne to use subagents" />;
-}
-
-export function FeedbackToolToggle() {
-  return (
-    <ToolAccessSwitch toolIds={TOOL_SETS.feedback} label="Allow AgentOne to report problems" />
-  );
-}
-
-export function FeedbackApprovalToggle() {
-  return <ToolApprovalSwitch toolIds={TOOL_SETS.feedback} label="Ask before reporting problems" />;
 }
 
 const PERMISSION_NAMES = { accessibility: "Accessibility", screenRecording: "Screen Recording" };
@@ -245,10 +158,6 @@ export function ComputerUseToolToggle() {
       disabledReason={disabledReason}
     />
   );
-}
-
-export function ComputerUseApprovalToggle() {
-  return <ToolApprovalSwitch toolIds={TOOL_SETS.computerUse} label="Ask before using apps" />;
 }
 
 interface ToolGroupHeadingProps {
