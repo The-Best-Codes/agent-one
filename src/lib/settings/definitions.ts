@@ -528,11 +528,12 @@ export const SETTINGS = {
       "warning",
       "confirmation",
       "tool approvals",
+      "permission mode",
       "tool behavior",
     ],
     label: "Confirm before turning on YOLO mode",
     description:
-      "Show a warning before switching tool approvals to YOLO, which runs tools without asking for your approval.",
+      "Show a warning before switching the permission mode to YOLO, which runs tools without asking for your approval.",
     default: true,
   }),
   AUTO_UPDATE: toggle({
@@ -542,7 +543,15 @@ export const SETTINGS = {
     default: true,
   }),
   AUTO_MODE_MODEL: data<string>({
-    keywords: ["auto mode", "classifier", "approval", "model", "tool approvals", "tool behavior"],
+    keywords: [
+      "auto mode",
+      "classifier",
+      "approval",
+      "model",
+      "tool approvals",
+      "permission mode",
+      "tool behavior",
+    ],
     label: "Auto mode model",
     description:
       "The model that decides whether a tool call can run in auto mode. Leave empty to use the chat's own model.",
@@ -557,6 +566,7 @@ export const SETTINGS = {
       "allow",
       "block",
       "tool approvals",
+      "permission mode",
       "tool behavior",
     ],
     label: "Auto mode rules",

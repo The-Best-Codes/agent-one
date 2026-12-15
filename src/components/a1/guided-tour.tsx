@@ -39,9 +39,9 @@ const TOUR_STEPS: TourStep[] = [
   {
     targets: ["attach"],
     side: "top",
-    title: "Attaching files",
+    title: "Adding files and more",
     description:
-      "Want your agent to look at something? This button attaches images, PDFs, documents, and other files to your message. You can also drag files onto the message box.",
+      "Want your agent to look at something? This button attaches images, PDFs, documents, folders, and other files to your message, and lets you pick which extensions this chat can use. You can also drag files onto the message box.",
   },
   {
     targets: ["model-selector"],

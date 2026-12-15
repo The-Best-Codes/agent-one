@@ -828,8 +828,15 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
         id: "auto-mode",
         title: "Auto Mode",
         description:
-          "When a chat's tool approvals are set to Auto, a model checks each tool call that would need your approval and decides whether it can run.",
-        keywords: ["auto mode", "classifier", "approval", "tool approvals", "tool behavior"],
+          "When a chat's permission mode is set to Auto, a model checks each tool call that would need your approval and decides whether it can run.",
+        keywords: [
+          "auto mode",
+          "classifier",
+          "approval",
+          "tool approvals",
+          "permission mode",
+          "tool behavior",
+        ],
         items: [
           {
             id: "auto-mode-model",

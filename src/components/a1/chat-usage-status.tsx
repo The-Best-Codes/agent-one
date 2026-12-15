@@ -3,11 +3,19 @@ import { IconChevronLeft } from "@tabler/icons-react";
 import { useAtom } from "jotai";
 import { useEffect, useMemo, useState } from "react";
 
+import { CompactionControls } from "@/components/a1/compaction-controls";
+import {
+  AdaptivePopover,
+  AdaptivePopoverContent,
+  AdaptivePopoverTrigger,
+} from "@/components/ui/adaptive-popover";
 import {
   AdaptiveTooltip,
   AdaptiveTooltipContent,
   AdaptiveTooltipTrigger,
 } from "@/components/ui/adaptive-tooltip";
+import { PopoverDescription, PopoverHeader, PopoverTitle } from "@/components/ui/popover";
+import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useChatLoading, useChatMessages } from "@/contexts/use-chat/chat-hooks";
 import { useModel } from "@/contexts/use-model/model-hooks";
@@ -77,6 +85,7 @@ export const ChatUsageStatus = () => {
   const [delayPassed, setDelayPassed] = useState(false);
   const currentUsage = useMemo(() => calculateChatUsageFromMessages(messages), [messages]);
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const [contextOpen, setContextOpen] = useState(false);
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const isSidebarSmall = isSidebarCollapsed || !isDesktop;
   const isColumnLayout = collapsedLayout === "column";
@@ -130,36 +139,58 @@ export const ChatUsageStatus = () => {
                 </>
               ) : (
                 <>
-                  <AdaptiveTooltip>
-                    <AdaptiveTooltipTrigger
-                      className="focus-visible:border-ring focus-visible:ring-ring/50 cursor-help rounded-sm outline-none focus-visible:ring-[3px]"
-                      tabIndex={isCollapsed ? -1 : 0}
-                      asChild
-                    >
-                      <div>
-                        <CircularProgress
-                          value={totalTokens}
-                          max={maxTokens}
-                          progressClassName={
-                            isExceeded
-                              ? "text-destructive"
-                              : maxTokens === undefined
-                                ? "text-yellow-500"
-                                : undefined
-                          }
-                        />
-                      </div>
-                    </AdaptiveTooltipTrigger>
-                    <AdaptiveTooltipContent className="max-w-xs">
-                      {isAgentOneModel
-                        ? contextUsagePercent === null
-                          ? "The context window size for this model is unavailable."
-                          : `This chat is using ${contextUsagePercent}% of the model's context window.`
-                        : maxTokens !== undefined
-                          ? `This chat is currently ${totalTokens} tokens long. The model you're using supports up to ${maxTokens.toLocaleString()} tokens.`
-                          : `This chat is currently ${totalTokens} tokens long. The model you're using supports an unknown number of tokens.`}
-                    </AdaptiveTooltipContent>
-                  </AdaptiveTooltip>
+                  <AdaptivePopover open={contextOpen} onOpenChange={setContextOpen}>
+                    <AdaptiveTooltip>
+                      <AdaptiveTooltipTrigger asChild>
+                        <AdaptivePopoverTrigger asChild>
+                          <button
+                            type="button"
+                            className="hover:bg-accent dark:hover:bg-accent/50 focus-visible:border-ring focus-visible:ring-ring/50 -m-0.5 rounded-full p-0.5 outline-none focus-visible:ring-[3px]"
+                            tabIndex={isCollapsed ? -1 : 0}
+                            aria-label={
+                              contextUsagePercent === null
+                                ? "Context usage"
+                                : `Context usage: ${contextUsagePercent}%`
+                            }
+                          >
+                            <CircularProgress
+                              value={totalTokens}
+                              max={maxTokens}
+                              progressClassName={
+                                isExceeded
+                                  ? "text-destructive"
+                                  : maxTokens === undefined
+                                    ? "text-yellow-500"
+                                    : undefined
+                              }
+                            />
+                          </button>
+                        </AdaptivePopoverTrigger>
+                      </AdaptiveTooltipTrigger>
+                      <AdaptiveTooltipContent>
+                        Context usage. Click for compaction settings.
+                      </AdaptiveTooltipContent>
+                    </AdaptiveTooltip>
+                    <AdaptivePopoverContent title="Context" align="start" className="w-80">
+                      <PopoverHeader>
+                        <PopoverTitle>
+                          Context
+                          {contextUsagePercent !== null && ` · ${contextUsagePercent}% used`}
+                        </PopoverTitle>
+                        <PopoverDescription>
+                          {isAgentOneModel
+                            ? contextUsagePercent === null
+                              ? "The context window size for this model is unavailable."
+                              : `This chat is using ${contextUsagePercent}% of the model's context window.`
+                            : maxTokens !== undefined
+                              ? `This chat is currently ${totalTokens.toLocaleString()} tokens long. The model you're using supports up to ${maxTokens.toLocaleString()} tokens.`
+                              : `This chat is currently ${totalTokens.toLocaleString()} tokens long. The model you're using supports an unknown number of tokens.`}
+                        </PopoverDescription>
+                      </PopoverHeader>
+                      <Separator />
+                      <CompactionControls onCompact={() => setContextOpen(false)} />
+                    </AdaptivePopoverContent>
+                  </AdaptivePopover>
 
                   {!isAgentOneModel && (
                     <AdaptiveTooltip>

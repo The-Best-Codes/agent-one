@@ -85,6 +85,7 @@ export interface ModelConfig {
   toolBehavior?: ToolBehavior;
   reasoningEffort?: ReasoningEffort;
   compactionThreshold?: number | "off";
+  disabledExtensions?: string[];
 }
 
 export const DEFAULT_MODEL_CONFIG: ModelConfig = {
@@ -101,6 +102,7 @@ export const DEFAULT_MODEL_CONFIG: ModelConfig = {
   toolBehavior: "auto",
   reasoningEffort: undefined,
   compactionThreshold: undefined,
+  disabledExtensions: undefined,
 };
 
 export function getToolBehavior(modelConfig: ModelConfig): ToolBehavior {
@@ -122,6 +124,12 @@ export function getToolSearchMode(modelConfig: ModelConfig): ToolSearchMode {
   return (
     TOOL_SEARCH_MODES.find((mode) => mode === modelConfig.toolSearch) ?? DEFAULT_TOOL_SEARCH_MODE
   );
+}
+
+export function getDisabledExtensions(modelConfig: ModelConfig): string[] {
+  return Array.isArray(modelConfig.disabledExtensions)
+    ? modelConfig.disabledExtensions.filter((id) => typeof id === "string")
+    : [];
 }
 
 export function getReasoningEffort(modelConfig: ModelConfig): ReasoningEffort | undefined {

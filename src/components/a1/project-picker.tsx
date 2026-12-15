@@ -49,8 +49,12 @@ export const ProjectPicker = () => {
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
-            variant="outline"
-            className={cn("min-w-0 max-w-48 shrink", !selectedProject && "text-muted-foreground")}
+            variant="ghost"
+            size="sm"
+            className={cn(
+              "min-w-0 max-w-32 shrink px-1.5 sm:max-w-48",
+              !selectedProject && "text-muted-foreground",
+            )}
           >
             {selectedProject ? (
               <IconFolder data-icon="inline-start" />
@@ -58,7 +62,7 @@ export const ProjectPicker = () => {
               <IconFolderOff data-icon="inline-start" />
             )}
             <span className="truncate">{selectedProject?.name ?? "No project"}</span>
-            <IconChevronDown data-icon="inline-end" />
+            <IconChevronDown data-icon="inline-end" className="opacity-60" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-auto min-w-48">
