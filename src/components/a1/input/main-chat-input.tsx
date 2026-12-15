@@ -759,6 +759,7 @@ export const MainChatInput = ({
             <ChatInputAddMenu
               disabled={disabled || isModelCatalogLoading || !hasAvailableModels || !currentModel}
               attachDisabled={status !== "ready" || hasPendingApproval || toolsDisabled}
+              extensionsDisabled={isChatLoading}
               onAddFiles={() => void handleAttachClick()}
               onAddFolder={CAN_PICK_FILE_PATHS ? () => void handleAddFolder() : undefined}
               onSlashCommand={skillCompletions ? handleSlashCommand : undefined}

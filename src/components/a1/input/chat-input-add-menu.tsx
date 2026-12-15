@@ -184,12 +184,14 @@ const ExtensionsSubmenuContent = () => {
 export const ChatInputAddMenu = ({
   disabled,
   attachDisabled,
+  extensionsDisabled,
   onAddFiles,
   onAddFolder,
   onSlashCommand,
 }: {
   disabled: boolean;
   attachDisabled: boolean;
+  extensionsDisabled: boolean;
   onAddFiles: () => void;
   onAddFolder?: () => void;
   onSlashCommand?: () => void;
@@ -254,7 +256,7 @@ export const ChatInputAddMenu = ({
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
           <DropdownMenuSub>
-            <DropdownMenuSubTrigger disabled={toolsDisabled}>
+            <DropdownMenuSubTrigger disabled={toolsDisabled || extensionsDisabled}>
               <IconPuzzle />
               Extensions
             </DropdownMenuSubTrigger>

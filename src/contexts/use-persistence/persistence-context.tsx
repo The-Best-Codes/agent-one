@@ -237,7 +237,7 @@ export const PersistenceProvider: React.FC<{ children: ReactNode }> = ({ childre
     try {
       const saved = localStorage.getItem(NEW_CHAT_MODEL_CONFIG_KEY);
       if (saved) {
-        return JSON.parse(saved);
+        return { ...JSON.parse(saved), compactionThreshold: undefined };
       }
       return DEFAULT_MODEL_CONFIG;
     } catch (error) {

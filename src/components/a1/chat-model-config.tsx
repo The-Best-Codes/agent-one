@@ -201,6 +201,7 @@ const useDebouncedNumber = (
   if (lastValue !== value) {
     setLastValue(value);
     if (parseInteger(text) !== value) {
+      commit.cancel();
       setText(value?.toString() ?? "");
     }
   }

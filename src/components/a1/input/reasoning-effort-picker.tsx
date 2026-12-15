@@ -13,7 +13,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useModel, useUpdateModelConfig } from "@/contexts/use-model/model-hooks";
 import { getReasoningEffort, type ReasoningEffort } from "@/hooks/ai/use-model-catalog";
-import { cn } from "@/lib/utils";
 
 const DEFAULT_EFFORT = "default";
 
@@ -28,14 +27,10 @@ const REASONING_EFFORT_OPTIONS: { value: ReasoningEffort; label: string }[] = [
 ];
 
 export const ReasoningEffortPicker = ({ disabled = false }: { disabled?: boolean }) => {
-  const { currentModel, currentModelConfig } = useModel();
+  const { currentModelConfig } = useModel();
   const updateModelConfig = useUpdateModelConfig();
   const reasoningEffort = getReasoningEffort(currentModelConfig);
   const selected = REASONING_EFFORT_OPTIONS.find((option) => option.value === reasoningEffort);
-
-  if (currentModel && !currentModel.supportsReasoning) {
-    return null;
-  }
 
   return (
     <DropdownMenu>
@@ -45,7 +40,7 @@ export const ReasoningEffortPicker = ({ disabled = false }: { disabled?: boolean
           size="sm"
           disabled={disabled}
           aria-label={`Reasoning effort: ${selected?.label ?? "Default"}`}
-          className={cn("text-muted-foreground shrink-0 px-1.5", !selected && "max-sm:hidden")}
+          className="text-muted-foreground shrink-0 px-1.5"
         >
           <IconBrain data-icon="inline-start" />
           {selected?.label ?? "Effort"}

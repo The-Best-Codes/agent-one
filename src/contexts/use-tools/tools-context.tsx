@@ -625,10 +625,10 @@ export const ToolsProvider: React.FC<ToolsProviderProps> = ({ children }) => {
         disabledExtensions.size === 0
           ? mcpToolsRef.current
           : Object.fromEntries(
-              Object.entries(mcpToolsRef.current).filter(
-                ([, tool]) =>
-                  !disabledExtensions.has(String(tool.metadata?.[MCP_SERVER_ID_METADATA_KEY])),
-              ),
+              Object.entries(mcpToolsRef.current).filter(([, tool]) => {
+                const serverId = tool.metadata?.[MCP_SERVER_ID_METADATA_KEY];
+                return typeof serverId !== "string" || !disabledExtensions.has(serverId);
+              }),
             );
       const toolSearchMode = options?.toolSearch ?? "off";
       const deferredTools =
