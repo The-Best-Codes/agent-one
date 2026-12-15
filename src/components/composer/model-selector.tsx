@@ -450,8 +450,8 @@ export const ModelSelector: FC<ModelSelectorProps> = ({
   }, [loading]);
 
   const enabledModels = AVAILABLE_ENABLED_CHAT_MODELS;
-  const shouldShowLoadingSkeleton = loading && loadingDelayPassed;
-  const effectiveDisabled = disabled || loading;
+  const shouldShowLoadingSkeleton = isModelCatalogLoading || (loading && loadingDelayPassed);
+  const effectiveDisabled = disabled || loading || isModelCatalogLoading;
   const effectiveOpen = effectiveDisabled ? false : open;
   const displayedModel = loading ? (staleModel ?? currentModel) : currentModel;
 
@@ -510,7 +510,21 @@ export const ModelSelector: FC<ModelSelectorProps> = ({
     handleOpenChange(false);
   };
 
-  const triggerContent = displayedModel ? (
+  const triggerContent = shouldShowLoadingSkeleton ? (
+    variant === "ghost" ? (
+      <>
+        <Skeleton className="h-3.5 w-24 rounded-sm" />
+        <IconSelector data-icon="inline-end" className="opacity-50" />
+      </>
+    ) : (
+      <>
+        <div className="flex min-w-0 flex-1 items-center">
+          <Skeleton className="h-3.5 w-3/5 rounded-sm" />
+        </div>
+        <IconSelector className="size-4 shrink-0 opacity-50" />
+      </>
+    )
+  ) : displayedModel ? (
     variant === "ghost" ? (
       <>
         <span className="min-w-0 truncate">
@@ -548,11 +562,11 @@ export const ModelSelector: FC<ModelSelectorProps> = ({
     </>
   );
 
-  const modelLabel = displayedModel ? `Model: ${displayedModel.name}` : placeholder;
-
-  if (isModelCatalogLoading || shouldShowLoadingSkeleton) {
-    return <Skeleton className={cn("h-8 w-full border border-border", className)} />;
-  }
+  const modelLabel = shouldShowLoadingSkeleton
+    ? "Loading model"
+    : displayedModel
+      ? `Model: ${displayedModel.name}`
+      : placeholder;
 
   return (
     <AdaptivePopover open={effectiveOpen} onOpenChange={handleOpenChange}>
