@@ -1,3 +1,4 @@
+import book from "@tabler/icons/outline/book.svg?raw";
 import brandCSharp from "@tabler/icons/outline/brand-c-sharp.svg?raw";
 import brandCpp from "@tabler/icons/outline/brand-cpp.svg?raw";
 import brandDocker from "@tabler/icons/outline/brand-docker.svg?raw";
@@ -39,10 +40,9 @@ import movie from "@tabler/icons/outline/movie.svg?raw";
 import music from "@tabler/icons/outline/music.svg?raw";
 import photo from "@tabler/icons/outline/photo.svg?raw";
 import settings from "@tabler/icons/outline/settings.svg?raw";
-import sparkles from "@tabler/icons/outline/sparkles.svg?raw";
 import terminal from "@tabler/icons/outline/terminal-2.svg?raw";
 
-export const SKILL_ICON_SVG = sparkles;
+export const SKILL_ICON_SVG = book;
 export const CHAT_ICON_SVG = messageCircle;
 export const LOADING_ICON_SVG = loader;
 

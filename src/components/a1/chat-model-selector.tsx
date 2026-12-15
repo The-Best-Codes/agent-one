@@ -56,6 +56,8 @@ interface ModelSelectorProps {
   onValueChange?: (modelId: string) => void;
   placeholder?: string;
   id?: string;
+  variant?: "outline" | "ghost";
+  align?: "start" | "center" | "end";
 }
 
 type VirtualRow =
@@ -412,6 +414,8 @@ export const ModelSelector: FC<ModelSelectorProps> = ({
   onValueChange,
   placeholder = "No model selected",
   id,
+  variant = "outline",
+  align,
 }) => {
   const modelContext = useModel();
   const currentModel = value === undefined ? modelContext.currentModel : (value ?? undefined);
@@ -507,22 +511,34 @@ export const ModelSelector: FC<ModelSelectorProps> = ({
   };
 
   const triggerContent = displayedModel ? (
-    <>
-      <div className="min-w-0 flex-1">
-        <div
-          className="scrollbar-size-xs scroll-fade-x w-full overflow-x-auto [--scroll-fade-reveal:--spacing(4)]"
-          tabIndex={0}
-        >
-          <div className="w-full text-left whitespace-nowrap">
-            {displayedModel.providerId !== "agent-one" && (
-              <span className="text-muted-foreground text-xs">{displayedModel.provider}/</span>
-            )}
-            <span className="font-medium">{displayedModel.name}</span>
+    variant === "ghost" ? (
+      <>
+        <span className="min-w-0 truncate">
+          {displayedModel.providerId !== "agent-one" && (
+            <span className="text-muted-foreground">{displayedModel.provider}/</span>
+          )}
+          <span className="font-medium">{displayedModel.name}</span>
+        </span>
+        <IconSelector data-icon="inline-end" className="opacity-50" />
+      </>
+    ) : (
+      <>
+        <div className="min-w-0 flex-1">
+          <div
+            className="scrollbar-size-xs scroll-fade-x w-full overflow-x-auto [--scroll-fade-reveal:--spacing(4)]"
+            tabIndex={0}
+          >
+            <div className="w-full text-left whitespace-nowrap">
+              {displayedModel.providerId !== "agent-one" && (
+                <span className="text-muted-foreground text-xs">{displayedModel.provider}/</span>
+              )}
+              <span className="font-medium">{displayedModel.name}</span>
+            </div>
           </div>
         </div>
-      </div>
-      <IconSelector className="size-4 shrink-0 opacity-50" />
-    </>
+        <IconSelector className="size-4 shrink-0 opacity-50" />
+      </>
+    )
   ) : (
     <>
       <div className="min-w-0 flex-1 text-left">
@@ -543,7 +559,8 @@ export const ModelSelector: FC<ModelSelectorProps> = ({
       <AdaptivePopoverTrigger asChild>
         <Button
           id={id}
-          variant="outline"
+          variant={variant}
+          size={variant === "ghost" ? "sm" : "default"}
           aria-haspopup="listbox"
           aria-expanded={effectiveOpen}
           className={cn("w-full justify-between", className)}
@@ -555,6 +572,7 @@ export const ModelSelector: FC<ModelSelectorProps> = ({
       </AdaptivePopoverTrigger>
       <AdaptivePopoverContent
         title="Select a model"
+        align={align}
         className={cn("w-full p-0", popoverClassName)}
         mobileClassName="-mt-2 px-0"
       >

@@ -44,6 +44,7 @@ import {
   getMcpToolsForServer,
   invalidateServerCache,
   isServerCached,
+  MCP_SERVER_ID_METADATA_KEY,
   prefixMcpToolNames,
 } from "@/lib/ai/tools/mcp";
 import { clearMcpOAuthCredentials, dismissMcpLoginToasts } from "@/lib/ai/tools/mcp/oauth";
@@ -66,6 +67,7 @@ export interface ToolsContextType {
     subAgentContext?: SubAgentExecutionContext;
     toolBehavior?: ToolBehavior;
     toolSearch?: ToolSearchMode;
+    disabledExtensions?: string[];
     chatContext?: ChatToolsContext;
     analyzeFile?: AnalyzeFileContext;
   }) => Promise<ToolSet>;
@@ -489,6 +491,7 @@ export const ToolsProvider: React.FC<ToolsProviderProps> = ({ children }) => {
       subAgentContext?: SubAgentExecutionContext;
       toolBehavior?: ToolBehavior;
       toolSearch?: ToolSearchMode;
+      disabledExtensions?: string[];
       chatContext?: ChatToolsContext;
       analyzeFile?: AnalyzeFileContext;
     }): Promise<ToolSet> => {
@@ -617,21 +620,31 @@ export const ToolsProvider: React.FC<ToolsProviderProps> = ({ children }) => {
         await loadingPromiseRef.current;
       }
 
+      const disabledExtensions = new Set(options?.disabledExtensions ?? []);
+      const mcpTools =
+        disabledExtensions.size === 0
+          ? mcpToolsRef.current
+          : Object.fromEntries(
+              Object.entries(mcpToolsRef.current).filter(([, tool]) => {
+                const serverId = tool.metadata?.[MCP_SERVER_ID_METADATA_KEY];
+                return typeof serverId !== "string" || !disabledExtensions.has(serverId);
+              }),
+            );
       const toolSearchMode = options?.toolSearch ?? "off";
       const deferredTools =
         toolSearchMode === "all"
-          ? { ...filteredStaticTools, ...mcpToolsRef.current }
+          ? { ...filteredStaticTools, ...mcpTools }
           : toolSearchMode === "extensions"
-            ? mcpToolsRef.current
+            ? mcpTools
             : {};
 
       let tools: ToolSet = {
         ...filteredStaticTools,
-        ...mcpToolsRef.current,
+        ...mcpTools,
         ...Object.fromEntries(
           Object.entries(deferredTools).map(([name, tool]) => [name, hideUntilLoaded(tool)]),
         ),
-        ...(Object.keys(mcpToolsRef.current).length > 0 && {
+        ...(Object.keys(mcpTools).length > 0 && {
           describeNextTool: createDescribeNextToolTool(),
         }),
       };

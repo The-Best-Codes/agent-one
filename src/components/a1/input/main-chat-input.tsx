@@ -1,9 +1,9 @@
 "use client";
-import { completionStatus } from "@codemirror/autocomplete";
+import { completionStatus, startCompletion } from "@codemirror/autocomplete";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { Prec } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
-import { IconArrowUp, IconPaperclip, IconPlayerStopFilled } from "@tabler/icons-react";
+import { IconArrowUp, IconPlayerStopFilled } from "@tabler/icons-react";
 import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 import { platform } from "@tauri-apps/plugin-os";
 import CodeMirror from "@uiw/react-codemirror";
@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/adaptive-tooltip";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
+import { Separator } from "@/components/ui/separator";
 import { useChatFunctions, useChatLoading, useChatStatus } from "@/contexts/use-chat/chat-hooks";
 import { useModel } from "@/contexts/use-model/model-hooks";
 import { usePersistence } from "@/contexts/use-persistence/persistence-hooks";
@@ -48,6 +49,7 @@ import { cn } from "@/lib/utils";
 import { ChatModelConfig } from "../chat-model-config";
 import { ModelSelector } from "../chat-model-selector";
 import { ShortcutKbd, ShortcutKeys } from "../shortcut-kbd";
+import { ChatInputAddMenu } from "./chat-input-add-menu";
 import {
   createChatInputMentions,
   markAttachmentSaved,
@@ -56,7 +58,9 @@ import {
 import { MainInputErrorSection } from "./error-section";
 import { MainInputIncompleteSection } from "./incomplete-section";
 import { MainInputNoModelSection } from "./no-model-section";
+import { PermissionModePicker } from "./permission-mode-picker";
 import { MainInputProvisioningSection } from "./provisioning-section";
+import { ReasoningEffortPicker } from "./reasoning-effort-picker";
 
 const logger = getLogger(import.meta.url);
 
@@ -431,6 +435,32 @@ export const MainChatInput = ({
     }
   };
 
+  const handleAddFolder = async () => {
+    try {
+      const paths = await openFileDialog({ directory: true, multiple: true });
+      if (paths && paths.length > 0) {
+        attachPaths(paths.map((path) => path.replace(/[/\\]*$/, path.includes("\\") ? "\\" : "/")));
+      }
+    } catch (error) {
+      logger.error("Failed to pick folders", error);
+    }
+  };
+
+  const handleSlashCommand = () => {
+    const view = editorViewRef.current;
+    if (!view) return;
+    const { from, to } = view.state.selection.main;
+    const before = view.state.sliceDoc(from - 1, from);
+    const insert = `${before && !/\s/.test(before) ? " " : ""}/`;
+    view.dispatch({
+      changes: { from, to, insert },
+      selection: { anchor: from + insert.length },
+      userEvent: "input.type",
+    });
+    view.focus();
+    startCompletion(view);
+  };
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
       addFiles(e.target.files);
@@ -631,6 +661,31 @@ export const MainChatInput = ({
     [markdownHighlighting, chatShortcutKey, mentions],
   );
 
+  const footer = (
+    <div
+      className={cn(
+        "flex min-w-0 items-center justify-between gap-1",
+        isFloating ? "max-md:bg-secondary px-1 pt-1 max-md:pb-1" : "px-1 py-1",
+      )}
+    >
+      <div className="flex min-w-0 shrink items-center">
+        {toolbarStart}
+        <PermissionModePicker disabled={isChatLoading} />
+      </div>
+      <div className="flex min-w-0 items-center" data-tour="model-selector">
+        <ModelSelector
+          variant="ghost"
+          align="end"
+          loading={isChatLoading}
+          className="text-foreground w-auto max-w-44 min-w-0 shrink px-1.5 sm:max-w-64"
+          popoverClassName="w-64"
+        />
+        <ReasoningEffortPicker disabled={isChatLoading} />
+        <ChatModelConfig disabled={isChatLoading} />
+      </div>
+    </div>
+  );
+
   return (
     <div className={cn(isFloating ? "px-0 pb-0 md:px-2 md:pb-2" : "px-0 md:px-2")}>
       <MainInputProvisioningSection />
@@ -701,50 +756,16 @@ export const MainChatInput = ({
         </div>
         <div className="bg-secondary dark:bg-secondary flex items-center justify-between gap-2 rounded-t-none rounded-b-md p-2 pr-0">
           <div className="relative flex min-w-0 items-center gap-2">
-            <AdaptiveTooltip>
-              <AdaptiveTooltipTrigger asChild>
-                <Button
-                  data-testid="attach-button"
-                  data-tour="attach"
-                  type="button"
-                  disabled={
-                    disabled ||
-                    status !== "ready" ||
-                    isModelCatalogLoading ||
-                    !hasAvailableModels ||
-                    !currentModel ||
-                    hasPendingApproval ||
-                    toolsDisabled
-                  }
-                  size="icon"
-                  variant="outline"
-                  onClick={() => void handleAttachClick()}
-                  aria-label="Attach files"
-                >
-                  <IconPaperclip />
-                </Button>
-              </AdaptiveTooltipTrigger>
-              <AdaptiveTooltipContent>
-                {toolsDisabled
-                  ? "Turn on tools to attach files, so AgentOne can open them"
-                  : "Attach files to your message"}
-              </AdaptiveTooltipContent>
-            </AdaptiveTooltip>
-            {toolbarStart}
+            <ChatInputAddMenu
+              disabled={disabled || isModelCatalogLoading || !hasAvailableModels || !currentModel}
+              attachDisabled={status !== "ready" || hasPendingApproval || toolsDisabled}
+              extensionsDisabled={isChatLoading}
+              onAddFiles={() => void handleAttachClick()}
+              onAddFolder={CAN_PICK_FILE_PATHS ? () => void handleAddFolder() : undefined}
+              onSlashCommand={skillCompletions ? handleSlashCommand : undefined}
+            />
           </div>
           <div className="flex min-w-0 items-center gap-2">
-            <div className="flex min-w-0 flex-row" data-tour="model-selector">
-              <ModelSelector
-                loading={isChatLoading}
-                className="w-40 min-w-0 flex-1 shrink rounded-r-none sm:w-60"
-                popoverClassName="w-60"
-              />
-
-              <ChatModelConfig
-                disabled={isChatLoading}
-                triggerClassName="rounded-l-none border-l-0"
-              />
-            </div>
             <div
               data-a1-focus-ring-anchor
               className={cn(
@@ -823,7 +844,14 @@ export const MainChatInput = ({
             </div>
           </div>
         </div>
+        {!isFloating && (
+          <>
+            <Separator />
+            {footer}
+          </>
+        )}
       </form>
+      {isFloating && footer}
     </div>
   );
 };
