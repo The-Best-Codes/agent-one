@@ -296,7 +296,7 @@ export function ModelDirectoryUpdates() {
             ) : (
               <IconRefresh data-icon="inline-start" />
             )}
-            Update now
+            Refresh models
           </Button>
         </div>
       </div>
