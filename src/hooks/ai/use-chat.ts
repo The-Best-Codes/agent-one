@@ -3,9 +3,9 @@ import { type ChatInit, type LanguageModel } from "ai";
 import { useAtomValue } from "jotai";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { useApiKeys } from "@/contexts/use-api-keys/api-keys-hooks";
-import { usePersistence } from "@/contexts/use-persistence/persistence-hooks";
-import { useTools } from "@/contexts/use-tools/tools-hooks";
+import { useApiKeys } from "@/contexts/api-keys/api-keys-hooks";
+import { usePersistence } from "@/contexts/persistence/persistence-hooks";
+import { useTools } from "@/contexts/tools/tools-hooks";
 import { type ModelConfig, useModelCatalog } from "@/hooks/ai/use-model-catalog";
 import { CustomChatTransport } from "@/lib/ai/custom-chat-transport";
 import { FILE_KINDS, type FileKind } from "@/lib/attachments";

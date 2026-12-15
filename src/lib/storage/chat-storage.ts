@@ -2,7 +2,7 @@ import Database from "@tauri-apps/plugin-sql";
 import type { UIMessage } from "ai";
 import { getDefaultStore } from "jotai";
 
-import type { ChatMetadata } from "@/contexts/use-persistence/persistence-context";
+import type { ChatMetadata } from "@/contexts/persistence/persistence-provider";
 import { chatSyncModeAtom } from "@/lib/jotai/sync-atoms";
 import { getLogger } from "@/lib/logger";
 import type { ChatAccessScope } from "@/lib/projects";

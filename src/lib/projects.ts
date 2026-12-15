@@ -4,7 +4,7 @@ import { generateId } from "ai";
 import { atom, getDefaultStore } from "jotai";
 
 import { resolvePath } from "@/lib/ai/tools/utils/path";
-import { globalAgentsFilesAtom } from "@/lib/jotai/unsynced-local-atoms";
+import { globalAgentsFilesAtom } from "@/lib/jotai/device-atoms";
 import { getLogger } from "@/lib/logger";
 import { type Project, projectStorage } from "@/lib/storage/project-storage";
 

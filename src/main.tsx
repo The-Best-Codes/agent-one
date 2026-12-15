@@ -2,16 +2,16 @@ import "zod/compile";
 import React, { Suspense } from "react";
 import ReactDOM from "react-dom/client";
 
-import { DisableBrowserContextMenu } from "@/components/disable-browser-context-menu";
-import ErrorBoundary from "@/components/error-boundary";
+import { DisableBrowserContextMenu } from "@/components/app/disable-browser-context-menu";
+import ErrorBoundary from "@/components/app/error-boundary";
 import { ThemeRegistry } from "@/components/theme/theme-registry";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { ApiKeysProvider } from "@/contexts/use-api-keys/api-keys-context";
-import { ModelProvider } from "@/contexts/use-model/model-context";
-import { PersistenceProvider } from "@/contexts/use-persistence/persistence-context";
-import { ToolsProvider } from "@/contexts/use-tools/tools-context";
-import { UpdateProvider } from "@/contexts/use-update/update-context";
-import { WebAuthProvider } from "@/contexts/use-web-auth/web-auth-context";
+import { ApiKeysProvider } from "@/contexts/api-keys/api-keys-provider";
+import { ModelProvider } from "@/contexts/model/model-provider";
+import { PersistenceProvider } from "@/contexts/persistence/persistence-provider";
+import { ToolsProvider } from "@/contexts/tools/tools-provider";
+import { UpdateProvider } from "@/contexts/update/update-provider";
+import { WebAuthProvider } from "@/contexts/web-auth/web-auth-provider";
 import SuspenseFallback from "@/routes/suspense-fallback";
 
 import App from "./App";

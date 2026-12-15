@@ -1,7 +1,7 @@
 // The single source of truth for every synced setting: defaults, labels, options, and limits.
 // Storage atoms, resets, the settings page, search, and the AI setting tools are all generated from this file.
 
-import { defaultKeyboardShortcuts, type KeyboardShortcutSettings } from "@/lib/kbd-registry";
+import { defaultKeyboardShortcuts, type KeyboardShortcutSettings } from "@/lib/keyboard-shortcuts";
 
 import type {
   FileAnalysisModelSettings,
@@ -197,21 +197,21 @@ export const SETTINGS = {
     keywords: ["syntax", "formatting", "editor", "composer", "input", "preview"],
     ai: "write",
     label: "Markdown Highlighting",
-    description: "Show markdown formatting styles while typing in the chat input.",
+    description: "Show markdown formatting styles while typing in the composer.",
     default: true,
   }),
   FILE_MENTION_COMPLETIONS: toggle({
     keywords: ["mention", "@", "autocomplete", "files", "folders", "composer", "input", "editor"],
     ai: "write",
     label: "@ Mention Suggestions",
-    description: "Suggest project files and folders when typing @ in the chat input.",
+    description: "Suggest project files and folders when typing @ in the composer.",
     default: true,
   }),
   SKILL_COMPLETIONS: toggle({
     keywords: ["slash", "/", "autocomplete", "skills", "commands", "composer", "input", "editor"],
     ai: "write",
     label: "/ Skill Suggestions",
-    description: "Suggest skills when typing / in the chat input.",
+    description: "Suggest skills when typing / in the composer.",
     default: true,
   }),
   FILE_ANALYSIS_ENABLED: toggle({
@@ -230,10 +230,19 @@ export const SETTINGS = {
     default: {},
   }),
   INPUT_STYLE: select({
-    keywords: ["composer", "prompt box", "text box", "chat box", "position", "layout"],
+    keywords: [
+      "input",
+      "chat input",
+      "message box",
+      "prompt box",
+      "text box",
+      "chat box",
+      "position",
+      "layout",
+    ],
     ai: "write",
-    label: "Input Style",
-    description: "Choose how the chat input box is displayed.",
+    label: "Composer Style",
+    description: "Choose how the composer is displayed.",
     default: "floating",
     options: { docked: "Docked", floating: "Floating" },
   }),
@@ -346,7 +355,7 @@ export const SETTINGS = {
   SHOW_CHAT_TO_BOTTOM_BUTTON: toggle({
     keywords: ["jump", "scroll", "down", "latest", "arrow"],
     ai: "write",
-    label: "Chat Scroll to Bottom Button",
+    label: "Scroll to Bottom Button",
     description: "Show a button to quickly scroll to the bottom of the chat.",
     default: true,
   }),

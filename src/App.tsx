@@ -2,14 +2,14 @@ import { lazy, Suspense } from "react";
 import { BrowserRouter, Outlet, Route, Routes } from "react-router";
 import { Toaster } from "sonner";
 
-import { AttachmentPreviewDialog } from "@/components/a1/attachment-preview-dialog";
-import { FileDropGuard } from "@/components/a1/file-drop-guard";
-import { LocalProviderStartupSync } from "@/components/a1/local-provider-startup-sync";
-import { ModelDirectoryStartupSync } from "@/components/a1/model-directory-startup-sync";
-import { OnboardingReminder } from "@/components/a1/onboarding-reminder";
-import { StarReminder } from "@/components/a1/star-reminder";
+import { FileDropGuard } from "@/components/app/file-drop-guard";
+import { LocalProviderStartupSync } from "@/components/app/local-provider-startup-sync";
+import { ModelListStartupSync } from "@/components/app/model-list-startup-sync";
+import { OnboardingReminder } from "@/components/app/onboarding-reminder";
+import { StarReminder } from "@/components/app/star-reminder";
+import { AttachmentPreviewDialog } from "@/components/chat/attachment-preview-dialog";
 import { Spinner } from "@/components/ui/spinner";
-import { MultiChatProvider } from "@/contexts/use-chat/chat-context";
+import { MultiChatProvider } from "@/contexts/chat/chat-provider";
 import { useTrackHistory } from "@/hooks/use-back";
 import ChatRoute from "@/routes/chat";
 import ExtensionDetailRoute from "@/routes/extensions/detail";
@@ -27,10 +27,10 @@ const ChatStressTestRoute = lazy(() => import("@/routes/tests/chat-stress"));
 const LocalDatabaseTestRoute = lazy(() => import("@/routes/tests/local-database"));
 const NotificationsTestRoute = lazy(() => import("@/routes/tests/notifications"));
 
-import { UpdateToast } from "./components/a1/update-toast";
-import { DeepLinkHandler } from "./deep-link-handler";
-import { KbdRegistry } from "./kbd-shortcuts";
-import { NotificationClickHandler } from "./notification-click-handler";
+import { DeepLinkHandler } from "./components/app/deep-link-handler";
+import { KeyboardShortcutHandler } from "./components/app/keyboard-shortcut-handler";
+import { NotificationClickHandler } from "./components/app/notification-click-handler";
+import { UpdateToast } from "./components/app/update-toast";
 
 function AppLayout() {
   useTrackHistory();
@@ -48,9 +48,9 @@ function AppLayout() {
 function App() {
   return (
     <BrowserRouter>
-      <ModelDirectoryStartupSync />
+      <ModelListStartupSync />
       <LocalProviderStartupSync />
-      <KbdRegistry />
+      <KeyboardShortcutHandler />
       <FileDropGuard />
       <UpdateToast />
       <AttachmentPreviewDialog />

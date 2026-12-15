@@ -9,8 +9,8 @@ import {
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 
-import { ScheduledAgentSchedule } from "@/components/a1/scheduled-agent-schedule";
-import { SearchInput } from "@/components/a1/search-input";
+import { SearchInput } from "@/components/common/search-input";
+import { ScheduledAgentSchedule } from "@/components/scheduled-agents/scheduled-agent-schedule";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -41,6 +41,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useBack } from "@/hooks/use-back";
+import { getLogger } from "@/lib/logger";
 import {
   createScheduledAgent,
   DEFAULT_DELAY_CUTOFF_SECONDS,
@@ -51,8 +52,7 @@ import {
   type ScheduledAgent,
   setScheduledAgentEnabled,
   updateScheduledAgent,
-} from "@/lib/cron";
-import { getLogger } from "@/lib/logger";
+} from "@/lib/scheduled-agents";
 
 const logger = getLogger(import.meta.url);
 

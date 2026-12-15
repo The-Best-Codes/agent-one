@@ -3,7 +3,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { platform } from "@tauri-apps/plugin-os";
 import { useEffect, useState } from "react";
 
-import { SecretInput } from "@/components/a1/input/secret-input";
+import { SecretInput } from "@/components/common/secret-input";
 import {
   Accordion,
   AccordionContent,

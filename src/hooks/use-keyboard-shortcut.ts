@@ -3,7 +3,7 @@ import { useHotkeys } from "react-hotkeys-hook";
 
 import { recordingShortcutAtom } from "@/lib/jotai/atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
-import type { KeyboardShortcutId } from "@/lib/kbd-registry";
+import type { KeyboardShortcutId } from "@/lib/keyboard-shortcuts";
 import { DEFAULT_SETTINGS } from "@/lib/settings/definitions";
 
 function isTypingTarget(target: EventTarget | null) {

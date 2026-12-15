@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { SecretInput } from "@/components/a1/input/secret-input";
+import { SecretInput } from "@/components/common/secret-input";
 import {
   Accordion,
   AccordionContent,

@@ -2,7 +2,7 @@ import { useAtom, useAtomValue } from "jotai";
 import { useCallback } from "react";
 import { toast } from "sonner";
 
-import { useTools } from "@/contexts/use-tools/tools-hooks";
+import { useTools } from "@/contexts/tools/tools-hooks";
 import { stopMcpServer } from "@/lib/ai/tools/mcp";
 import { setMcpOAuthClient } from "@/lib/ai/tools/mcp/oauth";
 import type { ExtensionInstallResult } from "@/lib/extensions/install";

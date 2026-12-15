@@ -41,7 +41,7 @@ import {
   listCrons,
   setCronEnabled,
   updateCron,
-} from "@/lib/cron";
+} from "@/lib/scheduled-agents";
 
 const DEFAULT_SCHEDULE = "0 19 * * *";
 

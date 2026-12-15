@@ -6,7 +6,7 @@ import {
   getBillingUsageSummary,
   getCreditsSubscription,
   getPlanNameForSubscription,
-} from "@/contexts/use-web-auth/web-auth-contexts";
+} from "@/contexts/web-auth/web-auth-context";
 import { authClient, getAuthToken, SERVER_URL } from "@/lib/auth/auth-client";
 
 const PRICING_URL = `${SERVER_URL}/pricing`;

@@ -2,7 +2,6 @@ import { platform } from "@tauri-apps/plugin-os";
 import { atom, type Atom } from "jotai";
 import type { ComponentType } from "react";
 
-import { ChatSyncStatus } from "@/components/a1/chat-sync-status";
 import {
   AccountStatus,
   GlobalAgentsFilesControl,
@@ -13,19 +12,19 @@ import {
   EncryptedSyncControl,
   ChatSyncControl,
   DeviceNameControl,
-} from "@/components/settings-components/account";
+} from "@/components/settings/account";
 import {
   ColorThemeControl,
   FontControl,
   RoundnessControl,
   ThemeControl,
   TintControl,
-} from "@/components/settings-components/appearance";
+} from "@/components/settings/appearance";
 import {
   ChatBackgroundEffects,
   ChatBackgroundPicker,
   ChatBackgroundShade,
-} from "@/components/settings-components/chat-background";
+} from "@/components/settings/chat-background";
 import {
   TitleCharacterLimitControl,
   TitleCustomPhrase,
@@ -34,63 +33,43 @@ import {
   TitleMaxOutputTokens,
   TitleMethodControl,
   TitleModelControl,
-} from "@/components/settings-components/chat-titles";
-import { VirtualizationControl } from "@/components/settings-components/chat-virtualization";
-import { FileAnalysisModelsControl } from "@/components/settings-components/file-analysis";
+} from "@/components/settings/chat-titles";
+import { FileAnalysisModelsControl } from "@/components/settings/file-analysis";
 import {
   AppUpdates,
   DebugTools,
   HelpLinks,
-  ModelDirectoryUpdates,
-} from "@/components/settings-components/help-and-updates";
-import {
-  OtherShortcutsAlert,
-  ShortcutList,
-} from "@/components/settings-components/keyboard-shortcuts";
+  ModelListUpdates,
+} from "@/components/settings/help-and-updates";
+import { OtherShortcutsAlert, ShortcutList } from "@/components/settings/keyboard-shortcuts";
+import { LongChatsControl } from "@/components/settings/long-chats";
 import {
   BuiltInProviders,
   CustomProviders,
   LocalProviders,
   ProvidersIntro,
   TtsProviders,
-} from "@/components/settings-components/providers/provider-cards";
-import type { SettingsLayout } from "@/components/settings-components/setting-controls";
-import { AutoModeModelControl } from "@/components/settings-components/tools/auto-mode-controls";
-import { ComputerUsePermissions } from "@/components/settings-components/tools/computer-use-permissions";
+} from "@/components/settings/providers/provider-cards";
+import type { SettingsLayout } from "@/components/settings/setting-controls";
+import { AutoModeModelControl } from "@/components/settings/tools/auto-mode-controls";
+import { ComputerUsePermissions } from "@/components/settings/tools/computer-use-permissions";
 import {
-  ChangeFilesApprovalToggle,
-  ChangeFilesToolToggle,
-  ChatHistoryToolToggle,
-  CommandsApprovalToggle,
-  CommandsToolToggle,
-  ComputerUseApprovalToggle,
   ComputerUseToolToggle,
-  FeedbackApprovalToggle,
-  FeedbackToolToggle,
-  MemoryToolToggle,
-  ReadFilesToolToggle,
-  ScheduledAgentsApprovalToggle,
-  ScheduledAgentsToolToggle,
-  SettingsApprovalToggle,
-  SettingsToolToggle,
-  SubAgentsToolToggle,
+  type ToolSettingControlConfig,
   ToolGroupHeading,
   ToolGroupSeparator,
-  WebToolToggle,
-} from "@/components/settings-components/tools/tool-controls";
-import {
-  ScheduledAgentsNote,
-  ToolsIntro,
-} from "@/components/settings-components/tools/tools-intro";
-import { TOOL_SETS, toolsEnabledAtom } from "@/components/settings-components/tools/tools-metadata";
+} from "@/components/settings/tools/tool-controls";
+import { ScheduledAgentsNote, ToolsIntro } from "@/components/settings/tools/tools-intro";
+import { TOOL_SETS, toolsEnabledAtom } from "@/components/settings/tools/tools-metadata";
+import { ChatSyncStatus } from "@/components/sync/chat-sync-status";
 import { PROVIDER_REGISTRY } from "@/lib/ai/providers/registry";
 import { SYSTEM_TTS_OPTION, TTS_PROVIDER_OPTIONS } from "@/lib/ai/tts";
 import { isComputerUseSupported } from "@/lib/computer-use";
 import { updatesManagedExternallyAtom } from "@/lib/jotai/atoms";
+import { debugModeEnabledAtom } from "@/lib/jotai/device-atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 import { chatSyncAvailableAtom } from "@/lib/jotai/sync-atoms";
-import { debugModeEnabledAtom } from "@/lib/jotai/unsynced-local-atoms";
-import { keyboardShortcutDefinitions } from "@/lib/kbd-registry";
+import { keyboardShortcutDefinitions } from "@/lib/keyboard-shortcuts";
 import type { SettingKey } from "@/lib/settings/definitions";
 
 const computerUseSupportedAtom = atom(() => isComputerUseSupported());
@@ -139,6 +118,7 @@ export interface SettingsItem {
   keywords?: string[];
   layout?: SettingsLayout;
   control?: ComponentType;
+  tool?: ToolSettingControlConfig;
   render?: ComponentType;
   visible?: Atom<boolean>;
   disabled?: Atom<boolean>;
@@ -220,8 +200,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             label: "Allow AgentOne to change settings",
             description: "AgentOne can look up and change your AgentOne settings when you ask.",
             keywords: ["settings", "tool", "configure", "preferences"],
-            layout: "row",
-            control: SettingsToolToggle,
+            tool: { access: TOOL_SETS.settings },
           },
           {
             id: "ask-before-settings-changes",
@@ -229,9 +208,8 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             description:
               "Confirm each change AgentOne wants to make to your settings, unless in Auto mode.",
             keywords: ["settings", "approval", "confirm", "tool"],
-            layout: "row",
             visible: toolsEnabledAtom(TOOL_SETS.settings),
-            control: SettingsApprovalToggle,
+            tool: { approval: TOOL_SETS.settingsChanges },
           },
         ],
       },
@@ -267,16 +245,20 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             label: "Allow AgentOne to edit memories",
             description: "AgentOne can add, change, and remove memories on its own as you chat.",
             keywords: ["memory", "remember", "tool", "personalize"],
-            layout: "row",
-            control: MemoryToolToggle,
+            tool: { access: TOOL_SETS.memory },
           },
           {
             id: "allow-chat-history",
             label: "Allow AgentOne to read past chats",
             description: "AgentOne can search and read your earlier conversations for context.",
             keywords: ["chat history", "recall", "search chats", "read chat", "tool", "past"],
-            layout: "row",
-            control: ChatHistoryToolToggle,
+            tool: {
+              access: TOOL_SETS.chatHistory,
+              options: {
+                title: "Past chats",
+                description: "How much AgentOne reads when it looks through your past chats.",
+              },
+            },
           },
         ],
       },
@@ -399,16 +381,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
           },
         ],
       },
-      {
-        title: "Chat",
-        items: [
-          { id: "markdown-highlighting", key: "MARKDOWN_HIGHLIGHTING" },
-          { id: "file-mention-completions", key: "FILE_MENTION_COMPLETIONS" },
-          { id: "skill-completions", key: "SKILL_COMPLETIONS" },
-          { id: "input-style", key: "INPUT_STYLE" },
-          { id: "collapsed-sidebar-layout", key: "COLLAPSED_SIDEBAR_LAYOUT" },
-        ],
-      },
     ],
   },
   {
@@ -416,21 +388,39 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     label: "Chats",
     cards: [
       {
-        title: "Behavior",
+        title: "Composer",
         items: [
-          { id: "chat-sort-order", key: "CHAT_SORT" },
-          { id: "sidebar-chat-time-grouping", key: "SIDEBAR_CHAT_TIME_GROUPING" },
-          { id: "markdown-rendering", key: "MARKDOWN_RENDERING" },
-          { id: "remend", key: "REMEND_ENABLED" },
-          { id: "completion-notification", key: "NOTIFICATION_SETTING" },
-          { id: "message-action-row", key: "SHOW_MESSAGE_ACTION_ROW" },
+          { id: "input-style", key: "INPUT_STYLE" },
           { id: "submit-key", key: "SUBMIT_KEY" },
           { id: "interrupt-key", key: "INTERRUPT_KEY" },
+          { id: "markdown-highlighting", key: "MARKDOWN_HIGHLIGHTING" },
+          { id: "file-mention-completions", key: "FILE_MENTION_COMPLETIONS" },
+          { id: "skill-completions", key: "SKILL_COMPLETIONS" },
+        ],
+      },
+      {
+        title: "Messages",
+        items: [
+          { id: "markdown-rendering", key: "MARKDOWN_RENDERING" },
+          { id: "remend", key: "REMEND_ENABLED" },
+          { id: "message-action-row", key: "SHOW_MESSAGE_ACTION_ROW" },
           { id: "regenerate-on-save", key: "REGENERATE_ON_SAVE" },
           { id: "show-scroll-to-bottom-button", key: "SHOW_CHAT_TO_BOTTOM_BUTTON" },
           { id: "show-message-preview-rail", key: "SHOW_MESSAGE_PREVIEW_RAIL" },
-          { id: "chat-status-indicators", key: "SHOW_CHAT_STATUS_INDICATOR" },
         ],
+      },
+      {
+        title: "Sidebar",
+        items: [
+          { id: "chat-sort-order", key: "CHAT_SORT" },
+          { id: "sidebar-chat-time-grouping", key: "SIDEBAR_CHAT_TIME_GROUPING" },
+          { id: "chat-status-indicators", key: "SHOW_CHAT_STATUS_INDICATOR" },
+          { id: "collapsed-sidebar-layout", key: "COLLAPSED_SIDEBAR_LAYOUT" },
+        ],
+      },
+      {
+        title: "Notifications",
+        items: [{ id: "completion-notification", key: "NOTIFICATION_SETTING" }],
       },
       {
         id: "attachments",
@@ -465,8 +455,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             label: "Allow AgentOne to manage scheduled agents",
             description: "AgentOne can view, create, and change scheduled agents when you ask.",
             keywords: ["schedule", "cron", "automation", "tool"],
-            layout: "row",
-            control: ScheduledAgentsToolToggle,
+            tool: { access: TOOL_SETS.scheduledAgents },
           },
           {
             id: "ask-before-scheduled-agent-changes",
@@ -474,9 +463,8 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             description:
               "Confirm before AgentOne creates, changes, or deletes a scheduled agent, unless in Auto mode.",
             keywords: ["schedule", "approval", "confirm", "tool"],
-            layout: "row",
             visible: toolsEnabledAtom(TOOL_SETS.scheduledAgents),
-            control: ScheduledAgentsApprovalToggle,
+            tool: { approval: TOOL_SETS.scheduledAgentChanges },
           },
         ],
       },
@@ -588,7 +576,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             id: "virtualize-chat-messages",
             key: "CHAT_VIRTUALIZATION_MODE",
             layout: "row",
-            control: VirtualizationControl,
+            control: LongChatsControl,
           },
           {
             id: "message-count-threshold",
@@ -699,8 +687,13 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             label: "Allow web access",
             description: "Search the web, read web pages, and look things up on Wikipedia.",
             keywords: ["internet", "browse", "search", "wikipedia", "tool", "online"],
-            layout: "row",
-            control: WebToolToggle,
+            tool: {
+              access: TOOL_SETS.web,
+              options: {
+                title: "Web access",
+                description: "Limits for searching the web, reading pages, and Wikipedia.",
+              },
+            },
           },
           {
             id: "tools-files",
@@ -715,24 +708,27 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             id: "allow-read-files",
             label: "Allow AgentOne to read files",
             keywords: ["view file", "open file", "tool"],
-            layout: "row",
-            control: ReadFilesToolToggle,
+            tool: {
+              access: TOOL_SETS.readFiles,
+              options: {
+                title: "Read files",
+                description: "How much of a file AgentOne reads at once.",
+              },
+            },
           },
           {
             id: "allow-change-files",
             label: "Allow AgentOne to change files",
             description: "Create, edit, and delete files.",
             keywords: ["edit file", "create file", "delete file", "write", "tool"],
-            layout: "row",
-            control: ChangeFilesToolToggle,
+            tool: { access: TOOL_SETS.changeFiles },
           },
           {
             id: "ask-before-file-changes",
             label: "Ask before changing files",
             keywords: ["approval", "confirm", "tool"],
-            layout: "row",
             visible: toolsEnabledAtom(TOOL_SETS.changeFiles),
-            control: ChangeFilesApprovalToggle,
+            tool: { approval: TOOL_SETS.changeFiles },
           },
           {
             id: "tools-system",
@@ -748,16 +744,20 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             label: "Allow AgentOne to run commands",
             description: "Run terminal commands on your computer.",
             keywords: ["terminal", "shell", "execute", "command", "tool"],
-            layout: "row",
-            control: CommandsToolToggle,
+            tool: {
+              access: TOOL_SETS.commands,
+              options: {
+                title: "Run commands",
+                description: "Timeouts and output limits for terminal commands.",
+              },
+            },
           },
           {
             id: "ask-before-commands",
             label: "Ask before running commands",
             keywords: ["approval", "confirm", "terminal", "tool"],
-            layout: "row",
             visible: toolsEnabledAtom(TOOL_SETS.commands),
-            control: CommandsApprovalToggle,
+            tool: { approval: TOOL_SETS.commands },
           },
           {
             id: "allow-subagents",
@@ -765,8 +765,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             description:
               "Hand focused work to a subagent that uses your current model and enabled tools.",
             keywords: ["subagent", "delegate", "spawn", "tool"],
-            layout: "row",
-            control: SubAgentsToolToggle,
+            tool: { access: TOOL_SETS.subAgents },
           },
           {
             id: "tools-computer-use",
@@ -799,9 +798,8 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             id: "ask-before-computer-use",
             label: "Ask before using apps",
             keywords: ["computer use", "approval", "confirm", "tool"],
-            layout: "row",
             visible: atom((get) => get(computerUseSupportedAtom) && get(computerUseEnabledAtom)),
-            control: ComputerUseApprovalToggle,
+            tool: { approval: TOOL_SETS.computerUse },
           },
           { id: "tools-other", render: ToolGroupSeparator },
           {
@@ -810,16 +808,14 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             description:
               "When something goes wrong, AgentOne can send a short report about it to the AgentOne developers.",
             keywords: ["feedback", "bug", "report", "issue", "telemetry", "tool"],
-            layout: "row",
-            control: FeedbackToolToggle,
+            tool: { access: TOOL_SETS.feedback },
           },
           {
             id: "ask-before-feedback",
             label: "Ask before reporting problems",
             keywords: ["feedback", "bug", "report", "approval", "confirm", "tool"],
-            layout: "row",
             visible: toolsEnabledAtom(TOOL_SETS.feedback),
-            control: FeedbackApprovalToggle,
+            tool: { approval: TOOL_SETS.feedback },
           },
           { id: "confirm-yolo-mode", key: "CONFIRM_YOLO_MODE" },
         ],
@@ -872,7 +868,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
         title: "Model List",
         searchDescription: "Download the latest model metadata for built-in providers.",
         keywords: ["updates", "models", "refresh", "download"],
-        render: ModelDirectoryUpdates,
+        render: ModelListUpdates,
       },
       {
         id: "help",

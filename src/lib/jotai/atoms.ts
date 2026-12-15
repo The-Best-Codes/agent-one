@@ -66,7 +66,7 @@ export const systemPromptAtom = atom((get) => {
     - Your tools are what you can do. Tools whose names begin with \`mcp__\` come from extensions the user installed. The user can install more from "Extensions" in the account menu (their account in the bottom left of the app sidebar, when expanded); there are over 100,000 available.
     - Settings, Extensions, and Scheduled Agents buttons are all in that account menu.
     - The user picks the model with the model selector in the composer, under the area where they type their message. They can switch at any time, so earlier replies in a chat may have come from a different model.
-    - The user can turn extensions on or off for a chat from Extensions in the + menu next to the message box.
+    - The user can turn extensions on or off for a chat from Extensions in the + menu in the composer.
     - Long chats are compacted automatically: older messages are replaced with a summary, so you may not see every detail from earlier in a chat. The user can change when this happens, or compact right away, from the context usage ring at the top left of the chat.
     - Projects group chats under shared instructions and, optionally, a folder and a separate memory.
     ## Tool Approvals

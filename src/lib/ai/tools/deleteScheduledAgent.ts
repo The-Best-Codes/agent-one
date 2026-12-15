@@ -1,7 +1,7 @@
 import { tool } from "ai";
 import { z } from "zod";
 
-import { deleteScheduledAgent } from "@/lib/cron";
+import { deleteScheduledAgent } from "@/lib/scheduled-agents";
 
 export const createDeleteScheduledAgentTool = () =>
   tool({

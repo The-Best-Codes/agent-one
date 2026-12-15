@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { useBack } from "@/hooks/use-back";
-import { onboardingCompletedAtom, skipPlanChecksAtom } from "@/lib/jotai/unsynced-local-atoms";
+import { onboardingCompletedAtom, skipPlanChecksAtom } from "@/lib/jotai/device-atoms";
 
 export default function TestsRoute() {
   const navigate = useNavigate();

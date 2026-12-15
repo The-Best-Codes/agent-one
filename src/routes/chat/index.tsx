@@ -2,26 +2,26 @@ import { useAtomValue, useSetAtom } from "jotai";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useParams, useSearchParams } from "react-router";
 
-import { AutoScrollContainer, type AutoScrollHandle } from "@/components/a1/auto-scroll-container";
-import { ChatMessageLoading } from "@/components/a1/chat-message-loading";
-import { ChatUsageStatus } from "@/components/a1/chat-usage-status";
-import { NoMessagesGreeting } from "@/components/a1/empty-states/no-messages";
-import { GuidedTour } from "@/components/a1/guided-tour";
-import { MainChatInput } from "@/components/a1/input/main-chat-input";
-import { MessagePreviewRail } from "@/components/a1/message-preview-rail";
-import { MessageParts } from "@/components/a1/messages";
-import { ProjectPicker } from "@/components/a1/project-picker";
-import { Sidebar } from "@/components/a1/sidebar";
+import { GuidedTour } from "@/components/app/guided-tour";
+import {
+  AutoScrollContainer,
+  type AutoScrollHandle,
+} from "@/components/chat/auto-scroll-container";
+import { ChatUsageStatus } from "@/components/chat/chat-usage-status";
+import { EmptyChatGreeting } from "@/components/chat/empty-chat-greeting";
+import { MessageLoadingIndicator } from "@/components/chat/message-loading-indicator";
+import { MessageNavigationRail } from "@/components/chat/message-navigation-rail";
+import { MessageParts } from "@/components/chat/messages";
+import { MainMessageComposer } from "@/components/composer/main-message-composer";
+import { ProjectPicker } from "@/components/composer/project-picker";
+import { Sidebar } from "@/components/sidebar";
 import { Badge } from "@/components/ui/badge";
 import { Spinner } from "@/components/ui/spinner";
-import { useChatLoading, useChatMessages, useChatStatus } from "@/contexts/use-chat/chat-hooks";
-import { usePersistence } from "@/contexts/use-persistence/persistence-hooks";
+import { useChatLoading, useChatMessages, useChatStatus } from "@/contexts/chat/chat-hooks";
+import { usePersistence } from "@/contexts/persistence/persistence-hooks";
 import { cssImageUrl, getChatBackgroundUrl } from "@/lib/chat-backgrounds";
 import { CHAT_LOADING_DELAY_MS } from "@/lib/constants";
-import {
-  clearEditingMessagesAtom,
-  editingMessageIdsAtom,
-} from "@/lib/jotai/chat-message-editing-atoms";
+import { clearEditingMessagesAtom, editingMessageIdsAtom } from "@/lib/jotai/message-editing-atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 import { chatSyncDownloadingIdsAtom } from "@/lib/jotai/sync-atoms";
 import { getProject, projectsAtom } from "@/lib/projects";
@@ -183,7 +183,7 @@ const ChatContent = ({ chatId }: { chatId: string | undefined }) => {
               behavior="instant"
               buttonScrollBehavior={status === "streaming" ? "instant" : "smooth"}
             >
-              {!isChatLoading && messages.length === 0 && !chatId && <NoMessagesGreeting />}
+              {!isChatLoading && messages.length === 0 && !chatId && <EmptyChatGreeting />}
               {!shouldVirtualizeMessages &&
                 messages.map((message, index) => (
                   <div
@@ -201,10 +201,10 @@ const ChatContent = ({ chatId }: { chatId: string | undefined }) => {
                     <MessageParts message={message} isLastMessage={message.id === lastMessageId} />
                   </div>
                 ))}
-              {messages.length > 0 && <ChatMessageLoading mode="inLayout" />}
+              {messages.length > 0 && <MessageLoadingIndicator mode="inLayout" />}
             </AutoScrollContainer>
             {showMessagePreviewRail && chatId && messages.length > 0 && !isChatLoading ? (
-              <MessagePreviewRail
+              <MessageNavigationRail
                 messages={messages}
                 onMessageSelect={(index) => scrollRef.current?.scrollToIndex(index)}
                 getScrollElement={getChatScrollElement}
@@ -219,7 +219,7 @@ const ChatContent = ({ chatId }: { chatId: string | undefined }) => {
               Syncing latest version
             </Badge>
           )}
-          <MainChatInput
+          <MainMessageComposer
             key={chatId || "new-chat"}
             draftKey={chatId || "new-chat"}
             initialValue={initialInputValue}
