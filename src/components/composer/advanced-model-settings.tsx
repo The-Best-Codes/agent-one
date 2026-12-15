@@ -165,7 +165,7 @@ const SliderField = ({
           className={cn(
             "flex-1 cursor-pointer py-2",
             !isSet &&
-              "[&_[data-slot=slider-range]]:invisible [&_[data-slot=slider-thumb]]:opacity-0 [&_[data-slot=slider-thumb]:focus-visible]:opacity-100",
+              "**:data-[slot=slider-range]:invisible **:data-[slot=slider-thumb]:opacity-0 [&_[data-slot=slider-thumb]:focus-visible]:opacity-100",
           )}
           aria-label={label}
           aria-valuetext={isSet ? undefined : "Model default"}
