@@ -1,14 +1,14 @@
 import { tool } from "ai";
 import { z } from "zod";
 
+import { describeSchedule } from "@/lib/scheduled-agent-schedule";
 import {
   delayCutoffMinutesToSeconds,
   describeDelayCutoff,
   listScheduledAgents,
   setScheduledAgentEnabled,
   updateScheduledAgent,
-} from "@/lib/cron";
-import { describeSchedule } from "@/lib/cron-schedule";
+} from "@/lib/scheduled-agents";
 
 export const createUpdateScheduledAgentTool = () =>
   tool({

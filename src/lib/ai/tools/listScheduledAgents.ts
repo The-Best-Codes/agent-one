@@ -1,8 +1,8 @@
 import { tool } from "ai";
 import { z } from "zod";
 
-import { describeDelayCutoff, listScheduledAgents } from "@/lib/cron";
-import { describeSchedule } from "@/lib/cron-schedule";
+import { describeSchedule } from "@/lib/scheduled-agent-schedule";
+import { describeDelayCutoff, listScheduledAgents } from "@/lib/scheduled-agents";
 
 export const createListScheduledAgentsTool = () =>
   tool({

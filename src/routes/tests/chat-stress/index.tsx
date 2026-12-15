@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { usePersistence } from "@/contexts/use-persistence/persistence-hooks";
+import { usePersistence } from "@/contexts/persistence/persistence-hooks";
 import { useBack } from "@/hooks/use-back";
 
 const USER_BASE_SENTENCE =

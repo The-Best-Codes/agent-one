@@ -11,7 +11,7 @@ import fuzzysort from "fuzzysort";
 import { useMemo, useState } from "react";
 import { Link, useOutletContext } from "react-router";
 
-import { SearchInput } from "@/components/a1/search-input";
+import { SearchInput } from "@/components/common/search-input";
 import {
   AdaptiveTooltip,
   AdaptiveTooltipContent,

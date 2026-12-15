@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 
-import { useChatMessages } from "@/contexts/use-chat/chat-hooks";
+import { useChatMessages } from "@/contexts/chat/chat-hooks";
 
 export const usePendingToolApproval = () => {
   const messages = useChatMessages();

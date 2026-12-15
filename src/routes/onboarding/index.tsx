@@ -2,10 +2,10 @@ import { useAtom, useSetAtom } from "jotai";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 
-import { useWebAuth } from "@/contexts/use-web-auth/web-auth-hooks";
+import { useWebAuth } from "@/contexts/web-auth/web-auth-hooks";
 import { tourActiveAtom } from "@/lib/jotai/atoms";
+import { onboardingCompletedAtom } from "@/lib/jotai/device-atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
-import { onboardingCompletedAtom } from "@/lib/jotai/unsynced-local-atoms";
 
 import { AccountStep } from "./steps/account";
 import { GreetingStep, NameStep } from "./steps/name";

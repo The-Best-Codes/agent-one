@@ -2,7 +2,6 @@ import { platform } from "@tauri-apps/plugin-os";
 import { atom, type Atom } from "jotai";
 import type { ComponentType } from "react";
 
-import { ChatSyncStatus } from "@/components/a1/chat-sync-status";
 import {
   AccountStatus,
   GlobalAgentsFilesControl,
@@ -13,19 +12,19 @@ import {
   EncryptedSyncControl,
   ChatSyncControl,
   DeviceNameControl,
-} from "@/components/settings-components/account";
+} from "@/components/settings/account";
 import {
   ColorThemeControl,
   FontControl,
   RoundnessControl,
   ThemeControl,
   TintControl,
-} from "@/components/settings-components/appearance";
+} from "@/components/settings/appearance";
 import {
   ChatBackgroundEffects,
   ChatBackgroundPicker,
   ChatBackgroundShade,
-} from "@/components/settings-components/chat-background";
+} from "@/components/settings/chat-background";
 import {
   TitleCharacterLimitControl,
   TitleCustomPhrase,
@@ -34,29 +33,26 @@ import {
   TitleMaxOutputTokens,
   TitleMethodControl,
   TitleModelControl,
-} from "@/components/settings-components/chat-titles";
-import { VirtualizationControl } from "@/components/settings-components/chat-virtualization";
-import { FileAnalysisModelsControl } from "@/components/settings-components/file-analysis";
+} from "@/components/settings/chat-titles";
+import { FileAnalysisModelsControl } from "@/components/settings/file-analysis";
 import {
   AppUpdates,
   DebugTools,
   HelpLinks,
-  ModelDirectoryUpdates,
-} from "@/components/settings-components/help-and-updates";
-import {
-  OtherShortcutsAlert,
-  ShortcutList,
-} from "@/components/settings-components/keyboard-shortcuts";
+  ModelListUpdates,
+} from "@/components/settings/help-and-updates";
+import { OtherShortcutsAlert, ShortcutList } from "@/components/settings/keyboard-shortcuts";
+import { LongChatsControl } from "@/components/settings/long-chats";
 import {
   BuiltInProviders,
   CustomProviders,
   LocalProviders,
   ProvidersIntro,
   TtsProviders,
-} from "@/components/settings-components/providers/provider-cards";
-import type { SettingsLayout } from "@/components/settings-components/setting-controls";
-import { AutoModeModelControl } from "@/components/settings-components/tools/auto-mode-controls";
-import { ComputerUsePermissions } from "@/components/settings-components/tools/computer-use-permissions";
+} from "@/components/settings/providers/provider-cards";
+import type { SettingsLayout } from "@/components/settings/setting-controls";
+import { AutoModeModelControl } from "@/components/settings/tools/auto-mode-controls";
+import { ComputerUsePermissions } from "@/components/settings/tools/computer-use-permissions";
 import {
   ChangeFilesApprovalToggle,
   ChangeFilesToolToggle,
@@ -77,20 +73,18 @@ import {
   ToolGroupHeading,
   ToolGroupSeparator,
   WebToolToggle,
-} from "@/components/settings-components/tools/tool-controls";
-import {
-  ScheduledAgentsNote,
-  ToolsIntro,
-} from "@/components/settings-components/tools/tools-intro";
-import { TOOL_SETS, toolsEnabledAtom } from "@/components/settings-components/tools/tools-metadata";
+} from "@/components/settings/tools/tool-controls";
+import { ScheduledAgentsNote, ToolsIntro } from "@/components/settings/tools/tools-intro";
+import { TOOL_SETS, toolsEnabledAtom } from "@/components/settings/tools/tools-metadata";
+import { ChatSyncStatus } from "@/components/sync/chat-sync-status";
 import { PROVIDER_REGISTRY } from "@/lib/ai/providers/registry";
 import { SYSTEM_TTS_OPTION, TTS_PROVIDER_OPTIONS } from "@/lib/ai/tts";
 import { isComputerUseSupported } from "@/lib/computer-use";
 import { updatesManagedExternallyAtom } from "@/lib/jotai/atoms";
+import { debugModeEnabledAtom } from "@/lib/jotai/device-atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 import { chatSyncAvailableAtom } from "@/lib/jotai/sync-atoms";
-import { debugModeEnabledAtom } from "@/lib/jotai/unsynced-local-atoms";
-import { keyboardShortcutDefinitions } from "@/lib/kbd-registry";
+import { keyboardShortcutDefinitions } from "@/lib/keyboard-shortcuts";
 import type { SettingKey } from "@/lib/settings/definitions";
 
 const computerUseSupportedAtom = atom(() => isComputerUseSupported());
@@ -399,16 +393,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
           },
         ],
       },
-      {
-        title: "Chat",
-        items: [
-          { id: "markdown-highlighting", key: "MARKDOWN_HIGHLIGHTING" },
-          { id: "file-mention-completions", key: "FILE_MENTION_COMPLETIONS" },
-          { id: "skill-completions", key: "SKILL_COMPLETIONS" },
-          { id: "input-style", key: "INPUT_STYLE" },
-          { id: "collapsed-sidebar-layout", key: "COLLAPSED_SIDEBAR_LAYOUT" },
-        ],
-      },
     ],
   },
   {
@@ -416,21 +400,39 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     label: "Chats",
     cards: [
       {
-        title: "Behavior",
+        title: "Composer",
         items: [
-          { id: "chat-sort-order", key: "CHAT_SORT" },
-          { id: "sidebar-chat-time-grouping", key: "SIDEBAR_CHAT_TIME_GROUPING" },
-          { id: "markdown-rendering", key: "MARKDOWN_RENDERING" },
-          { id: "remend", key: "REMEND_ENABLED" },
-          { id: "completion-notification", key: "NOTIFICATION_SETTING" },
-          { id: "message-action-row", key: "SHOW_MESSAGE_ACTION_ROW" },
+          { id: "input-style", key: "INPUT_STYLE" },
           { id: "submit-key", key: "SUBMIT_KEY" },
           { id: "interrupt-key", key: "INTERRUPT_KEY" },
+          { id: "markdown-highlighting", key: "MARKDOWN_HIGHLIGHTING" },
+          { id: "file-mention-completions", key: "FILE_MENTION_COMPLETIONS" },
+          { id: "skill-completions", key: "SKILL_COMPLETIONS" },
+        ],
+      },
+      {
+        title: "Messages",
+        items: [
+          { id: "markdown-rendering", key: "MARKDOWN_RENDERING" },
+          { id: "remend", key: "REMEND_ENABLED" },
+          { id: "message-action-row", key: "SHOW_MESSAGE_ACTION_ROW" },
           { id: "regenerate-on-save", key: "REGENERATE_ON_SAVE" },
           { id: "show-scroll-to-bottom-button", key: "SHOW_CHAT_TO_BOTTOM_BUTTON" },
           { id: "show-message-preview-rail", key: "SHOW_MESSAGE_PREVIEW_RAIL" },
-          { id: "chat-status-indicators", key: "SHOW_CHAT_STATUS_INDICATOR" },
         ],
+      },
+      {
+        title: "Sidebar",
+        items: [
+          { id: "chat-sort-order", key: "CHAT_SORT" },
+          { id: "sidebar-chat-time-grouping", key: "SIDEBAR_CHAT_TIME_GROUPING" },
+          { id: "chat-status-indicators", key: "SHOW_CHAT_STATUS_INDICATOR" },
+          { id: "collapsed-sidebar-layout", key: "COLLAPSED_SIDEBAR_LAYOUT" },
+        ],
+      },
+      {
+        title: "Notifications",
+        items: [{ id: "completion-notification", key: "NOTIFICATION_SETTING" }],
       },
       {
         id: "attachments",
@@ -588,7 +590,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             id: "virtualize-chat-messages",
             key: "CHAT_VIRTUALIZATION_MODE",
             layout: "row",
-            control: VirtualizationControl,
+            control: LongChatsControl,
           },
           {
             id: "message-count-threshold",
@@ -872,7 +874,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
         title: "Model List",
         searchDescription: "Download the latest model metadata for built-in providers.",
         keywords: ["updates", "models", "refresh", "download"],
-        render: ModelDirectoryUpdates,
+        render: ModelListUpdates,
       },
       {
         id: "help",

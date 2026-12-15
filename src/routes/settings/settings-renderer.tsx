@@ -6,8 +6,8 @@ import {
   SettingsRow,
   type SettingsLayout,
   SliderLabel,
-} from "@/components/settings-components/setting-controls";
-import { SettingsTarget } from "@/components/settings-components/settings-target";
+} from "@/components/settings/setting-controls";
+import { SettingsTarget } from "@/components/settings/settings-target";
 import {
   Card,
   CardAction,

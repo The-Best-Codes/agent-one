@@ -2,7 +2,7 @@ import type { LanguageModelUsage, UIMessage } from "ai";
 import { getDefaultStore } from "jotai";
 
 import { isCompactionPart } from "@/lib/ai/compaction";
-import { modelDirectoryDataAtom, type ModelRecord } from "@/lib/ai/models/model-directory";
+import { modelListDataAtom, type ModelRecord } from "@/lib/ai/models/model-list";
 import { PROVIDER_IDS } from "@/lib/ai/providers/registry";
 
 const TOKENS_PER_MILLION = 1_000_000;
@@ -91,7 +91,7 @@ export function getModelCostByChatModelId(
   if (!providerId) return undefined;
   const modelId = chatModelId.slice(providerId.length + 1);
 
-  return getDefaultStore().get(modelDirectoryDataAtom)[providerId]?.models[modelId]?.pricing;
+  return getDefaultStore().get(modelListDataAtom)[providerId]?.models[modelId]?.pricing;
 }
 
 export function normalizeUsage(usage: MessageTokenUsage | LanguageModelUsage | undefined) {

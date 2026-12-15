@@ -2,7 +2,7 @@ import { IconAlertTriangle, IconLogin, IconRefresh } from "@tabler/icons-react";
 import { Fragment, type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import { SettingsRow } from "@/components/settings-components/setting-controls";
+import { SettingsRow } from "@/components/settings/setting-controls";
 import {
   Accordion,
   AccordionContent,

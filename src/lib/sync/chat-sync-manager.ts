@@ -4,9 +4,10 @@ import { generateId, type UIMessage } from "ai";
 import { getDefaultStore } from "jotai";
 import debounce from "lodash.debounce";
 
-import type { ChatMetadata } from "@/contexts/use-persistence/persistence-context";
+import type { ChatMetadata } from "@/contexts/persistence/persistence-provider";
 import { getAuthToken, SERVER_URL, USER_AGENT } from "@/lib/auth/auth-client";
 import { chatStatusIndicatorsAtom } from "@/lib/jotai/atoms";
+import { skipPlanChecksAtom } from "@/lib/jotai/device-atoms";
 import {
   type ChatSyncPhase,
   chatSyncAvailableAtom,
@@ -18,7 +19,6 @@ import {
   defaultDeviceNameAtom,
   deviceNameAtom,
 } from "@/lib/jotai/sync-atoms";
-import { skipPlanChecksAtom } from "@/lib/jotai/unsynced-local-atoms";
 import { getLogger } from "@/lib/logger";
 import {
   chatStorage,

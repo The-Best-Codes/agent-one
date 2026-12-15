@@ -5,7 +5,7 @@ import { VFile } from "vfile";
 import { matter } from "vfile-matter";
 
 import { resolvePath } from "@/lib/ai/tools/utils/path";
-import { globalSkillsFoldersAtom } from "@/lib/jotai/unsynced-local-atoms";
+import { globalSkillsFoldersAtom } from "@/lib/jotai/device-atoms";
 import { getLogger } from "@/lib/logger";
 import type { Project } from "@/lib/storage/project-storage";
 

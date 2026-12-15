@@ -2,16 +2,16 @@ import { IconArrowLeft, IconArrowRight } from "@tabler/icons-react";
 import { useAtomValue } from "jotai";
 import { useState } from "react";
 
-import { AuthStatusDisplay } from "@/components/a1/web-auth/auth-status-display";
+import { AuthStatusDisplay } from "@/components/account/auth-status-display";
 import {
   BuiltInProviders,
   CustomProviders,
   LocalProviders,
-} from "@/components/settings-components/providers/provider-cards";
+} from "@/components/settings/providers/provider-cards";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { useWebAuth } from "@/contexts/use-web-auth/web-auth-hooks";
+import { useWebAuth } from "@/contexts/web-auth/web-auth-hooks";
 import { hasEnabledProviderAtom } from "@/lib/jotai/provider-atoms";
 import { cn } from "@/lib/utils";
 

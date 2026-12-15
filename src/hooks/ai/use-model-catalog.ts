@@ -5,13 +5,13 @@ import { atomFamily } from "jotai-family";
 import { useMemo } from "react";
 
 import defaultModels from "@/assets/default-models.json";
-import { useApiKeys } from "@/contexts/use-api-keys/api-keys-hooks";
-import { useWebAuth } from "@/contexts/use-web-auth/web-auth-hooks";
+import { useApiKeys } from "@/contexts/api-keys/api-keys-hooks";
+import { useWebAuth } from "@/contexts/web-auth/web-auth-hooks";
 import {
-  modelDirectoryDataAtom,
-  type ModelDirectoryData,
+  modelListDataAtom,
+  type ModelListData,
   type ModelRecord,
-} from "@/lib/ai/models/model-directory";
+} from "@/lib/ai/models/model-list";
 import { createCustomProvider } from "@/lib/ai/providers/custom-provider-factory";
 import { createLocalProvider } from "@/lib/ai/providers/local-provider-factory";
 import {
@@ -32,13 +32,13 @@ import {
   type CustomProvider,
   normalizedCustomProvidersAtom,
 } from "@/lib/jotai/custom-provider-atoms";
+import { hideAgentOneModelsAtom } from "@/lib/jotai/device-atoms";
 import { type LocalProvider, normalizedLocalProvidersAtom } from "@/lib/jotai/local-provider-atoms";
 import {
   providerEnabledAtomFamily,
   providerHeadersAtomFamily,
   providerModelsAtomFamily,
 } from "@/lib/jotai/provider-atoms";
-import { hideAgentOneModelsAtom } from "@/lib/jotai/unsynced-local-atoms";
 
 export interface ModelData {
   id: string;
@@ -143,10 +143,7 @@ const PREFERRED_MODEL_BY_PROVIDER: Partial<Record<string, string>> = {
   ...defaultModels.pinned,
 };
 
-function getProviderModels(
-  modelDirectoryData: ModelDirectoryData,
-  providerId: string,
-): ModelRecord[] {
+function getProviderModels(modelDirectoryData: ModelListData, providerId: string): ModelRecord[] {
   const provider = modelDirectoryData[providerId];
   if (!provider) {
     return [];
@@ -176,7 +173,7 @@ function toModelLists(entries: { model: ModelData; supportsText?: boolean }[]): 
 }
 
 function mapDirectoryModels(
-  modelDirectoryData: ModelDirectoryData,
+  modelDirectoryData: ModelListData,
   providerId: string,
   providerName: string,
   createModel: (modelId: string) => LanguageModel,
@@ -280,7 +277,7 @@ const directoryProviderModelsAtomFamily = atomFamily((providerId: ProviderId) =>
     const getInstance = lazy(() => provider.factory(apiKey, headers));
 
     return mapDirectoryModels(
-      get(modelDirectoryDataAtom),
+      get(modelListDataAtom),
       provider.id,
       provider.label,
       (modelId) => getInstance().languageModel(modelId),

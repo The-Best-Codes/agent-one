@@ -1,4 +1,4 @@
-import type { ModelDirectoryData, ModelRecord } from "@/lib/ai/models/model-directory";
+import type { ModelListData, ModelRecord } from "@/lib/ai/models/model-list";
 
 export interface ProviderModelMetadata {
   id: string;
@@ -52,10 +52,7 @@ export function normalizeProviderModelMetadata(
   };
 }
 
-export function getBuiltInProviderModels(
-  providerId: string,
-  modelDirectoryData: ModelDirectoryData,
-) {
+export function getBuiltInProviderModels(providerId: string, modelDirectoryData: ModelListData) {
   return Object.values(modelDirectoryData[providerId]?.models ?? {}).map(
     mapDirectoryModelToMetadata,
   );
