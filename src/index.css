@@ -803,7 +803,7 @@
   }
 
   ::-webkit-scrollbar {
-    @apply size-2 rounded-md;
+    @apply size-1 rounded-md;
   }
 
   ::-webkit-scrollbar-track {
