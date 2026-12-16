@@ -803,7 +803,7 @@
   }
 
   ::-webkit-scrollbar {
-    @apply size-2 rounded-md;
+    @apply size-1 rounded-md;
   }
 
   ::-webkit-scrollbar-track {
@@ -893,9 +893,9 @@
   }
 }
 
-@keyframes spinner-wave {
+@keyframes spinner-spin {
   to {
-    transform: translateX(16px);
+    transform: rotate(360deg);
   }
 }
 

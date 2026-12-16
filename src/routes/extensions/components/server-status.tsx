@@ -13,7 +13,7 @@ export function ServerStatusDot({
   if (tone === "loading") {
     return (
       <span className={cn("flex size-2 shrink-0 items-center justify-center", className)}>
-        <Spinner className="size-3" />
+        <Spinner size="sm" />
       </span>
     );
   }
