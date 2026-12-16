@@ -697,7 +697,7 @@ export const VirtualizedChatList = ({
           </div>
         ) : showSearchLoading ? (
           <div className="text-muted-foreground flex h-full flex-col items-center justify-center text-center text-sm">
-            <Spinner className="size-16" />
+            <Spinner size="4xl" />
             <p className="max-w-full min-w-0 truncate">Searching...</p>
           </div>
         ) : showNoSearchResults ? (

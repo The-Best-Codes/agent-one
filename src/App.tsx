@@ -73,7 +73,7 @@ function App() {
               <Suspense
                 fallback={
                   <div className="flex h-svh items-center justify-center">
-                    <Spinner className="size-8" />
+                    <Spinner size="2xl" />
                   </div>
                 }
               >
