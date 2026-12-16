@@ -18,10 +18,10 @@ export function SidePanelToggle({ chatId }: { chatId: string }) {
     <AdaptiveTooltip>
       <AdaptiveTooltipTrigger asChild>
         <Button
-          variant="default"
+          variant="outline"
           size="icon-sm"
           aria-label="Open side panel"
-          className="size-6"
+          className="bg-background size-6"
           onClick={() => setSidePanelOpen(chatId, true)}
         >
           <IconLayoutSidebarRightExpand />
