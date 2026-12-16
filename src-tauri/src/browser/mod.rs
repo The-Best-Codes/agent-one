@@ -1,0 +1,762 @@
+mod native;
+
+use native::{HistoryAction, NativeState};
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{LazyLock, Mutex};
+use tauri::webview::{DownloadEvent, NewWindowResponse, WebviewBuilder};
+use tauri::{
+    AppHandle, Emitter, EventTarget, LogicalPosition, LogicalSize, Manager, Rect, Runtime, Url,
+    Webview, WebviewUrl, WebviewWindowBuilder,
+};
+use tauri_plugin_log::log;
+use tokio::sync::oneshot;
+use tokio::time::{Duration, Instant, sleep, timeout};
+
+const MAIN_LABEL: &str = "main";
+const TAB_LABEL_PREFIX: &str = "browser-tab-";
+pub const POPUP_LABEL_PREFIX: &str = "browser-popup-";
+const TAB_EVENT: &str = "browser-tab-event";
+const PROFILE_IDENTIFIER: [u8; 16] =
+    uuid::uuid!("90f73cc7-fd1f-48ce-bd1c-23775bb4790b").into_bytes();
+const DEFAULT_EVAL_TIMEOUT_MS: u64 = 15_000;
+const MAX_EVAL_TIMEOUT_MS: u64 = 120_000;
+const EVAL_POLL_INTERVAL: Duration = Duration::from_millis(50);
+const EVAL_CALLBACK_TIMEOUT: Duration = Duration::from_secs(5);
+const STATE_POLL_INTERVAL: Duration = Duration::from_millis(150);
+const STATE_READ_TIMEOUT: Duration = Duration::from_secs(1);
+const SNAPSHOT_TIMEOUT: Duration = Duration::from_millis(500);
+const MAX_FAVICON_LENGTH: usize = 64 * 1024;
+
+const FAVICON_SCRIPT: &str = r#"(() => {
+  const pick = (selector) => document.querySelector(selector)?.href;
+  return (
+    pick('link[rel~="icon" i][href]') ??
+    pick('link[rel~="apple-touch-icon" i][href]') ??
+    new URL("/favicon.ico", location.origin).href
+  );
+})()"#;
+
+#[cfg(target_os = "macos")]
+const USER_AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15";
+
+#[cfg(not(windows))]
+const MOBILE_USER_AGENT: &str = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1";
+
+#[cfg(windows)]
+const MOBILE_USER_AGENT: &str = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36";
+
+fn tab_user_agent(mobile: bool) -> Option<&'static str> {
+    if mobile {
+        return Some(MOBILE_USER_AGENT);
+    }
+    #[cfg(target_os = "macos")]
+    return Some(USER_AGENT);
+    #[cfg(not(target_os = "macos"))]
+    None
+}
+
+const TAB_INIT_SCRIPT: &str = r#"
+(() => {
+  window.alert = () => {};
+  window.confirm = () => false;
+  window.prompt = () => null;
+
+  const handleLinkClick = (event) => {
+    if (event.defaultPrevented) return;
+    const anchor = event
+      .composedPath()
+      .find((node) => node instanceof Element && node.localName === "a" && node.hasAttribute("href"));
+    if (!anchor) return;
+    let url;
+    try {
+      url = new URL(anchor.href, document.baseURI);
+    } catch {
+      return;
+    }
+    if (url.protocol !== "http:" && url.protocol !== "https:") return;
+    const target =
+      anchor.getAttribute("target") ?? document.querySelector("base[target]")?.getAttribute("target");
+    const isPrimary = event.type === "click" && event.button === 0;
+    const isMiddle = event.type === "auxclick" && event.button === 1;
+    const isModified = isPrimary && (event.metaKey || event.ctrlKey || event.shiftKey);
+    if (!isMiddle && !isModified && !(isPrimary && target === "_blank")) return;
+    event.preventDefault();
+    window.open(url.href, "_blank");
+  };
+
+  const attach = (body) => {
+    body.addEventListener("click", handleLinkClick);
+    body.addEventListener("auxclick", handleLinkClick);
+  };
+
+  if (document.body) {
+    attach(document.body);
+  } else {
+    const observer = new MutationObserver(() => {
+      if (!document.body) return;
+      observer.disconnect();
+      attach(document.body);
+    });
+    observer.observe(document, { childList: true, subtree: true });
+  }
+})();
+"#;
+
+static DOWNLOADS: LazyLock<Mutex<HashMap<String, PathBuf>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+static POPUP_COUNTER: AtomicU64 = AtomicU64::new(0);
+static STATE_POLLER_STARTED: AtomicBool = AtomicBool::new(false);
+static STATE_RESEND: AtomicBool = AtomicBool::new(false);
+
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TabBounds {
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    #[serde(default)]
+    viewport_height: Option<f64>,
+}
+
+fn tab_rect<R: Runtime>(app: &AppHandle<R>, bounds: TabBounds) -> Rect {
+    let inset = app
+        .get_webview(MAIN_LABEL)
+        .zip(bounds.viewport_height)
+        .and_then(|(main, viewport_height)| {
+            let scale = main.window().scale_factor().ok()?;
+            let height = main.size().ok()?.to_logical::<f64>(scale).height;
+            Some((height - viewport_height).max(0.0))
+        })
+        .unwrap_or(0.0);
+    Rect {
+        position: LogicalPosition::new(bounds.x, bounds.y + inset).into(),
+        size: LogicalSize::new(bounds.width.max(1.0), bounds.height.max(1.0)).into(),
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct TabEvent {
+    tab_id: String,
+    kind: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    success: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    state: Option<NativeState>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    favicon: Option<String>,
+}
+
+fn emit<R: Runtime>(app: &AppHandle<R>, event: TabEvent) {
+    if let Err(error) = app.emit_to(
+        EventTarget::Webview {
+            label: MAIN_LABEL.to_string(),
+        },
+        TAB_EVENT,
+        event,
+    ) {
+        log::error!("Failed to emit browser tab event: {error}");
+    }
+}
+
+fn tab_label(tab_id: &str) -> Result<String, String> {
+    let valid = !tab_id.is_empty()
+        && tab_id.len() <= 64
+        && tab_id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+    if valid {
+        Ok(format!("{TAB_LABEL_PREFIX}{tab_id}"))
+    } else {
+        Err("Invalid tab ID".to_string())
+    }
+}
+
+fn get_tab<R: Runtime>(app: &AppHandle<R>, tab_id: &str) -> Result<Webview<R>, String> {
+    app.get_webview(&tab_label(tab_id)?)
+        .ok_or_else(|| "This tab isn't open.".to_string())
+}
+
+fn is_app_url<R: Runtime>(app: &AppHandle<R>, url: &Url) -> bool {
+    let is_dev_origin = cfg!(debug_assertions)
+        && app
+            .config()
+            .build
+            .dev_url
+            .as_ref()
+            .is_some_and(|dev_url| dev_url.origin() == url.origin());
+    is_dev_origin
+        || matches!(
+            url.host_str(),
+            Some("tauri.localhost" | "asset.localhost" | "ipc.localhost")
+        )
+}
+
+fn is_allowed_url<R: Runtime>(app: &AppHandle<R>, url: &Url) -> bool {
+    match url.scheme() {
+        "http" | "https" => !is_app_url(app, url),
+        "about" => matches!(url.as_str(), "about:blank" | "about:srcdoc"),
+        "blob" | "data" => true,
+        _ => false,
+    }
+}
+
+pub fn parse_tab_url<R: Runtime>(app: &AppHandle<R>, url: &str) -> Result<Url, String> {
+    let parsed = Url::parse(url).map_err(|e| format!("Invalid URL: {e}"))?;
+    if !matches!(parsed.scheme(), "http" | "https" | "about") || !is_allowed_url(app, &parsed) {
+        return Err("Only web pages (http and https) can be opened in the browser.".to_string());
+    }
+    Ok(parsed)
+}
+
+fn guard_navigation<R: Runtime>(app: AppHandle<R>) -> impl Fn(&Url) -> bool + Send + 'static {
+    move |url| {
+        let allowed = is_allowed_url(&app, url);
+        if !allowed {
+            log::warn!("Blocked browser navigation to {url}");
+        }
+        allowed
+    }
+}
+
+fn download_handler<R: Runtime>(
+    app: AppHandle<R>,
+    tab_id: String,
+) -> impl Fn(Webview<R>, DownloadEvent<'_>) -> bool + Send + Sync + 'static {
+    move |_, event| {
+        match event {
+            DownloadEvent::Requested { url, destination } => {
+                if let Ok(download_dir) = app.path().download_dir()
+                    && destination.parent() != Some(download_dir.as_path())
+                {
+                    let file_name = destination
+                        .file_name()
+                        .map(|name| name.to_os_string())
+                        .unwrap_or_else(|| "download".into());
+                    *destination = download_dir.join(file_name);
+                }
+                if let Ok(mut downloads) = DOWNLOADS.lock() {
+                    downloads.insert(url.to_string(), destination.clone());
+                }
+                emit(
+                    &app,
+                    TabEvent {
+                        tab_id: tab_id.clone(),
+                        kind: "downloadStarted",
+                        url: Some(url.to_string()),
+                        path: Some(destination.display().to_string()),
+                        ..Default::default()
+                    },
+                );
+            }
+            DownloadEvent::Finished { url, path, success } => {
+                let recorded = DOWNLOADS
+                    .lock()
+                    .ok()
+                    .and_then(|mut downloads| downloads.remove(url.as_str()));
+                emit(
+                    &app,
+                    TabEvent {
+                        tab_id: tab_id.clone(),
+                        kind: "downloadFinished",
+                        url: Some(url.to_string()),
+                        path: path.or(recorded).map(|p| p.display().to_string()),
+                        success: Some(success),
+                        ..Default::default()
+                    },
+                );
+            }
+            _ => {}
+        }
+        true
+    }
+}
+
+fn open_popup<R: Runtime>(
+    app: &AppHandle<R>,
+    url: &Url,
+    features: tauri::webview::NewWindowFeatures,
+) -> NewWindowResponse<R> {
+    let label = format!(
+        "{POPUP_LABEL_PREFIX}{}",
+        POPUP_COUNTER.fetch_add(1, Ordering::Relaxed)
+    );
+    let builder = WebviewWindowBuilder::new(
+        app,
+        label,
+        WebviewUrl::External("about:blank".parse().expect("about:blank is a valid URL")),
+    )
+    .window_features(features)
+    .title(url.host_str().unwrap_or("AgentOne"))
+    .initialization_script(TAB_INIT_SCRIPT)
+    .on_navigation(guard_navigation(app.clone()))
+    .on_new_window(|_, _| NewWindowResponse::Deny)
+    .on_document_title_changed(|window, title| {
+        let _ = window.set_title(&title);
+    });
+
+    #[cfg(target_os = "macos")]
+    let builder = builder.user_agent(USER_AGENT);
+
+    #[cfg(windows)]
+    let builder = builder.profile_identifier(PROFILE_IDENTIFIER);
+
+    match builder.build() {
+        Ok(window) => NewWindowResponse::Create { window },
+        Err(error) => {
+            log::error!("Failed to open browser popup: {error}");
+            NewWindowResponse::Deny
+        }
+    }
+}
+
+fn tab_builder<R: Runtime>(
+    app: &AppHandle<R>,
+    tab_id: &str,
+    label: String,
+    url: Url,
+    mobile: bool,
+) -> Result<WebviewBuilder<R>, String> {
+    let window_app = app.clone();
+    let window_tab_id = tab_id.to_string();
+
+    let builder = WebviewBuilder::new(label, WebviewUrl::External(url))
+        .initialization_script(TAB_INIT_SCRIPT)
+        .on_navigation(guard_navigation(app.clone()))
+        .on_new_window(move |url, features| {
+            if !is_allowed_url(&window_app, &url) {
+                return NewWindowResponse::Deny;
+            }
+            if features.size().is_some() {
+                return open_popup(&window_app, &url, features);
+            }
+            emit(
+                &window_app,
+                TabEvent {
+                    tab_id: window_tab_id.clone(),
+                    kind: "newTab",
+                    url: Some(url.to_string()),
+                    ..Default::default()
+                },
+            );
+            NewWindowResponse::Deny
+        })
+        .on_download(download_handler(app.clone(), tab_id.to_string()));
+
+    let builder = match tab_user_agent(mobile) {
+        Some(agent) => builder.user_agent(agent),
+        None => builder,
+    };
+
+    #[cfg(any(target_os = "macos", windows))]
+    let builder = builder.profile_identifier(PROFILE_IDENTIFIER);
+
+    #[cfg(target_os = "linux")]
+    let builder = builder.data_directory(
+        app.path()
+            .app_local_data_dir()
+            .map_err(|e| e.to_string())?
+            .join("browser-profile"),
+    );
+
+    Ok(builder)
+}
+
+#[tauri::command]
+pub async fn browser_tab_create<R: Runtime>(
+    app: AppHandle<R>,
+    tab_id: String,
+    url: String,
+    bounds: TabBounds,
+    visible: bool,
+    mobile: Option<bool>,
+) -> Result<(), String> {
+    let label = tab_label(&tab_id)?;
+    if app.get_webview(&label).is_some() {
+        STATE_RESEND.store(true, Ordering::SeqCst);
+        return Ok(());
+    }
+    let url = parse_tab_url(&app, &url)?;
+    let window = app
+        .get_window(MAIN_LABEL)
+        .ok_or_else(|| "The main window isn't available.".to_string())?;
+    let builder = tab_builder(&app, &tab_id, label, url, mobile.unwrap_or(false))?;
+    let rect = tab_rect(&app, bounds);
+    let webview = window
+        .add_child(builder, rect.position, rect.size)
+        .map_err(|e| format!("Couldn't open the tab: {e}"))?;
+    native::track(&webview);
+    start_state_poller(&app);
+    if !visible {
+        webview.hide().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn browser_tab_set_bounds<R: Runtime>(
+    app: AppHandle<R>,
+    tab_id: String,
+    bounds: TabBounds,
+    visible: Option<bool>,
+) -> Result<(), String> {
+    let webview = get_tab(&app, &tab_id)?;
+    webview
+        .set_bounds(tab_rect(&app, bounds))
+        .map_err(|e| e.to_string())?;
+    match visible {
+        Some(true) => webview.show(),
+        Some(false) => webview.hide(),
+        None => Ok(()),
+    }
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn browser_tab_set_visible<R: Runtime>(
+    app: AppHandle<R>,
+    tab_id: String,
+    visible: bool,
+) -> Result<(), String> {
+    let webview = get_tab(&app, &tab_id)?;
+    if visible {
+        webview.show()
+    } else {
+        webview.hide()
+    }
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn browser_tab_set_mobile<R: Runtime>(
+    app: AppHandle<R>,
+    tab_id: String,
+    mobile: bool,
+) -> Result<(), String> {
+    native::set_user_agent(&get_tab(&app, &tab_id)?, tab_user_agent(mobile))
+}
+
+#[tauri::command]
+pub async fn browser_tab_capture<R: Runtime>(
+    app: AppHandle<R>,
+    tab_id: String,
+) -> Result<Option<String>, String> {
+    use base64::Engine;
+
+    let webview = get_tab(&app, &tab_id)?;
+    let bytes = timeout(SNAPSHOT_TIMEOUT, native::snapshot(&webview))
+        .await
+        .ok()
+        .and_then(Result::ok)
+        .flatten();
+    Ok(bytes.map(|bytes| {
+        format!(
+            "data:image/png;base64,{}",
+            base64::engine::general_purpose::STANDARD.encode(bytes)
+        )
+    }))
+}
+
+#[tauri::command]
+pub async fn browser_tab_navigate<R: Runtime>(
+    app: AppHandle<R>,
+    tab_id: String,
+    url: String,
+) -> Result<(), String> {
+    let url = parse_tab_url(&app, &url)?;
+    get_tab(&app, &tab_id)?
+        .navigate(url)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn browser_tab_history<R: Runtime>(
+    app: AppHandle<R>,
+    tab_id: String,
+    action: HistoryAction,
+) -> Result<(), String> {
+    native::run_history(&get_tab(&app, &tab_id)?, action)
+}
+
+#[tauri::command]
+pub async fn browser_tab_close<R: Runtime>(
+    app: AppHandle<R>,
+    tab_id: String,
+) -> Result<(), String> {
+    if let Ok(webview) = get_tab(&app, &tab_id) {
+        native::forget(&webview);
+        webview.close().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn browser_clear_data<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
+    let tabs: Vec<Webview<R>> = app
+        .webviews()
+        .into_iter()
+        .filter(|(label, _)| label.starts_with(TAB_LABEL_PREFIX))
+        .map(|(_, webview)| webview)
+        .collect();
+
+    if let Some(webview) = tabs.first() {
+        webview
+            .clear_all_browsing_data()
+            .map_err(|e| e.to_string())?;
+    } else {
+        #[cfg(any(target_os = "macos", windows))]
+        if app
+            .fetch_profile_identifiers()
+            .await
+            .map_err(|e| e.to_string())?
+            .contains(&PROFILE_IDENTIFIER)
+        {
+            app.remove_profile(PROFILE_IDENTIFIER)
+                .await
+                .map_err(|e| e.to_string())?;
+        }
+        #[cfg(target_os = "linux")]
+        {
+            let dir = app
+                .path()
+                .app_local_data_dir()
+                .map_err(|e| e.to_string())?
+                .join("browser-profile");
+            if dir.exists() {
+                std::fs::remove_dir_all(dir).map_err(|e| e.to_string())?;
+            }
+        }
+    }
+
+    for webview in tabs {
+        let _ = webview.reload();
+    }
+    Ok(())
+}
+
+fn is_valid_favicon(favicon: &str) -> bool {
+    favicon.len() <= MAX_FAVICON_LENGTH
+        && Url::parse(favicon).is_ok_and(|url| match url.scheme() {
+            "http" | "https" => true,
+            "data" => url.path().starts_with("image/"),
+            _ => false,
+        })
+}
+
+fn emit_favicon<R: Runtime>(app: AppHandle<R>, tab_id: String, webview: Webview<R>) {
+    tauri::async_runtime::spawn(async move {
+        let Some(favicon) = eval_value(&webview, FAVICON_SCRIPT.to_string())
+            .await
+            .and_then(|value| value.as_str().map(str::to_string))
+            .filter(|favicon| is_valid_favicon(favicon))
+        else {
+            return;
+        };
+        emit(
+            &app,
+            TabEvent {
+                tab_id,
+                kind: "favicon",
+                favicon: Some(favicon),
+                ..Default::default()
+            },
+        );
+    });
+}
+
+#[derive(Default)]
+struct PolledTab {
+    state: Option<NativeState>,
+    favicon_url: Option<String>,
+}
+
+fn start_state_poller<R: Runtime>(app: &AppHandle<R>) {
+    if STATE_POLLER_STARTED.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let mut polled: HashMap<String, PolledTab> = HashMap::new();
+        loop {
+            sleep(STATE_POLL_INTERVAL).await;
+            if STATE_RESEND.swap(false, Ordering::SeqCst) {
+                polled.clear();
+            }
+            let tabs: Vec<(String, Webview<R>)> = app
+                .webviews()
+                .into_iter()
+                .filter_map(|(label, webview)| {
+                    label
+                        .strip_prefix(TAB_LABEL_PREFIX)
+                        .map(|tab_id| (tab_id.to_string(), webview))
+                })
+                .collect();
+            polled.retain(|tab_id, _| tabs.iter().any(|(id, _)| id == tab_id));
+
+            for (tab_id, webview) in tabs {
+                let Ok(Ok(state)) = timeout(STATE_READ_TIMEOUT, native::read_state(&webview)).await
+                else {
+                    continue;
+                };
+                let entry = polled.entry(tab_id.clone()).or_default();
+                let is_web_page = state
+                    .url
+                    .as_deref()
+                    .is_some_and(|url| url.starts_with("http:") || url.starts_with("https:"));
+                if !state.loading && is_web_page && entry.favicon_url != state.url {
+                    entry.favicon_url = state.url.clone();
+                    emit_favicon(app.clone(), tab_id.clone(), webview.clone());
+                }
+                if entry.state.as_ref() == Some(&state) {
+                    continue;
+                }
+                entry.state = Some(state.clone());
+                emit(
+                    &app,
+                    TabEvent {
+                        tab_id,
+                        kind: "state",
+                        state: Some(state),
+                        ..Default::default()
+                    },
+                );
+            }
+        }
+    });
+}
+
+fn eval_once<R: Runtime>(webview: &Webview<R>, script: String) -> oneshot::Receiver<String> {
+    let (sender, receiver) = oneshot::channel();
+    let sender = Mutex::new(Some(sender));
+    let result = webview.eval_with_callback(script, move |value| {
+        if let Some(sender) = sender.lock().ok().and_then(|mut s| s.take()) {
+            let _ = sender.send(value);
+        }
+    });
+    if let Err(error) = result {
+        log::error!("Failed to evaluate script in browser tab: {error}");
+    }
+    receiver
+}
+
+async fn eval_value<R: Runtime>(webview: &Webview<R>, script: String) -> Option<serde_json::Value> {
+    let raw = timeout(EVAL_CALLBACK_TIMEOUT, eval_once(webview, script))
+        .await
+        .ok()?
+        .ok()?;
+    serde_json::from_str(&raw).ok()
+}
+
+fn start_script(key: &str, body: &str) -> String {
+    format!(
+        r#"(() => {{
+  const slot = {{ done: false }};
+  Object.defineProperty(window, "{key}", {{ value: slot, configurable: true }});
+  (async () => {{
+{body}
+  }})().then(
+    (value) => {{
+      slot.ok = true;
+      try {{
+        slot.json = JSON.stringify(value === undefined ? null : value);
+      }} catch {{
+        slot.json = JSON.stringify(String(value));
+      }}
+      slot.done = true;
+    }},
+    (error) => {{
+      slot.ok = false;
+      slot.error = String((error && error.stack) || error);
+      slot.done = true;
+    }},
+  );
+  return "started";
+}})()"#
+    )
+}
+
+fn poll_script(key: &str) -> String {
+    format!(
+        r#"(() => {{
+  const slot = window["{key}"];
+  if (!slot) return "missing";
+  if (!slot.done) return "pending";
+  delete window["{key}"];
+  return JSON.stringify({{ ok: slot.ok, json: slot.json, error: slot.error }});
+}})()"#
+    )
+}
+
+#[derive(Deserialize)]
+struct EvalSlot {
+    ok: bool,
+    json: Option<String>,
+    error: Option<String>,
+}
+
+#[tauri::command]
+pub async fn browser_tab_eval<R: Runtime>(
+    app: AppHandle<R>,
+    tab_id: String,
+    script: String,
+    timeout_ms: Option<u64>,
+) -> Result<serde_json::Value, String> {
+    use rand::RngExt;
+
+    let webview = get_tab(&app, &tab_id)?;
+    let key = format!("__agentOneEval{:x}", rand::rng().random::<u64>());
+    let deadline = Instant::now()
+        + Duration::from_millis(
+            timeout_ms
+                .unwrap_or(DEFAULT_EVAL_TIMEOUT_MS)
+                .min(MAX_EVAL_TIMEOUT_MS),
+        );
+
+    let started = eval_value(&webview, start_script(&key, &script)).await;
+    if started.as_ref().and_then(|v| v.as_str()) != Some("started") {
+        return Err(
+            "The script couldn't start. Check it for syntax errors, or wait for the page to finish loading."
+                .to_string(),
+        );
+    }
+
+    loop {
+        if Instant::now() >= deadline {
+            let _ = webview.eval(format!("delete window[\"{key}\"]"));
+            return Err("The script timed out.".to_string());
+        }
+        sleep(EVAL_POLL_INTERVAL).await;
+
+        let Some(value) = eval_value(&webview, poll_script(&key)).await else {
+            continue;
+        };
+        match value.as_str() {
+            Some("pending") => continue,
+            Some("missing") => {
+                return Err("The page navigated away before the script finished.".to_string());
+            }
+            Some(raw) => {
+                let slot: EvalSlot = serde_json::from_str(raw)
+                    .map_err(|e| format!("Couldn't read the script result: {e}"))?;
+                if !slot.ok {
+                    return Err(slot
+                        .error
+                        .unwrap_or_else(|| "The script failed.".to_string()));
+                }
+                return Ok(slot
+                    .json
+                    .and_then(|json| serde_json::from_str(&json).ok())
+                    .unwrap_or(serde_json::Value::Null));
+            }
+            None => continue,
+        }
+    }
+}

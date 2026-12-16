@@ -677,7 +677,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             render: () => (
               <ToolGroupHeading
                 title="Web"
-                description="Let AgentOne look things up online and read the pages it finds."
+                description="Let AgentOne look things up online, read the pages it finds, and use the browser in the side panel."
                 first
               />
             ),
@@ -694,6 +694,22 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
                 description: "Limits for searching the web, reading pages, and Wikipedia.",
               },
             },
+          },
+          {
+            id: "allow-browser",
+            label: "Allow AgentOne to use the browser",
+            description:
+              "See, open, and use the tabs in a chat's side panel, including sites you're signed in to.",
+            keywords: ["browser", "side panel", "tabs", "web page", "click", "form", "tool"],
+            tool: { access: TOOL_SETS.browser },
+          },
+          {
+            id: "ask-before-browser-actions",
+            label: "Ask before acting in the browser",
+            description: "Approve each click, form entry, and script before it runs.",
+            keywords: ["browser", "approval", "confirm", "side panel", "tool"],
+            visible: toolsEnabledAtom(TOOL_SETS.browser),
+            tool: { approval: TOOL_SETS.browserActions },
           },
           {
             id: "tools-files",

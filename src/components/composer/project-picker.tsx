@@ -52,7 +52,7 @@ export const ProjectPicker = () => {
             variant="ghost"
             size="sm"
             className={cn(
-              "min-w-0 max-w-32 shrink px-1.5 sm:max-w-48",
+              "min-w-0 max-w-32 shrink px-1.5 @md/chat:max-w-48",
               !selectedProject && "text-muted-foreground",
             )}
           >

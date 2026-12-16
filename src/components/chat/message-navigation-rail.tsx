@@ -118,7 +118,7 @@ export function MessageNavigationRail({
   return (
     <div
       className={cn(
-        "pointer-events-none fixed top-1/2 left-2 z-20 hidden w-10 -translate-y-1/2 transition-[margin] duration-200 lg:block",
+        "pointer-events-none fixed top-1/2 left-2 z-20 hidden w-10 -translate-y-1/2 transition-[margin] duration-200 @4xl/chat:block",
         !isSidebarCollapsed && "ml-64",
       )}
     >

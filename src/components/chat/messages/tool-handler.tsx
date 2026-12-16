@@ -8,6 +8,7 @@ import { getLogger } from "@/lib/logger";
 import { AutoModeVerdict } from "./parts/auto-mode-verdict";
 import { MessagePartFallback } from "./parts/fallback";
 import { MessagePartToolAnalyzeFile } from "./tools/tool-analyzeFile";
+import { MessagePartToolBrowserAct, MessagePartToolBrowserObserve } from "./tools/tool-browser";
 import { MessagePartToolCall } from "./tools/tool-call";
 import { MessagePartToolComputerUseAct } from "./tools/tool-computerUseAct";
 import { MessagePartToolComputerUseObserve } from "./tools/tool-computerUseObserve";
@@ -99,6 +100,10 @@ function ToolPart({ part }: MessageToolHandlerProps) {
       return <MessagePartToolComputerUseObserve part={part} />;
     case "tool-computerUseAct":
       return <MessagePartToolComputerUseAct part={part} />;
+    case "tool-browserObserve":
+      return <MessagePartToolBrowserObserve part={part} />;
+    case "tool-browserAct":
+      return <MessagePartToolBrowserAct part={part} />;
     case "tool-getAccountDetails":
       return <MessagePartToolGetAccountDetails part={part} />;
     case "tool-listSkills":

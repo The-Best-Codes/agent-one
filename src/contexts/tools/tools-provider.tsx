@@ -12,6 +12,8 @@ import {
   createEditFileTool,
   createExecuteCommandTool,
   createGetUrlContentTool,
+  createBrowserActTool,
+  createBrowserObserveTool,
   createMemoryTool,
   createSubAgentTool,
   createListSkillsTool,
@@ -580,6 +582,16 @@ export const ToolsProvider: React.FC<ToolsProviderProps> = ({ children }) => {
       }
       if (mergedEnabledTools.sendFeedback) {
         filteredStaticTools.sendFeedback = createSendFeedbackTool(chatContext);
+      }
+
+      if (mergedEnabledTools.browserObserve) {
+        filteredStaticTools.browserObserve = createBrowserObserveTool(
+          mergedToolConfigs.browserObserve,
+          chatContext.currentChatId,
+        );
+      }
+      if (mergedEnabledTools.browserAct) {
+        filteredStaticTools.browserAct = createBrowserActTool(chatContext.currentChatId);
       }
 
       if (isComputerUseSupported()) {

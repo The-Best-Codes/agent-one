@@ -21,6 +21,8 @@ fn log_level() -> LevelFilter {
 }
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
+mod browser;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 mod computer_use;
 mod encrypted_sync;
 mod keyring;
@@ -30,7 +32,7 @@ mod utils;
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn focus_main_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
-    if let Some(main_window) = app.get_webview_window("main") {
+    if let Some(main_window) = app.get_window("main") {
         let _ = main_window.unminimize();
         let _ = main_window.show();
         let _ = main_window.set_focus();
@@ -90,7 +92,10 @@ pub fn run() {
             .plugin(tauri_plugin_updater::Builder::new().build())
             .plugin(
                 tauri_plugin_window_state::Builder::new()
-                    .with_filter(|label| !label.starts_with("headless-webview-"))
+                    .with_filter(|label| {
+                        !label.starts_with("headless-webview-")
+                            && !label.starts_with(browser::POPUP_LABEL_PREFIX)
+                    })
                     .build(),
             );
     }
@@ -295,6 +300,16 @@ pub fn run() {
                     utils::delete_scheduled_agent,
                     utils::list_webviews,
                     utils::force_close_webview,
+                    browser::browser_tab_create,
+                    browser::browser_tab_set_bounds,
+                    browser::browser_tab_set_visible,
+                    browser::browser_tab_capture,
+                    browser::browser_tab_set_mobile,
+                    browser::browser_tab_navigate,
+                    browser::browser_tab_history,
+                    browser::browser_tab_close,
+                    browser::browser_tab_eval,
+                    browser::browser_clear_data,
                     computer_use::computer_use_permissions,
                     computer_use::computer_use_request_permission,
                     computer_use::computer_use_list_apps,

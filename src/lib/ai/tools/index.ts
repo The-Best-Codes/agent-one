@@ -26,3 +26,5 @@ export { createSearchChatsTool } from "./searchChats";
 export { createSendFeedbackTool } from "./sendFeedback";
 export { createComputerUseObserveTool } from "./computerUseObserve";
 export { createComputerUseActTool } from "./computerUseAct";
+export { createBrowserObserveTool } from "./browserObserve";
+export { createBrowserActTool } from "./browserAct";

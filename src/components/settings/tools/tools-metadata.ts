@@ -23,6 +23,8 @@ export const TOOL_SETS = {
   subAgents: ["subAgent"],
   feedback: ["sendFeedback"],
   computerUse: ["computerUseObserve", "computerUseAct"],
+  browser: ["browserObserve", "browserAct"],
+  browserActions: ["browserAct"],
 } satisfies Record<string, ToolId[]>;
 
 export const toolsEnabledAtom = (toolIds: ToolId[]) =>

@@ -159,7 +159,9 @@ export type ToolId =
   | "readChat"
   | "sendFeedback"
   | "computerUseObserve"
-  | "computerUseAct";
+  | "computerUseAct"
+  | "browserObserve"
+  | "browserAct";
 
 export interface DateTimeToolConfig {
   requiresApproval: boolean;
@@ -262,6 +264,15 @@ export interface ComputerUseActToolConfig {
   requiresApproval: boolean;
 }
 
+export interface BrowserObserveToolConfig {
+  requiresApproval: boolean;
+  defaultMaxLength: number;
+}
+
+export interface BrowserActToolConfig {
+  requiresApproval: boolean;
+}
+
 export interface ToolConfigs {
   dateTime: DateTimeToolConfig;
   waitNumberMilliseconds: WaitToolConfig;
@@ -287,6 +298,8 @@ export interface ToolConfigs {
   sendFeedback: SendFeedbackToolConfig;
   computerUseObserve: ComputerUseObserveToolConfig;
   computerUseAct: ComputerUseActToolConfig;
+  browserObserve: BrowserObserveToolConfig;
+  browserAct: BrowserActToolConfig;
 }
 
 export type FileAnalysisModelSettings = Partial<Record<FileKind, string>>;

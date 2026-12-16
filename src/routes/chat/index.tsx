@@ -1,5 +1,6 @@
 import { useAtomValue, useSetAtom } from "jotai";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Layout, LayoutChangedMeta } from "react-resizable-panels";
 import { useLocation, useParams, useSearchParams } from "react-router";
 
 import { GuidedTour } from "@/components/app/guided-tour";
@@ -14,17 +15,24 @@ import { MessageNavigationRail } from "@/components/chat/message-navigation-rail
 import { MessageParts } from "@/components/chat/messages";
 import { MainMessageComposer } from "@/components/composer/main-message-composer";
 import { ProjectPicker } from "@/components/composer/project-picker";
+import { SidePanel } from "@/components/side-panel/side-panel";
+import { SidePanelToggle } from "@/components/side-panel/side-panel-toggle";
 import { Sidebar } from "@/components/sidebar";
 import { Badge } from "@/components/ui/badge";
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { Spinner } from "@/components/ui/spinner";
 import { useChatLoading, useChatMessages, useChatStatus } from "@/contexts/chat/chat-hooks";
 import { usePersistence } from "@/contexts/persistence/persistence-hooks";
+import { SidePanelChatContext } from "@/contexts/side-panel/side-panel-context";
+import { useChatSidePanel } from "@/hooks/use-chat-side-panel";
+import { useKeyboardShortcut } from "@/hooks/use-keyboard-shortcut";
 import { cssImageUrl, getChatBackgroundUrl } from "@/lib/chat-backgrounds";
 import { CHAT_LOADING_DELAY_MS } from "@/lib/constants";
 import { clearEditingMessagesAtom, editingMessageIdsAtom } from "@/lib/jotai/message-editing-atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 import { chatSyncDownloadingIdsAtom } from "@/lib/jotai/sync-atoms";
 import { getProject, projectsAtom } from "@/lib/projects";
+import { setSidePanelSize, toggleSidePanel } from "@/lib/side-panel";
 import { chatSyncManager } from "@/lib/sync/chat-sync-manager";
 import { cn } from "@/lib/utils";
 
@@ -122,7 +130,7 @@ const ChatContent = ({ chatId }: { chatId: string | undefined }) => {
 
   return (
     <div
-      className="relative flex min-w-0 flex-1 flex-col items-center justify-center overflow-hidden"
+      className="@container/chat relative flex h-full min-w-0 flex-1 flex-col items-center justify-center overflow-hidden"
       data-testid="chat-main"
     >
       {chatBackgroundUrl && (
@@ -143,6 +151,11 @@ const ChatContent = ({ chatId }: { chatId: string | undefined }) => {
           className="bg-background absolute inset-0"
           style={{ opacity: chatBackgroundShade / 100 }}
         />
+      )}
+      {chatId && (
+        <div className="absolute top-2 right-2 z-30">
+          <SidePanelToggle chatId={chatId} />
+        </div>
       )}
       <div className="relative flex h-full w-full flex-1 flex-col items-center">
         {isChatLoading && showSpinner ? (
@@ -237,11 +250,54 @@ const ChatContent = ({ chatId }: { chatId: string | undefined }) => {
   );
 };
 
+const SIDE_PANEL_ID = "side-panel";
+const DEFAULT_SIDE_PANEL_SIZE = 45;
+
+const ChatPanels = ({ chatId }: { chatId: string | undefined }) => {
+  const panel = useChatSidePanel(chatId ?? "");
+  const isPanelOpen = !!chatId && panel.open;
+
+  useKeyboardShortcut("toggleSidePanel", () => {
+    if (chatId) toggleSidePanel(chatId);
+  });
+
+  const handleLayoutChanged = useCallback(
+    (layout: Layout, meta: LayoutChangedMeta) => {
+      const size = meta.requestedLayout?.[SIDE_PANEL_ID] ?? layout[SIDE_PANEL_ID];
+      if (chatId && meta.isUserInteraction && typeof size === "number") {
+        setSidePanelSize(chatId, size);
+      }
+    },
+    [chatId],
+  );
+
+  return (
+    <SidePanelChatContext.Provider value={chatId ?? null}>
+      <ResizablePanelGroup className="min-w-0 flex-1" onLayoutChanged={handleLayoutChanged}>
+        <ResizablePanel id="chat" minSize="320px">
+          <ChatContent chatId={chatId} />
+        </ResizablePanel>
+        {isPanelOpen && <ResizableHandle key={`${chatId}-handle`} />}
+        {isPanelOpen && (
+          <ResizablePanel
+            key={chatId}
+            id={SIDE_PANEL_ID}
+            defaultSize={`${panel.size ?? DEFAULT_SIDE_PANEL_SIZE}%`}
+            minSize="320px"
+          >
+            <SidePanel chatId={chatId} />
+          </ResizablePanel>
+        )}
+      </ResizablePanelGroup>
+    </SidePanelChatContext.Provider>
+  );
+};
+
 const ChatInterface = ({ chatId }: { chatId: string | undefined }) => (
   <main className="flex h-svh" role="main" data-testid="main">
     <Sidebar />
     {chatId && <ChatUsageStatus />}
-    <ChatContent chatId={chatId} />
+    <ChatPanels chatId={chatId} />
     <GuidedTour />
   </main>
 );

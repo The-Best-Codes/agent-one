@@ -108,6 +108,8 @@ const DEFAULT_TOOL_CONFIGS: ToolConfigs = {
   sendFeedback: { requiresApproval: true },
   computerUseObserve: { requiresApproval: true, includeScreenshots: true },
   computerUseAct: { requiresApproval: true },
+  browserObserve: { requiresApproval: false, defaultMaxLength: 15000 },
+  browserAct: { requiresApproval: true },
 };
 
 export const SETTINGS = {

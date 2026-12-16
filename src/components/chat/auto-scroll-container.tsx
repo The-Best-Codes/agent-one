@@ -202,6 +202,24 @@ export const AutoScrollContainer = forwardRef<AutoScrollHandle, AutoScrollContai
       [isVirtualized, virtualizer, behavior],
     );
 
+    useLayoutEffect(() => {
+      const container = parentRef.current;
+      if (!container) return;
+
+      let width = container.clientWidth;
+      const observer = new ResizeObserver(() => {
+        if (container.clientWidth === width) return;
+        width = container.clientWidth;
+        if (isVirtualized) virtualizer.measure();
+        if (atBottomRef.current) scrollToBottom("instant");
+      });
+      observer.observe(container);
+
+      return () => {
+        observer.disconnect();
+      };
+    }, [isVirtualized, virtualizer, scrollToBottom]);
+
     const handleScrollButtonClick = () => {
       if (isVirtualized) {
         virtualizer.scrollToEnd({ behavior: buttonScrollBehavior });
