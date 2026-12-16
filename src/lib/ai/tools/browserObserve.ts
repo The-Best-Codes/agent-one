@@ -3,7 +3,9 @@ import { z } from "zod";
 
 import { raceWithAbort } from "@/lib/ai/tools/utils/abort";
 import {
+  type AdBlockInfo,
   BROWSER_GUIDANCE,
+  getAdBlockInfo,
   type BrowserTabInfo,
   getBrowserTabInfo,
   listChatBrowserTabs,
@@ -16,6 +18,7 @@ import type { BrowserObserveToolConfig } from "@/lib/settings/types";
 
 export interface BrowserObserveOutput {
   tabs: BrowserTabInfo[];
+  adBlocking?: AdBlockInfo;
   tab?: BrowserTabInfo;
   content?: string;
   truncated?: boolean;
@@ -29,7 +32,7 @@ export const createBrowserObserveTool = (
   tool({
     description: `See the browser tabs in this chat's side panel and read what's on them.
 
-- listTabs: list the open tabs.
+- listTabs: list the open tabs and the ad blocker's settings.
 - snapshot: an outline of the page's text and interactive elements. Each interactive element has a [ref=N] you can pass to browserAct.
 - readText: the page's plain text, for reading long articles. Use offset to continue where nextOffset says.
 
@@ -59,7 +62,7 @@ ${BROWSER_GUIDANCE}`,
       const currentChatId = requireChatId(chatId);
 
       if (input.action === "listTabs") {
-        return { tabs: listChatBrowserTabs(currentChatId) };
+        return { tabs: listChatBrowserTabs(currentChatId), adBlocking: getAdBlockInfo() };
       }
 
       const tab = resolveBrowserTab(currentChatId, input.tabId);

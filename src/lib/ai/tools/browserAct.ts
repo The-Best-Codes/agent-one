@@ -3,8 +3,10 @@ import { z } from "zod";
 
 import { raceWithAbort } from "@/lib/ai/tools/utils/abort";
 import {
+  type AdBlockInfo,
   BROWSER_GUIDANCE,
   type BrowserTabInfo,
+  getAdBlockInfo,
   getBrowserTabInfo,
   listChatBrowserTabs,
   prepareBrowserTab,
@@ -27,6 +29,8 @@ import {
   hasBrowserWebview,
   moveSidePanelTab,
   openSidePanelTab,
+  setAdBlockEnabled,
+  setAdBlockForSite,
   setBrowserTabUrl,
   setSidePanelOpen,
 } from "@/lib/side-panel";
@@ -52,6 +56,7 @@ const actionSchema = z.enum([
   "scroll",
   "runScript",
   "wait",
+  "setAdBlocking",
 ]);
 
 const inputSchema = z.object({
@@ -77,13 +82,17 @@ const inputSchema = z.object({
       "scroll: scroll the page, or ref, in direction by pages. With ref and no direction, scrolls ref into view.",
       "runScript: run JavaScript in the page as the body of an async function and get back what it returns (must be JSON-serializable). Use for anything the other actions can't do.",
       "wait: wait for the page to finish loading, or for milliseconds.",
+      "setAdBlocking: turn the ad and tracker blocker on or off (enabled). With url, only for that site; without it, everywhere. Affected tabs reload.",
     ].join("\n"),
   ),
   tabId: z
     .string()
     .optional()
     .describe("The tab to act on. Defaults to the tab the user is looking at."),
-  url: z.string().optional().describe("For openTab and navigate."),
+  url: z
+    .string()
+    .optional()
+    .describe("For openTab and navigate. For setAdBlocking: the site to change, like a tab's URL."),
   background: z.boolean().optional().describe("For openTab: open the tab without switching to it."),
   index: z.number().int().min(0).optional().describe("For moveTab."),
   ref: z.number().int().min(1).optional().describe("Element ref from the latest snapshot."),
@@ -104,6 +113,7 @@ const inputSchema = z.object({
     .max(120)
     .optional()
     .describe("For runScript: how long to wait for the script. Defaults to 15."),
+  enabled: z.boolean().optional().describe("For setAdBlocking."),
   milliseconds: z
     .number()
     .int()
@@ -120,6 +130,7 @@ export interface BrowserActOutput {
   tab?: BrowserTabInfo;
   tabs?: BrowserTabInfo[];
   result?: string;
+  adBlocking?: AdBlockInfo;
 }
 
 function required<T>(value: T | undefined, name: string, action: string): T {
@@ -190,6 +201,20 @@ async function act(chatId: string, input: BrowserActInput): Promise<BrowserActOu
     return {
       message: "Opened a new tab.",
       tab: getBrowserTabInfo(chatId, tab.id),
+      tabs: listChatBrowserTabs(chatId),
+    };
+  }
+
+  if (action === "setAdBlocking") {
+    const enabled = required(input.enabled, "enabled", action);
+    if (input.url) await setAdBlockForSite(input.url, enabled);
+    else await setAdBlockEnabled(enabled);
+    const state = enabled ? "on" : "off";
+    return {
+      message: input.url
+        ? `Turned ad blocking ${state} for this site.`
+        : `Turned ad blocking ${state}.`,
+      adBlocking: getAdBlockInfo(),
       tabs: listChatBrowserTabs(chatId),
     };
   }
@@ -267,7 +292,7 @@ async function act(chatId: string, input: BrowserActInput): Promise<BrowserActOu
 
 export const createBrowserActTool = (chatId: string | undefined) =>
   tool({
-    description: `Control the browser tabs in this chat's side panel: open, close, switch, and reorder tabs, navigate, and click, type, select, scroll, press keys, or run scripts on a page.
+    description: `Control the browser tabs in this chat's side panel: open, close, switch, and reorder tabs, navigate, click, type, select, scroll, press keys, or run scripts on a page, and turn the ad blocker on or off.
 
 ${BROWSER_GUIDANCE}`,
     inputSchema,

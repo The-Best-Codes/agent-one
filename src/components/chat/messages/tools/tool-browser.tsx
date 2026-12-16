@@ -36,6 +36,7 @@ interface BrowserToolInput {
   script?: string;
   key?: string;
   ref?: number;
+  enabled?: boolean;
 }
 
 function tabName(tab: BrowserTabInfo | undefined) {
@@ -63,6 +64,8 @@ function describeAct(input: BrowserToolInput) {
       return input.url ? `Go to ${input.url}` : "Navigate";
     case "runScript":
       return "Run a script on the page";
+    case "setAdBlocking":
+      return `Turn ad blocking ${input.enabled === false ? "off" : "on"}${input.url ? ` for ${input.url}` : ""}`;
     default:
       return "Use the browser";
   }

@@ -55,6 +55,9 @@ export const setBrowserTabMobile = (tabId: string, mobile: boolean) =>
 export const setBrowserTabBounds = (tabId: string, bounds: BrowserTabBounds, visible?: boolean) =>
   invoke<void>("browser_tab_set_bounds", { tabId, bounds: withViewport(bounds), visible });
 
+export const revealBrowserTab = (tabId: string, bounds: BrowserTabBounds) =>
+  invoke<void>("browser_tab_reveal", { tabId, bounds: withViewport(bounds) });
+
 export const setBrowserTabVisible = (tabId: string, visible: boolean) =>
   invoke<void>("browser_tab_set_visible", { tabId, visible });
 
@@ -73,6 +76,36 @@ export const clearBrowserData = () => invoke<void>("browser_clear_data");
 
 export const evalInBrowserTab = <T = unknown>(tabId: string, script: string, timeoutMs?: number) =>
   invoke<T>("browser_tab_eval", { tabId, script, timeoutMs });
+
+export interface BrowserAdBlockStatus {
+  enabled: boolean;
+  ready: boolean;
+  allowedSites: string[];
+}
+
+export const configureBrowserAdBlock = (enabled: boolean, allowedSites: string[]) =>
+  invoke<BrowserAdBlockStatus>("browser_adblock_configure", { enabled, allowedSites });
+
+export function adBlockSiteOf(input: string): string | null {
+  const value = input.trim();
+  if (!value) return null;
+  try {
+    const { hostname } = new URL(
+      /^[a-z][a-z\d+.-]*:\/\//i.test(value) ? value : `https://${value}`,
+    );
+    const host = hostname
+      .toLowerCase()
+      .replace(/\.$/, "")
+      .replace(/^www\./, "");
+    return host || null;
+  } catch {
+    return null;
+  }
+}
+
+export function isHostOnSite(host: string, site: string) {
+  return host === site || host.endsWith(`.${site}`);
+}
 
 export const BLANK_PAGE_URL = "about:blank";
 

@@ -1,4 +1,4 @@
-import { IconAppWindow } from "@tabler/icons-react";
+import { IconLayoutSidebarRightExpand } from "@tabler/icons-react";
 
 import { ShortcutKbd } from "@/components/common/shortcut-kbd";
 import {
@@ -18,13 +18,13 @@ export function SidePanelToggle({ chatId }: { chatId: string }) {
     <AdaptiveTooltip>
       <AdaptiveTooltipTrigger asChild>
         <Button
-          variant="outline"
+          variant="default"
           size="icon-sm"
           aria-label="Open side panel"
           className="size-6"
           onClick={() => setSidePanelOpen(chatId, true)}
         >
-          <IconAppWindow />
+          <IconLayoutSidebarRightExpand />
         </Button>
       </AdaptiveTooltipTrigger>
       <AdaptiveTooltipContent side="left">

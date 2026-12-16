@@ -5,14 +5,18 @@ import { atomWithStorage } from "jotai/utils";
 import { toast } from "sonner";
 
 import {
+  adBlockSiteOf,
   BLANK_PAGE_URL,
   BROWSER_TAB_EVENT,
+  type BrowserAdBlockStatus,
   type BrowserTabBounds,
   type BrowserNativeState,
   type BrowserTabEvent,
   browserTabHistory,
   closeBrowserTab,
+  configureBrowserAdBlock,
   createBrowserTab,
+  isHostOnSite,
   isWebUrl,
   normalizeBrowserUrl,
   setBrowserTabMobile,
@@ -450,6 +454,109 @@ export function setBrowserMobileMode(chatId: string, mobile: boolean) {
   }
 }
 
+const AD_BLOCK_STARTUP_WAIT_MS = 3000;
+
+export const adBlockEnabledAtom = atomWithStorage(
+  "agent-one-browser-ad-blocking",
+  true,
+  undefined,
+  { getOnInit: true },
+);
+
+export const adBlockAllowedSitesAtom = atomWithStorage<string[]>(
+  "agent-one-browser-ad-blocking-allowed-sites",
+  [],
+  undefined,
+  { getOnInit: true },
+);
+
+let adBlockSync: Promise<BrowserAdBlockStatus | null> | null = null;
+
+function syncAdBlock() {
+  const request: Promise<BrowserAdBlockStatus | null> = configureBrowserAdBlock(
+    store.get(adBlockEnabledAtom),
+    store.get(adBlockAllowedSitesAtom),
+  ).catch((error: unknown) => {
+    logger.error("Failed to configure ad blocking:", error);
+    if (adBlockSync === request) adBlockSync = null;
+    return null;
+  });
+  adBlockSync = request;
+  return request;
+}
+
+const lateAdBlockSyncs = new WeakSet<Promise<BrowserAdBlockStatus | null>>();
+
+function reloadWhenAdBlockReady(sync: Promise<BrowserAdBlockStatus | null>) {
+  if (lateAdBlockSyncs.has(sync)) return;
+  lateAdBlockSyncs.add(sync);
+  void sync.then((status) => {
+    if (status?.ready) reloadWebTabs(isAdBlockingSite);
+  });
+}
+
+function waitForAdBlock() {
+  const sync = adBlockSync ?? syncAdBlock();
+  let settled = false;
+  void sync.then(() => (settled = true));
+  return Promise.race([
+    sync,
+    new Promise<null>((resolve) =>
+      setTimeout(() => {
+        if (!settled) reloadWhenAdBlockReady(sync);
+        resolve(null);
+      }, AD_BLOCK_STARTUP_WAIT_MS),
+    ),
+  ]);
+}
+
+function isAllowedSite(host: string) {
+  return store.get(adBlockAllowedSitesAtom).some((site) => isHostOnSite(host, site));
+}
+
+export function isAdBlockingSite(url: string) {
+  const host = isWebUrl(url) ? adBlockSiteOf(url) : null;
+  return store.get(adBlockEnabledAtom) && !!host && !isAllowedSite(host);
+}
+
+function reloadWebTabs(predicate: (url: string) => boolean) {
+  for (const [tabId, created] of createdWebviews) {
+    const found = findBrowserTab(tabId);
+    if (!found || !isWebUrl(found.tab.url) || !predicate(found.tab.url)) continue;
+    void created
+      .then(() => browserTabHistory(tabId, "reload"))
+      .catch((error: unknown) => logger.error("Failed to reload browser tab:", error));
+  }
+}
+
+async function applyAdBlockChange(affects: (url: string) => boolean) {
+  const status = await syncAdBlock();
+  if (!status) throw new Error("Ad blocking couldn't be turned on. Check your connection.");
+  reloadWebTabs(affects);
+  return status;
+}
+
+export function setAdBlockEnabled(enabled: boolean) {
+  store.set(adBlockEnabledAtom, enabled);
+  return applyAdBlockChange((url) => {
+    const host = adBlockSiteOf(url);
+    return !!host && !isAllowedSite(host);
+  });
+}
+
+export function setAdBlockForSite(url: string, enabled: boolean) {
+  const site = adBlockSiteOf(url);
+  if (!site) throw new Error(`"${url}" isn't a web address.`);
+  store.set(adBlockAllowedSitesAtom, (sites) => {
+    if (enabled) return sites.filter((candidate) => !isHostOnSite(site, candidate));
+    return [...sites.filter((candidate) => candidate !== site), site].sort();
+  });
+  return applyAdBlockChange((tabUrl) => {
+    const host = adBlockSiteOf(tabUrl);
+    return !!host && isHostOnSite(host, site);
+  });
+}
+
 export function hasBrowserWebview(tabId: string) {
   return createdWebviews.has(tabId);
 }
@@ -462,7 +569,7 @@ export function ensureBrowserWebview(
   let created = createdWebviews.get(tab.id);
   if (!created) {
     setTabState(tab.id, { ...IDLE_TAB_STATE, loading: true });
-    created = startTabEvents()
+    created = Promise.all([startTabEvents(), waitForAdBlock()])
       .then(() => createBrowserTab(tab.id, tab.url, bounds, visible, mobileMode))
       .catch((error: unknown) => {
         createdWebviews.delete(tab.id);

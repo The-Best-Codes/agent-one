@@ -1,3 +1,4 @@
+pub mod adblock;
 mod native;
 
 use native::{HistoryAction, NativeState};
@@ -16,7 +17,7 @@ use tokio::sync::oneshot;
 use tokio::time::{Duration, Instant, sleep, timeout};
 
 const MAIN_LABEL: &str = "main";
-const TAB_LABEL_PREFIX: &str = "browser-tab-";
+pub(crate) const TAB_LABEL_PREFIX: &str = "browser-tab-";
 pub const POPUP_LABEL_PREFIX: &str = "browser-popup-";
 const TAB_EVENT: &str = "browser-tab-event";
 const PROFILE_IDENTIFIER: [u8; 16] =
@@ -28,6 +29,7 @@ const EVAL_CALLBACK_TIMEOUT: Duration = Duration::from_secs(5);
 const STATE_POLL_INTERVAL: Duration = Duration::from_millis(150);
 const STATE_READ_TIMEOUT: Duration = Duration::from_secs(1);
 const SNAPSHOT_TIMEOUT: Duration = Duration::from_millis(500);
+const REVEAL_TIMEOUT: Duration = Duration::from_millis(300);
 const MAX_FAVICON_LENGTH: usize = 64 * 1024;
 
 const FAVICON_SCRIPT: &str = r#"(() => {
@@ -394,6 +396,7 @@ pub async fn browser_tab_create<R: Runtime>(
         .add_child(builder, rect.position, rect.size)
         .map_err(|e| format!("Couldn't open the tab: {e}"))?;
     native::track(&webview);
+    adblock::attach(&webview);
     start_state_poller(&app);
     if !visible {
         webview.hide().map_err(|e| e.to_string())?;
@@ -433,6 +436,22 @@ pub async fn browser_tab_set_visible<R: Runtime>(
         webview.hide()
     }
     .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn browser_tab_reveal<R: Runtime>(
+    app: AppHandle<R>,
+    tab_id: String,
+    bounds: TabBounds,
+) -> Result<(), String> {
+    let webview = get_tab(&app, &tab_id)?;
+    webview
+        .set_bounds(tab_rect(&app, bounds))
+        .map_err(|e| e.to_string())?;
+    let _ = timeout(REVEAL_TIMEOUT, native::begin_reveal(&webview)).await;
+    webview.show().map_err(|e| e.to_string())?;
+    native::end_reveal(&webview);
+    Ok(())
 }
 
 #[tauri::command]

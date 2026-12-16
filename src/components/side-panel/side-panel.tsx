@@ -47,6 +47,7 @@ import { BLANK_PAGE_URL, browserTabHistory, isWebUrl } from "@/lib/browser";
 import { getLogger } from "@/lib/logger";
 import {
   activateSidePanelTab,
+  adBlockEnabledAtom,
   closeOtherSidePanelTabs,
   closeSidePanelTab,
   closeSidePanelTabsToRight,
@@ -61,6 +62,7 @@ import {
   openSidePanelHistory,
   openSidePanelTab,
   reopenClosedSidePanelTab,
+  setAdBlockEnabled,
   setBrowserMobileMode,
   setSidePanelOpen,
   type SidePanelTab,
@@ -85,6 +87,15 @@ function reloadTab(tab: SidePanelTab) {
   browserTabHistory(tab.id, "reload").catch((error: unknown) =>
     logger.error("Failed to reload browser tab:", error),
   );
+}
+
+function toggleAdBlock(enabled: boolean) {
+  setAdBlockEnabled(enabled).catch((error: unknown) => {
+    logger.error("Failed to change ad blocking:", error);
+    toast.error("Couldn't turn on ad blocking", {
+      description: error instanceof Error ? error.message : undefined,
+    });
+  });
 }
 
 async function showDownloads() {
@@ -227,6 +238,7 @@ export function SidePanel({ chatId }: { chatId: string }) {
   const panel = useChatSidePanel(chatId);
   const panelRef = useRef<HTMLDivElement>(null);
   const [mobileViewport, setMobileViewport] = useAtom(mobileViewportEnabledAtom);
+  const adBlockEnabled = useAtomValue(adBlockEnabledAtom);
   useMobileViewport(chatId, panelRef);
   const [isClearDataOpen, setIsClearDataOpen] = useState(false);
   const tabListRef = useRef<HTMLDivElement>(null);
@@ -336,6 +348,12 @@ export function SidePanel({ chatId }: { chatId: string }) {
                 onCheckedChange={(checked) => setMobileViewport(checked === true)}
               >
                 Mobile sites when narrow
+              </DropdownMenuCheckboxItem>
+              <DropdownMenuCheckboxItem
+                checked={adBlockEnabled}
+                onCheckedChange={(checked) => toggleAdBlock(checked === true)}
+              >
+                Block ads and trackers
               </DropdownMenuCheckboxItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />

@@ -43,6 +43,7 @@ import {
   isWebUrl,
   navigateBrowserTab,
   normalizeBrowserUrl,
+  revealBrowserTab,
   setBrowserTabBounds,
   setBrowserTabVisible,
   captureBrowserTab,
@@ -117,13 +118,38 @@ function useOverlayOcclusion(hostRef: RefObject<HTMLDivElement | null>) {
   return occluded;
 }
 
+type BrowserSnapshot = { src: string; width: number; height: number; background: string };
+
+async function loadSnapshot(src: string, width: number, height: number) {
+  const image = new Image();
+  image.src = src;
+  await image.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = 1;
+  canvas.height = 1;
+  const context = canvas.getContext("2d");
+  let background = "transparent";
+  if (context) {
+    context.drawImage(image, image.naturalWidth - 1, image.naturalHeight - 1, 1, 1, 0, 0, 1, 1);
+    const [red, green, blue] = context.getImageData(0, 0, 1, 1).data;
+    background = `rgb(${red} ${green} ${blue})`;
+  }
+  return { src, width, height, background } satisfies BrowserSnapshot;
+}
+
+function nextPaint() {
+  return new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  });
+}
+
 function useNativeBrowserView(
   tab: BrowserPanelTab,
   hostRef: RefObject<HTMLDivElement | null>,
   hidden: boolean,
 ) {
   const [error, setError] = useState<string | null>(null);
-  const [snapshot, setSnapshot] = useState<string | null>(null);
+  const [snapshot, setSnapshot] = useState<BrowserSnapshot | null>(null);
   const hiddenRef = useRef(hidden);
   const scheduleRef = useRef<(() => void) | null>(null);
   const isBlank = tab.url === BLANK_PAGE_URL;
@@ -145,6 +171,44 @@ function useNativeBrowserView(
     let frame = 0;
     let lastBounds = "";
     let visible = false;
+    let shown = false;
+    let applied: BrowserTabBounds | null = null;
+    let queue = Promise.resolve();
+
+    const enqueue = (task: () => Promise<void>) => {
+      queue = queue
+        .then(task)
+        .catch((e: unknown) => logger.error("Failed to update browser tab:", e));
+    };
+
+    const hide = (bounds: BrowserTabBounds | null) =>
+      enqueue(async () => {
+        if (!shown) return;
+        const image = await captureBrowserTab(tab.id).catch((e: unknown) => {
+          logger.error("Failed to snapshot browser tab:", e);
+          return null;
+        });
+        if (image && bounds && !disposed) {
+          const next = await loadSnapshot(image, bounds.width, bounds.height).catch(() => null);
+          if (next && !disposed) {
+            setSnapshot(next);
+            await nextPaint();
+          }
+        }
+        if (visible && !disposed) return;
+        await setBrowserTabVisible(tab.id, false);
+        shown = false;
+      });
+
+    const reveal = (bounds: BrowserTabBounds) =>
+      enqueue(async () => {
+        if (!visible || disposed) return;
+        await revealBrowserTab(tab.id, bounds);
+        shown = true;
+        if (visible && !disposed) setSnapshot(null);
+      });
+
+    const move = (bounds: BrowserTabBounds) => enqueue(() => setBrowserTabBounds(tab.id, bounds));
 
     const measure = (): BrowserTabBounds => {
       const rect = host.getBoundingClientRect();
@@ -160,20 +224,19 @@ function useNativeBrowserView(
       if (!shouldShow) {
         if (visible) {
           visible = false;
-          captureBrowserTab(tab.id)
-            .then((image) => !disposed && setSnapshot(image))
-            .catch((e: unknown) => logger.error("Failed to snapshot browser tab:", e))
-            .finally(() => !visible && void setBrowserTabVisible(tab.id, false));
+          hide(applied);
         }
         return;
       }
       if (key === lastBounds && visible) return;
       lastBounds = key;
-      const show = visible ? undefined : true;
+      applied = bounds;
+      if (visible) {
+        move(bounds);
+        return;
+      }
       visible = true;
-      setBrowserTabBounds(tab.id, bounds, show).catch((e: unknown) =>
-        logger.error("Failed to move browser tab:", e),
-      );
+      reveal(bounds);
     };
 
     const schedule = () => {
@@ -198,15 +261,17 @@ function useNativeBrowserView(
 
     return () => {
       disposed = true;
+      visible = false;
       scheduleRef.current = null;
       cancelAnimationFrame(frame);
       observer.disconnect();
       window.removeEventListener("resize", schedule);
-      if (created && visible) {
-        visible = false;
-        setBrowserTabVisible(tab.id, false).catch((e: unknown) =>
-          logger.error("Failed to hide browser tab:", e),
-        );
+      if (created) {
+        enqueue(async () => {
+          if (!shown) return;
+          await setBrowserTabVisible(tab.id, false);
+          shown = false;
+        });
       }
     };
   }, [tab.id, isBlank, hostRef]);
@@ -267,7 +332,7 @@ function AddressBar({ tab, isLoading }: { tab: BrowserPanelTab; isLoading: boole
   };
 
   return (
-    <InputGroup className="h-8 min-w-0 flex-1">
+    <InputGroup className="h-8 min-w-0 flex-1 has-[>[data-align=inline-start]]:[&>input]:pl-0">
       <InputGroupAddon>
         <SiteInfoPopover url={tab.url} disabled={isBlank || isLoading} />
       </InputGroupAddon>
@@ -365,9 +430,17 @@ export function BrowserTabView({ tab }: { tab: BrowserPanelTab }) {
             </EmptyHeader>
           </Empty>
         ) : (
-          <div className="flex h-full items-center justify-center overflow-hidden">
+          <div
+            className="relative flex h-full items-center justify-center overflow-hidden"
+            style={snapshot ? { backgroundColor: snapshot.background } : undefined}
+          >
             {snapshot ? (
-              <img src={snapshot} alt="" className="size-full object-cover object-left-top" />
+              <img
+                src={snapshot.src}
+                alt=""
+                className="absolute top-0 left-0 max-w-none"
+                style={{ width: snapshot.width, height: snapshot.height }}
+              />
             ) : isLoading ? (
               <Spinner />
             ) : (

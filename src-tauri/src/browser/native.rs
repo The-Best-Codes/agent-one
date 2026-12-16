@@ -57,6 +57,22 @@ pub fn snapshot<R: Runtime>(webview: &Webview<R>) -> oneshot::Receiver<Option<Ve
     receiver
 }
 
+pub fn begin_reveal<R: Runtime>(webview: &Webview<R>) -> oneshot::Receiver<()> {
+    let (sender, receiver) = oneshot::channel();
+    if let Err(error) =
+        webview.with_webview(move |platform| platform::begin_reveal(&platform, sender))
+    {
+        log::error!("Failed to reveal browser tab: {error}");
+    }
+    receiver
+}
+
+pub fn end_reveal<R: Runtime>(webview: &Webview<R>) {
+    if let Err(error) = webview.with_webview(|platform| platform::end_reveal(&platform)) {
+        log::error!("Failed to reveal browser tab: {error}");
+    }
+}
+
 pub fn set_user_agent<R: Runtime>(
     webview: &Webview<R>,
     agent: Option<&'static str>,
@@ -75,11 +91,14 @@ pub fn forget<R: Runtime>(webview: &Webview<R>) {
 mod platform {
     use super::{HistoryAction, NativeState, SnapshotSender};
     use block2::RcBlock;
+    use objc2::MainThreadMarker;
+    use objc2::runtime::AnyObject;
     use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSImage};
     use objc2_foundation::{NSDictionary, NSError, NSString};
-    use objc2_web_kit::WKWebView;
+    use objc2_web_kit::{WKContentWorld, WKWebView};
     use std::cell::Cell;
     use tauri::webview::PlatformWebview;
+    use tokio::sync::oneshot;
 
     fn view(platform: &PlatformWebview) -> &WKWebView {
         unsafe { &*platform.inner().cast::<WKWebView>() }
@@ -130,6 +149,37 @@ mod platform {
             }
         });
         unsafe { view(platform).takeSnapshotWithConfiguration_completionHandler(None, &handler) };
+    }
+
+    const PAINTED_SCRIPT: &str = "await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));";
+
+    pub fn begin_reveal(platform: &PlatformWebview, sender: oneshot::Sender<()>) {
+        let Some(mtm) = MainThreadMarker::new() else {
+            let _ = sender.send(());
+            return;
+        };
+        let view = view(platform);
+        view.setAlphaValue(0.0);
+        view.setHidden(false);
+        let sender = Cell::new(Some(sender));
+        let handler = RcBlock::new(move |_: *mut AnyObject, _: *mut NSError| {
+            if let Some(sender) = sender.take() {
+                let _ = sender.send(());
+            }
+        });
+        unsafe {
+            view.callAsyncJavaScript_arguments_inFrame_inContentWorld_completionHandler(
+                &NSString::from_str(PAINTED_SCRIPT),
+                None,
+                None,
+                &WKContentWorld::defaultClientWorld(mtm),
+                Some(&handler),
+            );
+        }
+    }
+
+    pub fn end_reveal(platform: &PlatformWebview) {
+        view(platform).setAlphaValue(1.0);
     }
 
     pub fn set_user_agent(platform: &PlatformWebview, _key: &str, agent: Option<&str>) {
@@ -184,6 +234,12 @@ mod platform {
             },
         );
     }
+
+    pub fn begin_reveal(_platform: &PlatformWebview, sender: tokio::sync::oneshot::Sender<()>) {
+        let _ = sender.send(());
+    }
+
+    pub fn end_reveal(_platform: &PlatformWebview) {}
 
     pub fn set_user_agent(platform: &PlatformWebview, _key: &str, agent: Option<&str>) {
         if let Some(settings) = platform.inner().settings() {
@@ -302,6 +358,12 @@ mod platform {
             );
         }
     }
+
+    pub fn begin_reveal(_platform: &PlatformWebview, sender: tokio::sync::oneshot::Sender<()>) {
+        let _ = sender.send(());
+    }
+
+    pub fn end_reveal(_platform: &PlatformWebview) {}
 
     pub fn set_user_agent(platform: &PlatformWebview, key: &str, agent: Option<&str>) {
         let Some(settings) = core(platform)

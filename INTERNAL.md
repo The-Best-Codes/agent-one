@@ -109,6 +109,10 @@ Snapcraft updates should happen automatically. If the token expires, log in to s
 snapcraft export-login --snaps=agent-one --channels=stable -
 ```
 
+## Releasing
+
+Every new version needs a matching update deployed to the website (www.agent-one.dev) before the release goes out, or AgentOne models will stop working for people on that version. Ask before publishing a release if you aren't sure the website is ready.
+
 ## Updating Dependencies
 
 - `bun update` and `cargo update` to update dependencies (safe)
