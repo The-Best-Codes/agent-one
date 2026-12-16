@@ -61,7 +61,7 @@ function SiteAdBlockSwitch({ url }: { url: string }) {
 export function SiteInfoPopover({ url, disabled }: { url: string; disabled: boolean }) {
   if (disabled) {
     return (
-      <InputGroupButton size="icon-xs" aria-label="Site information" disabled>
+      <InputGroupButton size="icon-xs" aria-label="Site information" inert>
         <IconWorld />
       </InputGroupButton>
     );
