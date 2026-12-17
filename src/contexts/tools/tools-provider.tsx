@@ -20,8 +20,7 @@ import {
   createGetAccountDetailsTool,
   createViewFileTool,
   createWebSearchTool,
-  createListSettingsTool,
-  createGetSettingTool,
+  createReadSettingsTool,
   createUpdateSettingTool,
   createCreateScheduledAgentTool,
   createDeleteScheduledAgentTool,
@@ -538,11 +537,8 @@ export const ToolsProvider: React.FC<ToolsProviderProps> = ({ children }) => {
       if (mergedEnabledTools.subAgent && options?.subAgentContext) {
         filteredStaticTools.subAgent = createSubAgentTool(options.subAgentContext);
       }
-      if (mergedEnabledTools.listSettings) {
-        filteredStaticTools.listSettings = createListSettingsTool();
-      }
-      if (mergedEnabledTools.getSetting) {
-        filteredStaticTools.getSetting = createGetSettingTool();
+      if (mergedEnabledTools.readSettings) {
+        filteredStaticTools.readSettings = createReadSettingsTool();
       }
       if (mergedEnabledTools.updateSetting) {
         filteredStaticTools.updateSetting = createUpdateSettingTool();

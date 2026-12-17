@@ -146,8 +146,7 @@ export type ToolId =
   | "viewFile"
   | "executeCommand"
   | "subAgent"
-  | "listSettings"
-  | "getSetting"
+  | "readSettings"
   | "updateSetting"
   | "listScheduledAgents"
   | "createScheduledAgent"
@@ -211,11 +210,7 @@ export interface SubAgentToolConfig {
   requiresApproval: boolean;
 }
 
-export interface ListSettingsToolConfig {
-  requiresApproval: boolean;
-}
-
-export interface GetSettingToolConfig {
+export interface ReadSettingsToolConfig {
   requiresApproval: boolean;
 }
 
@@ -271,8 +266,7 @@ export interface ToolConfigs {
   viewFile: ViewFileToolConfig;
   executeCommand: ExecuteCommandToolConfig;
   subAgent: SubAgentToolConfig;
-  listSettings: ListSettingsToolConfig;
-  getSetting: GetSettingToolConfig;
+  readSettings: ReadSettingsToolConfig;
   updateSetting: UpdateSettingToolConfig;
   listScheduledAgents: ScheduledAgentToolConfig;
   createScheduledAgent: ScheduledAgentToolConfig;

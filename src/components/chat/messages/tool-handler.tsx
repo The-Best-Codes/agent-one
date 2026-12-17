@@ -27,6 +27,7 @@ import { MessagePartToolListSettings } from "./tools/tool-listSettings";
 import { MessagePartToolListSkills } from "./tools/tool-listSkills";
 import { MessagePartToolMemory } from "./tools/tool-memory";
 import { MessagePartToolReadChat } from "./tools/tool-readChat";
+import { MessagePartToolReadSettings } from "./tools/tool-readSettings";
 import { MessagePartToolSearchChats } from "./tools/tool-searchChats";
 import { MessagePartToolSendFeedback } from "./tools/tool-sendFeedback";
 import { MessagePartToolSubAgent } from "./tools/tool-subAgent";
@@ -68,6 +69,8 @@ function ToolPart({ part }: MessageToolHandlerProps) {
       return <MessagePartToolExecuteCommand part={part} />;
     case "tool-subAgent":
       return <MessagePartToolSubAgent part={part} />;
+    case "tool-readSettings":
+      return <MessagePartToolReadSettings part={part} />;
     case "tool-listSettings":
       return <MessagePartToolListSettings part={part} />;
     case "tool-getSetting":
