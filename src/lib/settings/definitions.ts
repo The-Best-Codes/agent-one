@@ -80,7 +80,6 @@ const COLOR_OPTIONS = {
 
 const DEFAULT_TOOL_CONFIGS: ToolConfigs = {
   dateTime: { requiresApproval: false, useUtc: false },
-  waitNumberMilliseconds: { requiresApproval: false, maxMs: 60000, minMs: 0 },
   getUrlContent: { requiresApproval: false, maxUrls: 10, minUrls: 1, defaultMaxLength: 5000 },
   webSearch: {
     requiresApproval: false,

@@ -1,11 +1,10 @@
 import { DEFAULT_SETTINGS } from "@/lib/settings/definitions";
 import type { ToolConfigs, ToolId } from "@/lib/settings/types";
 
-export const ALWAYS_ENABLED_TOOLS: ToolId[] = ["dateTime", "waitNumberMilliseconds"];
+export const ALWAYS_ENABLED_TOOLS: ToolId[] = ["dateTime"];
 
 export const APPROVAL_FREE_TOOLS: ToolId[] = [
   "dateTime",
-  "waitNumberMilliseconds",
   "getUrlContent",
   "webSearch",
   "memory",

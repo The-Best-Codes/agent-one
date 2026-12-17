@@ -137,7 +137,6 @@ export type McpServerConfig = McpStdioServerConfig | McpHttpServerConfig;
 
 export type ToolId =
   | "dateTime"
-  | "waitNumberMilliseconds"
   | "getUrlContent"
   | "webSearch"
   | "memory"
@@ -165,12 +164,6 @@ export type ToolId =
 export interface DateTimeToolConfig {
   requiresApproval: boolean;
   useUtc: boolean;
-}
-
-export interface WaitToolConfig {
-  requiresApproval: boolean;
-  maxMs: number;
-  minMs: number;
 }
 
 export interface GetUrlContentToolConfig {
@@ -269,7 +262,6 @@ export interface BrowserActToolConfig {
 
 export interface ToolConfigs {
   dateTime: DateTimeToolConfig;
-  waitNumberMilliseconds: WaitToolConfig;
   getUrlContent: GetUrlContentToolConfig;
   webSearch: WebSearchToolConfig;
   memory: MemoryToolConfig;

@@ -11,7 +11,6 @@ export { createListSkillsTool } from "./listSkills";
 export { createViewFileTool } from "./viewFile";
 export { createAnalyzeFileTool } from "./analyzeFile";
 export { createGetAccountDetailsTool } from "./getAccountDetails";
-export { createWaitTool } from "./waitNumberMilliseconds";
 export { createWebSearchTool } from "./webSearch";
 export { createListSettingsTool } from "./listSettings";
 export { createGetSettingTool } from "./getSetting";

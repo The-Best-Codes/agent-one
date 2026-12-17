@@ -20,7 +20,6 @@ import {
   createAnalyzeFileTool,
   createGetAccountDetailsTool,
   createViewFileTool,
-  createWaitTool,
   createWebSearchTool,
   createListSettingsTool,
   createGetSettingTool,
@@ -504,11 +503,6 @@ export const ToolsProvider: React.FC<ToolsProviderProps> = ({ children }) => {
 
       if (mergedEnabledTools.dateTime) {
         filteredStaticTools.dateTime = createDateTimeTool(mergedToolConfigs.dateTime);
-      }
-      if (mergedEnabledTools.waitNumberMilliseconds) {
-        filteredStaticTools.waitNumberMilliseconds = createWaitTool(
-          mergedToolConfigs.waitNumberMilliseconds,
-        );
       }
       if (mergedEnabledTools.getUrlContent) {
         filteredStaticTools.getUrlContent = createGetUrlContentTool(

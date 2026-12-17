@@ -34,7 +34,6 @@ import { MessagePartToolToolCatalog } from "./tools/tool-toolCatalog";
 import { MessagePartToolUpdateScheduledAgent } from "./tools/tool-updateScheduledAgent";
 import { MessagePartToolUpdateSetting } from "./tools/tool-updateSetting";
 import { MessagePartToolViewFile } from "./tools/tool-viewFile";
-import { MessagePartToolWaitNumberMilliseconds } from "./tools/tool-waitNumberMilliseconds";
 import { MessagePartToolWebSearch } from "./tools/tool-webSearch";
 
 const logger = getLogger(import.meta.url);
@@ -49,8 +48,6 @@ function ToolPart({ part }: MessageToolHandlerProps) {
       return null;
     case "tool-dateTime":
       return <MessagePartToolDateTime part={part} />;
-    case "tool-waitNumberMilliseconds":
-      return <MessagePartToolWaitNumberMilliseconds part={part} />;
     case "tool-getUrlContent":
       return <MessagePartToolGetUrlContent part={part} />;
     case "tool-webSearch":
