@@ -277,7 +277,7 @@ const ChatPanels = ({ chatId }: { chatId: string | undefined }) => {
         <ResizablePanel id="chat" minSize="320px">
           <ChatContent chatId={chatId} />
         </ResizablePanel>
-        {isPanelOpen && <ResizableHandle key={`${chatId}-handle`} />}
+        {isPanelOpen && <ResizableHandle key={`${chatId}-handle`} withHandle />}
         {isPanelOpen && (
           <ResizablePanel
             key={chatId}
