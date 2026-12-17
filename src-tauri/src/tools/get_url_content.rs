@@ -1,13 +1,9 @@
 use super::constants::{DEFAULT_TIMEOUT_SECONDS, MAX_CONTENT_LENGTH, MAX_TIMEOUT_SECONDS};
 use super::html_to_markdown::{convert_html_to_markdown, truncate_content};
 
-#[cfg(not(any(target_os = "android", target_os = "ios")))]
-use crate::utils::headless_webview::fetch_url_with_webview;
-
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
-use tauri::AppHandle;
 use tokio::time::{Duration, timeout};
 use wreq::Client;
 use wreq_util::Emulation;
@@ -27,63 +23,16 @@ pub struct UrlContentResponse {
 
 #[tauri::command]
 pub async fn get_url_content(
-    app: AppHandle,
     url: String,
     format: String,
     max_length: usize,
     timeout_seconds: Option<u64>,
-    use_webview: Option<bool>,
 ) -> Result<UrlContentResponse, String> {
     let timeout_seconds = timeout_seconds
         .unwrap_or(DEFAULT_TIMEOUT_SECONDS)
         .min(MAX_TIMEOUT_SECONDS);
 
     let max_length = max_length.min(MAX_CONTENT_LENGTH);
-    let use_webview = use_webview.unwrap_or(true);
-
-    #[cfg(not(any(target_os = "android", target_os = "ios")))]
-    {
-        if use_webview {
-            let webview_result = fetch_url_with_webview(app, url.clone(), timeout_seconds)
-                .await
-                .map_err(|e| format!("Failed to fetch URL with webview: {e}"))?;
-
-            if !webview_result.success {
-                return Err(format!(
-                    "Webview reported failure for URL: {}. Details: {}",
-                    webview_result.url,
-                    webview_result
-                        .error
-                        .unwrap_or_else(|| "unknown error".to_string())
-                ));
-            }
-
-            let html_content = webview_result.content.ok_or_else(|| {
-                format!(
-                    "Webview reported success but returned no content for URL: {}",
-                    webview_result.url
-                )
-            })?;
-
-            let processed_content = match format.as_str() {
-                "markdown" => convert_html_to_markdown(&html_content)?,
-                "raw" => html_content,
-                _ => return Err("Invalid format. Use 'markdown' or 'raw'".to_string()),
-            };
-
-            let (final_content, truncated) = truncate_content(processed_content, max_length);
-
-            return Ok(UrlContentResponse {
-                content: final_content.clone(),
-                title: webview_result.title,
-                url: webview_result.url,
-                format,
-                length: final_content.len(),
-                truncated,
-            });
-        }
-    }
-
     let emulation = Emulation::Chrome149;
 
     let client = Client::builder()

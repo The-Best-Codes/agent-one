@@ -22,7 +22,7 @@ export const ComposerProvisioningNotice = () => {
   }
 
   return (
-    <Alert className="mb-0 rounded-none md:mb-2 md:rounded-md">
+    <Alert className="mb-0 rounded-none @lg/chat:mb-2 @lg/chat:rounded-md">
       <IconInfoCircle />
       <AlertTitle>Account setup in progress</AlertTitle>
       <AlertDescription>

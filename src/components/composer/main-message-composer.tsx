@@ -665,7 +665,7 @@ export const MainMessageComposer = ({
     <div
       className={cn(
         "flex min-w-0 items-center justify-between gap-1",
-        isFloating ? "max-md:bg-secondary px-1 pt-1 max-md:pb-1" : "px-1 py-1",
+        isFloating ? "@max-lg/chat:bg-secondary px-1 pt-1 @max-lg/chat:pb-1" : "px-1 py-1",
       )}
     >
       <div className="flex min-w-0 shrink items-center">
@@ -677,7 +677,7 @@ export const MainMessageComposer = ({
           variant="ghost"
           align="end"
           loading={isChatLoading}
-          className="text-foreground w-auto max-w-44 min-w-0 shrink px-1.5 sm:max-w-64"
+          className="text-foreground w-auto max-w-44 min-w-0 shrink px-1.5 @md/chat:max-w-64"
           popoverClassName="w-64"
         />
         <ReasoningEffortPicker disabled={isChatLoading} />
@@ -687,7 +687,9 @@ export const MainMessageComposer = ({
   );
 
   return (
-    <div className={cn(isFloating ? "px-0 pb-0 md:px-2 md:pb-2" : "px-0 md:px-2")}>
+    <div
+      className={cn(isFloating ? "px-0 pb-0 @lg/chat:px-2 @lg/chat:pb-2" : "px-0 @lg/chat:px-2")}
+    >
       <ComposerProvisioningNotice />
       <ComposerNoModelNotice />
       <ComposerErrorNotice onRetry={onScrollNeededAction} />
@@ -703,15 +705,15 @@ export const MainMessageComposer = ({
         className={cn(
           "bg-secondary border-input focus-within:border-ring focus-within:ring-ring/50 relative flex w-full flex-col pt-2 pr-2",
           isFloating
-            ? "rounded-none border-0 border-t md:rounded-md md:border md:focus-within:ring-[3px]"
-            : "rounded-none border-0 border-t md:rounded-md md:rounded-b-none md:border md:border-b-0 md:focus-within:ring-[3px]",
+            ? "rounded-none border-0 border-t @lg/chat:rounded-md @lg/chat:border @lg/chat:focus-within:ring-[3px]"
+            : "rounded-none border-0 border-t @lg/chat:rounded-md @lg/chat:rounded-b-none @lg/chat:border @lg/chat:border-b-0 @lg/chat:focus-within:ring-[3px]",
         )}
       >
         {(isDraggingFiles || isDraggingChat) && (
           <div
             className={cn(
               "border-primary bg-background/80 absolute inset-0 z-20 flex items-center justify-center border-2 border-dashed backdrop-blur-sm",
-              isFloating ? "rounded-none md:rounded-md" : "rounded-md rounded-b-none",
+              isFloating ? "rounded-none @lg/chat:rounded-md" : "rounded-md rounded-b-none",
             )}
           >
             <p className="text-primary text-lg font-semibold">Drop files or chats to attach</p>

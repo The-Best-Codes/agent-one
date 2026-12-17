@@ -10,6 +10,7 @@ import { lastVacuumTimestampAtom } from "@/lib/jotai/device-atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 import { getLogger } from "@/lib/logger";
 import { loadProjects } from "@/lib/projects";
+import { removeChatSidePanel } from "@/lib/side-panel";
 import {
   type ChatSearchResult,
   chatStorage,
@@ -462,6 +463,7 @@ export const PersistenceProvider: React.FC<{ children: ReactNode }> = ({ childre
           logger.error(`Failed to delete chat ${chatId}`, error);
         });
         removeMetadata(chatId);
+        removeChatSidePanel(chatId);
         setChatIds((currentChatIds) => {
           return currentChatIds.filter((id: string) => id !== chatId);
         });

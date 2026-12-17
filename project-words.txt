@@ -602,3 +602,8 @@ thudm
 hypot
 closedhand
 wght
+menuitemcheckbox
+menuitemradio
+spinbutton
+contentinfo
+labelledby

@@ -61,13 +61,6 @@ export const createGetUrlContentTool = (config: GetUrlContentToolConfig) =>
         .default(5)
         .optional()
         .describe("Timeout in seconds per URL"),
-      useWebview: z
-        .boolean()
-        .default(false)
-        .optional()
-        .describe(
-          "Whether to use webview to avoid bot detection, not recommended unless bot detection issues repeatedly occur",
-        ),
     }),
     execute: async function* (input, { abortSignal }): AsyncGenerator<GetUrlContentOutput> {
       abortSignal?.throwIfAborted();
@@ -93,7 +86,6 @@ export const createGetUrlContentTool = (config: GetUrlContentToolConfig) =>
               format: input.format,
               maxLength: input.maxLength,
               timeoutSeconds: input.timeoutSeconds,
-              useWebview: input.useWebview,
             }),
             abortSignal,
           )

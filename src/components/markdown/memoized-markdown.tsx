@@ -14,6 +14,7 @@ import { type ComponentProps, memo, useMemo, useRef } from "react";
 import { Link } from "react-router";
 import remend from "remend";
 
+import { ChatLink } from "@/components/chat/chat-link";
 import { MentionChip } from "@/components/chat/mention-chip";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import {
@@ -174,7 +175,7 @@ function createMarkdownOptions(
           return <a {...props} href={target ? `#${idPrefix}-${target}` : props.href} />;
         }
 
-        return <a {...props} target="_blank" rel="noopener noreferrer" />;
+        return <ChatLink {...props} />;
       },
       table(props: ComponentProps<"table">) {
         return (

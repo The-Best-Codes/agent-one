@@ -1,0 +1,446 @@
+import {
+  closestCenter,
+  DndContext,
+  type DragEndEvent,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import { restrictToFirstScrollableAncestor, restrictToHorizontalAxis } from "@dnd-kit/modifiers";
+import { horizontalListSortingStrategy, SortableContext, useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import {
+  IconArrowBackUp,
+  IconArrowBarToRight,
+  IconCopy,
+  IconCopyPlus,
+  IconCopyX,
+  IconDeviceDesktop,
+  IconDeviceMobile,
+  IconDevices,
+  IconDots,
+  IconDownload,
+  IconPlus,
+  IconRefresh,
+  IconShield,
+  IconTrash,
+  IconX,
+} from "@tabler/icons-react";
+import { downloadDir } from "@tauri-apps/api/path";
+import { writeText } from "@tauri-apps/plugin-clipboard-manager";
+import { openPath } from "@tauri-apps/plugin-opener";
+import { useAtomValue, useSetAtom } from "jotai";
+import { type RefObject, useEffect, useRef, useState } from "react";
+import { useIsResizing } from "react-resizable-panels";
+import { toast } from "sonner";
+
+import { ShortcutKbd } from "@/components/common/shortcut-kbd";
+import {
+  AdaptiveTooltip,
+  AdaptiveTooltipContent,
+  AdaptiveTooltipTrigger,
+} from "@/components/ui/adaptive-tooltip";
+import { Button } from "@/components/ui/button";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuGroup,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuCheckboxItem,
+  DropdownMenuGroup,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useChatSidePanel } from "@/hooks/use-chat-side-panel";
+import { BLANK_PAGE_URL, browserTabHistory, isWebUrl } from "@/lib/browser";
+import { getLogger } from "@/lib/logger";
+import {
+  activateSidePanelTab,
+  adBlockEnabledAtom,
+  closeOtherSidePanelTabs,
+  closeSidePanelTab,
+  closeSidePanelTabsToRight,
+  getSidePanelTabTitle,
+  duplicateSidePanelTab,
+  hasBrowserWebview,
+  hasClosedSidePanelTabs,
+  moveSidePanelTab,
+  type BrowserSiteMode,
+  browserSiteModeAtom,
+  MOBILE_VIEWPORT_MAX_WIDTH,
+  openSidePanelTab,
+  reopenClosedSidePanelTab,
+  setAdBlockEnabled,
+  setBrowserMobileMode,
+  setBrowserSiteMode,
+  setSidePanelOpen,
+  sidePanelWidthAtom,
+  type SidePanelTab,
+} from "@/lib/side-panel";
+import { cn } from "@/lib/utils";
+
+import { BrowserTabView } from "./browser-tab-view";
+import { ClearBrowsingDataDialog } from "./clear-browsing-data-dialog";
+import { SidePanelTabIcon } from "./side-panel-tab-icon";
+
+const logger = getLogger(import.meta.url);
+
+function copyTabLink(tab: SidePanelTab) {
+  writeText(tab.url).catch((error: unknown) => logger.error("Failed to copy link:", error));
+}
+
+function reloadTab(tab: SidePanelTab) {
+  if (!hasBrowserWebview(tab.id)) return;
+  browserTabHistory(tab.id, "reload").catch((error: unknown) =>
+    logger.error("Failed to reload browser tab:", error),
+  );
+}
+
+function toggleAdBlock(enabled: boolean) {
+  setAdBlockEnabled(enabled).catch((error: unknown) => {
+    logger.error("Failed to change ad blocking:", error);
+    toast.error(enabled ? "Couldn't turn on ad blocking" : "Couldn't turn off ad blocking", {
+      id: "browser-ad-block-error",
+      description: error instanceof Error ? error.message : undefined,
+    });
+  });
+}
+
+async function showDownloads() {
+  try {
+    await openPath(await downloadDir());
+  } catch (error) {
+    logger.error("Failed to open downloads folder:", error);
+    toast.error("Couldn't open your downloads folder", { id: "browser-downloads-folder-error" });
+  }
+}
+
+function SidePanelTabButton({
+  chatId,
+  tab,
+  isActive,
+  isLast,
+  isOnly,
+}: {
+  chatId: string;
+  tab: SidePanelTab;
+  isActive: boolean;
+  isLast: boolean;
+  isOnly: boolean;
+}) {
+  const title = getSidePanelTabTitle(tab);
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: tab.id,
+  });
+  const isWeb = isWebUrl(tab.url);
+
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>
+        <div
+          ref={setNodeRef}
+          {...attributes}
+          {...listeners}
+          role="tab"
+          aria-selected={isActive}
+          tabIndex={isActive ? 0 : -1}
+          title={title}
+          data-tab-id={tab.id}
+          style={{ transform: CSS.Translate.toString(transform), transition }}
+          onClick={() => activateSidePanelTab(chatId, tab.id)}
+          onAuxClick={(event) => {
+            if (event.button === 1) closeSidePanelTab(chatId, tab.id);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") activateSidePanelTab(chatId, tab.id);
+          }}
+          className={cn(
+            "group/tab text-muted-foreground hover:bg-accent/50 hover:text-foreground focus-visible:ring-ring/50 relative flex h-7 max-w-48 min-w-24 flex-1 cursor-default items-center gap-1.5 rounded-md pr-0.5 pl-2 text-xs outline-none select-none focus-visible:ring-[3px]",
+            isActive && "bg-accent text-foreground hover:bg-accent",
+            isDragging && "z-10 shadow-sm",
+          )}
+        >
+          <SidePanelTabIcon tab={tab} />
+          <span className="min-w-0 flex-1 truncate">{title}</span>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label="Close tab"
+            title="Close tab"
+            className={cn(!isActive && "hidden group-hover/tab:inline-flex -ml-1")}
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.stopPropagation();
+              closeSidePanelTab(chatId, tab.id);
+            }}
+          >
+            <IconX />
+          </Button>
+        </div>
+      </ContextMenuTrigger>
+      <ContextMenuContent className="w-48">
+        <ContextMenuGroup>
+          <ContextMenuItem disabled={!isWeb} onSelect={() => reloadTab(tab)}>
+            <IconRefresh />
+            Reload
+          </ContextMenuItem>
+          <ContextMenuItem onSelect={() => duplicateSidePanelTab(chatId, tab.id)}>
+            <IconCopyPlus />
+            Duplicate
+          </ContextMenuItem>
+          <ContextMenuItem disabled={!isWeb} onSelect={() => copyTabLink(tab)}>
+            <IconCopy />
+            Copy link
+          </ContextMenuItem>
+        </ContextMenuGroup>
+        <ContextMenuSeparator />
+        <ContextMenuGroup>
+          <ContextMenuItem variant="destructive" onSelect={() => closeSidePanelTab(chatId, tab.id)}>
+            <IconX />
+            Close tab
+          </ContextMenuItem>
+          <ContextMenuItem
+            variant="destructive"
+            disabled={isOnly}
+            onSelect={() => closeOtherSidePanelTabs(chatId, tab.id)}
+          >
+            <IconCopyX />
+            Close other tabs
+          </ContextMenuItem>
+          <ContextMenuItem
+            variant="destructive"
+            disabled={isLast}
+            onSelect={() => closeSidePanelTabsToRight(chatId, tab.id)}
+          >
+            <IconArrowBarToRight />
+            Close tabs to the right
+          </ContextMenuItem>
+        </ContextMenuGroup>
+      </ContextMenuContent>
+    </ContextMenu>
+  );
+}
+
+function useMobileViewport(chatId: string, panelRef: RefObject<HTMLDivElement | null>) {
+  const siteMode = useAtomValue(browserSiteModeAtom);
+  const isResizing = useIsResizing();
+  const [isNarrow, setIsNarrow] = useState(false);
+  const setPanelWidth = useSetAtom(sidePanelWidthAtom);
+
+  useEffect(() => {
+    const element = panelRef.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => {
+      setIsNarrow(entry.contentRect.width < MOBILE_VIEWPORT_MAX_WIDTH);
+      setPanelWidth(Math.round(element.getBoundingClientRect().width));
+    });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      setPanelWidth(0);
+    };
+  }, [panelRef, setPanelWidth]);
+
+  useEffect(() => {
+    if (isResizing) return;
+    setBrowserMobileMode(chatId, siteMode === "auto" ? isNarrow : siteMode === "mobile");
+  }, [chatId, siteMode, isNarrow, isResizing]);
+}
+
+export function SidePanel({ chatId }: { chatId: string }) {
+  const panel = useChatSidePanel(chatId);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const siteMode = useAtomValue(browserSiteModeAtom);
+  const adBlockEnabled = useAtomValue(adBlockEnabledAtom);
+  useMobileViewport(chatId, panelRef);
+  const [isClearDataOpen, setIsClearDataOpen] = useState(false);
+  const tabListRef = useRef<HTMLDivElement>(null);
+  const activeTab = panel.tabs.find((tab) => tab.id === panel.activeTabId);
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
+
+  useEffect(() => {
+    tabListRef.current
+      ?.querySelector(`[data-tab-id="${panel.activeTabId}"]`)
+      ?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+  }, [panel.activeTabId, panel.tabs.length]);
+
+  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id) return;
+    const index = panel.tabs.findIndex((tab) => tab.id === over.id);
+    if (index >= 0) moveSidePanelTab(chatId, String(active.id), index);
+  };
+
+  return (
+    <div
+      ref={panelRef}
+      className="bg-background flex h-full min-w-0 flex-col"
+      data-testid="side-panel"
+    >
+      <div className="flex items-center gap-1 border-b p-1">
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          modifiers={[restrictToHorizontalAxis, restrictToFirstScrollableAncestor]}
+          onDragEnd={handleDragEnd}
+        >
+          <SortableContext items={panel.tabs} strategy={horizontalListSortingStrategy}>
+            <div
+              ref={tabListRef}
+              role="tablist"
+              aria-label="Side panel tabs"
+              className="scroll-fade-x no-scrollbar flex min-w-0 flex-1 gap-1 overflow-x-auto"
+              onWheel={(event) => {
+                if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
+                  event.currentTarget.scrollLeft += event.deltaY;
+                }
+              }}
+            >
+              {panel.tabs.map((tab, index) => (
+                <SidePanelTabButton
+                  key={tab.id}
+                  chatId={chatId}
+                  tab={tab}
+                  isActive={tab.id === panel.activeTabId}
+                  isLast={index === panel.tabs.length - 1}
+                  isOnly={panel.tabs.length === 1}
+                />
+              ))}
+            </div>
+          </SortableContext>
+        </DndContext>
+        <AdaptiveTooltip>
+          <AdaptiveTooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="New tab"
+              onClick={() => openSidePanelTab(chatId, BLANK_PAGE_URL)}
+            >
+              <IconPlus />
+            </Button>
+          </AdaptiveTooltipTrigger>
+          <AdaptiveTooltipContent side="left">New tab</AdaptiveTooltipContent>
+        </AdaptiveTooltip>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon-sm" aria-label="Side panel options">
+              <IconDots />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-60">
+            <DropdownMenuGroup>
+              <DropdownMenuItem
+                disabled={!hasClosedSidePanelTabs(chatId)}
+                onSelect={() => reopenClosedSidePanelTab(chatId)}
+              >
+                <IconArrowBackUp />
+                Reopen closed tab
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={!activeTab}
+                onSelect={() => activeTab && duplicateSidePanelTab(chatId, activeTab.id)}
+              >
+                <IconCopyPlus />
+                Duplicate tab
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={!isWebUrl(activeTab?.url)}
+                onSelect={() => activeTab && copyTabLink(activeTab)}
+              >
+                <IconCopy />
+                Copy link
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>
+                  <IconDevices />
+                  Site version
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>
+                  <DropdownMenuRadioGroup
+                    value={siteMode}
+                    onValueChange={(mode) => setBrowserSiteMode(chatId, mode as BrowserSiteMode)}
+                  >
+                    <DropdownMenuRadioItem value="auto">
+                      <IconDevices />
+                      Mobile when narrow
+                    </DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem value="mobile">
+                      <IconDeviceMobile />
+                      Always mobile
+                    </DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem value="desktop">
+                      <IconDeviceDesktop />
+                      Always desktop
+                    </DropdownMenuRadioItem>
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+              <DropdownMenuCheckboxItem
+                checked={adBlockEnabled}
+                onCheckedChange={(checked) => toggleAdBlock(checked === true)}
+              >
+                <IconShield />
+                Block ads and trackers
+              </DropdownMenuCheckboxItem>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuItem onSelect={() => void showDownloads()}>
+                <IconDownload />
+                Show downloads
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuItem
+                variant="destructive"
+                disabled={!activeTab || panel.tabs.length < 2}
+                onSelect={() => activeTab && closeOtherSidePanelTabs(chatId, activeTab.id)}
+              >
+                <IconCopyX />
+                Close other tabs
+              </DropdownMenuItem>
+              <DropdownMenuItem variant="destructive" onSelect={() => setIsClearDataOpen(true)}>
+                <IconTrash />
+                Clear browsing data…
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <AdaptiveTooltip>
+          <AdaptiveTooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Close side panel"
+              onClick={() => setSidePanelOpen(chatId, false)}
+            >
+              <IconX />
+            </Button>
+          </AdaptiveTooltipTrigger>
+          <AdaptiveTooltipContent side="left">
+            Close side panel
+            <ShortcutKbd id="toggleSidePanel" />
+          </AdaptiveTooltipContent>
+        </AdaptiveTooltip>
+      </div>
+      {activeTab && <BrowserTabView key={activeTab.id} tab={activeTab} />}
+      <ClearBrowsingDataDialog open={isClearDataOpen} onOpenChange={setIsClearDataOpen} />
+    </div>
+  );
+}

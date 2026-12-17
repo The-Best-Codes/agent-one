@@ -42,6 +42,12 @@ export const keyboardShortcutDefinitions = [
     defaultShortcut: "mod+b",
   },
   {
+    id: "toggleSidePanel",
+    label: "Toggle side panel",
+    description: "Show or hide the side panel in the current chat.",
+    defaultShortcut: "mod+alt+b",
+  },
+  {
     id: "stopResponse",
     label: "Stop response",
     description: "Stop the current AI response.",

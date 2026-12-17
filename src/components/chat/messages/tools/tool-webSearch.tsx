@@ -9,6 +9,7 @@ import {
 import type { ToolUIPart } from "ai";
 import { useState } from "react";
 
+import { ChatLink } from "@/components/chat/chat-link";
 import { Button } from "@/components/ui/button";
 import {
   Accordion,
@@ -179,28 +180,24 @@ export const MessagePartToolWebSearch = ({ part }: WebSearchToolPartProps) => {
                 <div className="flex flex-col gap-2">
                   <div>
                     {result.search_url && (
-                      <a
+                      <ChatLink
                         href={result.search_url}
                         className="text-muted-foreground hover:text-foreground text-xs"
-                        target="_blank"
-                        rel="noopener noreferrer"
                       >
                         {`View "${result.query}" on DuckDuckGo`}
                         <IconExternalLink className="ml-1 inline size-3" />
-                      </a>
+                      </ChatLink>
                     )}
                   </div>
                   {result.results?.map((searchResult, index) => (
                     <div key={index} className="rounded-md border p-2">
                       <div className="flex flex-col gap-1">
-                        <a
+                        <ChatLink
                           href={searchResult.url}
-                          className="text-foreground inline-block text-sm font-medium hover:underline"
-                          target="_blank"
-                          rel="noopener noreferrer"
+                          className="text-foreground w-fit max-w-full text-sm font-medium hover:underline"
                         >
                           {searchResult.title}
-                        </a>
+                        </ChatLink>
                         <div className="text-muted-foreground font-mono text-xs">
                           {searchResult.display_url}
                         </div>

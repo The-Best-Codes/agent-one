@@ -101,7 +101,7 @@ export const PermissionModePicker = ({ disabled = false }: { disabled?: boolean 
             )}
           >
             <SelectedIcon data-icon="inline-start" />
-            <span className="hidden truncate sm:inline">{selected.label}</span>
+            <span className="hidden truncate @md/chat:inline">{selected.label}</span>
             <IconChevronDown data-icon="inline-end" className="opacity-60" />
           </Button>
         </DropdownMenuTrigger>
