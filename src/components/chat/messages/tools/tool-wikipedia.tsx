@@ -219,7 +219,7 @@ export const MessagePartToolWikipedia = ({ part }: WikipediaToolPartProps) => {
                         <div className="flex flex-col gap-1">
                           <ChatLink
                             href={`https://en.wikipedia.org/wiki/${encodeURIComponent(r.title.replace(/ /g, "_"))}`}
-                            className="text-foreground inline-block text-sm font-medium hover:underline"
+                            className="text-foreground w-fit max-w-full text-sm font-medium hover:underline"
                           >
                             {r.title}
                           </ChatLink>
@@ -288,7 +288,7 @@ export const MessagePartToolWikipedia = ({ part }: WikipediaToolPartProps) => {
                     {result.url && (
                       <ChatLink
                         href={result.url}
-                        className="text-muted-foreground hover:text-foreground text-xs"
+                        className="text-muted-foreground hover:text-foreground w-fit max-w-full text-xs"
                       >
                         View on Wikipedia
                         <IconExternalLink className="ml-1 inline size-3" />

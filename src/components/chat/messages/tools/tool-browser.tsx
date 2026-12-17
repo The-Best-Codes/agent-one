@@ -132,7 +132,10 @@ function Details({ input, output }: { input: BrowserToolInput; output?: unknown 
         )
       ) : null}
       {pageUrl && isWebUrl(pageUrl) ? (
-        <ChatLink href={pageUrl} className="text-muted-foreground truncate text-xs hover:underline">
+        <ChatLink
+          href={pageUrl}
+          className="text-muted-foreground w-fit max-w-full truncate text-xs hover:underline"
+        >
           {pageUrl}
         </ChatLink>
       ) : null}

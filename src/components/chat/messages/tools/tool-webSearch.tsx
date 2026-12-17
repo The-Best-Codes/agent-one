@@ -194,7 +194,7 @@ export const MessagePartToolWebSearch = ({ part }: WebSearchToolPartProps) => {
                       <div className="flex flex-col gap-1">
                         <ChatLink
                           href={searchResult.url}
-                          className="text-foreground inline-block text-sm font-medium hover:underline"
+                          className="text-foreground w-fit max-w-full text-sm font-medium hover:underline"
                         >
                           {searchResult.title}
                         </ChatLink>

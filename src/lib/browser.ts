@@ -133,11 +133,9 @@ export function normalizeBrowserUrl(input: string): string {
   const value = input.trim();
   if (!value || value === BLANK_PAGE_URL) return BLANK_PAGE_URL;
   if (/^https?:\/\//i.test(value)) return value;
+  if (/\s/.test(value)) return `https://duckduckgo.com/?q=${encodeURIComponent(value)}`;
   if (/^[a-z][a-z\d+.-]*:/i.test(value) && !/^[^\s/:]+:\d+(\/|$)/.test(value)) return value;
-  if (
-    !/\s/.test(value) &&
-    (/^localhost(:\d+)?(\/|$)/i.test(value) || /^[^\s/]+\.[^\s/]+/.test(value))
-  ) {
+  if (/^localhost(:\d+)?(\/|$)/i.test(value) || /^[^\s/]+\.[^\s/]+/.test(value)) {
     return `${/^(localhost|127\.|\[::1\])/i.test(value) ? "http" : "https"}://${value}`;
   }
   return `https://duckduckgo.com/?q=${encodeURIComponent(value)}`;
@@ -151,6 +149,13 @@ export function isWebUrl(url: string | undefined): url is string {
   } catch {
     return false;
   }
+}
+
+export const UNSUPPORTED_URL_MESSAGE =
+  "Only web pages (http and https) can be opened in the browser.";
+
+export function isOpenableUrl(url: string) {
+  return url === BLANK_PAGE_URL || isWebUrl(url);
 }
 
 export function displayUrl(url: string) {

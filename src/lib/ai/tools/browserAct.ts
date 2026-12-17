@@ -24,8 +24,10 @@ import {
   browserTabHistory,
   evalInBrowserTab,
   navigateBrowserTab,
+  isOpenableUrl,
   normalizeBrowserUrl,
   performBrowserPageAction,
+  UNSUPPORTED_URL_MESSAGE,
 } from "@/lib/browser";
 import {
   activateSidePanelTab,
@@ -208,8 +210,14 @@ function stringifyResult(value: unknown) {
     : text;
 }
 
+function openableUrl(input: string) {
+  const url = normalizeBrowserUrl(input);
+  if (!isOpenableUrl(url)) throw new Error(UNSUPPORTED_URL_MESSAGE);
+  return url;
+}
+
 async function openTab(chatId: string, url: string, background: boolean) {
-  const tab = openSidePanelTab(chatId, url, { activate: !background });
+  const tab = openSidePanelTab(chatId, openableUrl(url), { activate: !background });
   await prepareBrowserTab(tab);
   return tab;
 }
@@ -277,7 +285,7 @@ async function act(
       moveSidePanelTab(chatId, tab.id, required(input.index, "index", action));
       return { message: "Moved the tab.", tabs: listChatBrowserTabs(chatId) };
     case "navigate": {
-      const url = normalizeBrowserUrl(required(input.url, "url", action));
+      const url = openableUrl(required(input.url, "url", action));
       setBrowserTabUrl(tab.id, url);
       if (hasBrowserWebview(tab.id)) {
         await runAndSettle(tab.id, () => navigateBrowserTab(tab.id, url));

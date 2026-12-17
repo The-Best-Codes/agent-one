@@ -21,6 +21,7 @@ import {
   useState,
 } from "react";
 import { useIsResizing } from "react-resizable-panels";
+import { toast } from "sonner";
 
 import {
   AdaptiveTooltip,
@@ -46,6 +47,7 @@ import {
   browserTabHistory,
   type BrowserTabBounds,
   displayUrl,
+  isOpenableUrl,
   isWebUrl,
   navigateBrowserTab,
   normalizeBrowserUrl,
@@ -53,6 +55,7 @@ import {
   setBrowserTabBounds,
   setBrowserTabVisible,
   captureBrowserTab,
+  UNSUPPORTED_URL_MESSAGE,
 } from "@/lib/browser";
 import { getLogger } from "@/lib/logger";
 import {
@@ -400,6 +403,10 @@ function AddressBar({ tab, isLoading }: { tab: SidePanelTab; isLoading: boolean 
     setDraft(null);
     inputRef.current?.blur();
     if (url === BLANK_PAGE_URL || url === tab.url) return;
+    if (!isOpenableUrl(url)) {
+      toast.error(UNSUPPORTED_URL_MESSAGE, { id: "browser-unsupported-url" });
+      return;
+    }
     if (hasBrowserWebview(tab.id)) {
       navigateBrowserTab(tab.id, url).catch((e: unknown) =>
         logger.error("Failed to navigate browser tab:", e),
