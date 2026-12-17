@@ -214,7 +214,11 @@ async function openTab(chatId: string, url: string, background: boolean) {
   return tab;
 }
 
-async function act(chatId: string, input: BrowserActInput): Promise<BrowserActOutput> {
+async function act(
+  chatId: string,
+  input: BrowserActInput,
+  abortSignal: AbortSignal | undefined,
+): Promise<BrowserActOutput> {
   const { action } = input;
 
   if (action === "openTab") {
@@ -289,6 +293,7 @@ async function act(chatId: string, input: BrowserActInput): Promise<BrowserActOu
     case "forward":
     case "reload":
       await prepareBrowserTab(tab);
+      abortSignal?.throwIfAborted();
       await runAndSettle(tab.id, () => browserTabHistory(tab.id, action));
       return { message: "Done.", tab: getBrowserTabInfo(chatId, tab.id) };
     case "wait":
@@ -305,6 +310,7 @@ async function act(chatId: string, input: BrowserActInput): Promise<BrowserActOu
       };
     case "runScript": {
       await prepareBrowserTab(tab);
+      abortSignal?.throwIfAborted();
       const script = required(input.script, "script", action);
       const value = await runAndSettle(tab.id, () =>
         evalInBrowserTab(tab.id, script, (input.timeoutSeconds ?? 15) * 1000),
@@ -322,6 +328,7 @@ async function act(chatId: string, input: BrowserActInput): Promise<BrowserActOu
         throw new Error("This tab is empty. Navigate it to a page first.");
       }
       await prepareBrowserTab(tab);
+      abortSignal?.throwIfAborted();
       const result = await runAndSettle(tab.id, () => performBrowserPageAction(tab.id, pageAction));
       if (result.newTabUrl) {
         const opened = await openTab(chatId, result.newTabUrl, false);
@@ -349,7 +356,7 @@ ${BROWSER_GUIDANCE}`,
       abortSignal?.throwIfAborted();
       const currentChatId = requireChatId(chatId);
       const startedAt = Date.now();
-      const output = await raceWithAbort(act(currentChatId, input), abortSignal);
+      const output = await raceWithAbort(act(currentChatId, input, abortSignal), abortSignal);
       const downloads = output.downloads ?? listChatDownloads(currentChatId, startedAt);
       return downloads.length > 0 ? { ...output, downloads } : output;
     },

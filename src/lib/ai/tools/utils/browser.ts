@@ -12,6 +12,7 @@ import {
   getChatSidePanel,
   getSidePanelTabTitle,
   isAdBlockingSite,
+  getBrowserTabLoadError,
   isBrowserTabLoading,
   type SidePanelTab,
   waitForBrowserTabLoad,
@@ -39,6 +40,7 @@ export interface BrowserTabInfo {
   url: string;
   active: boolean;
   loading: boolean;
+  loadError?: string;
   adBlocking?: boolean;
 }
 
@@ -95,6 +97,7 @@ export function listChatBrowserTabs(chatId: string): BrowserTabInfo[] {
     url: tab.url,
     active: tab.id === panel.activeTabId,
     loading: isBrowserTabLoading(tab.id),
+    loadError: getBrowserTabLoadError(tab.id)?.kind,
     adBlocking: isWebUrl(tab.url) ? isAdBlockingSite(tab.url) : undefined,
   }));
 }

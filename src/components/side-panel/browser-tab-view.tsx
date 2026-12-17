@@ -3,7 +3,10 @@ import {
   IconArrowRight,
   IconExternalLink,
   IconRefresh,
+  IconShieldX,
+  IconWifiOff,
   IconWorld,
+  IconWorldOff,
   IconX,
 } from "@tabler/icons-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -27,6 +30,7 @@ import {
 import { Button } from "@/components/ui/button";
 import {
   Empty,
+  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
@@ -37,6 +41,8 @@ import { Spinner } from "@/components/ui/spinner";
 import {
   BLANK_PAGE_URL,
   type BrowserHistoryAction,
+  type BrowserLoadError,
+  type BrowserLoadErrorKind,
   browserTabHistory,
   type BrowserTabBounds,
   displayUrl,
@@ -279,6 +285,71 @@ function useNativeBrowserView(
   return { error, snapshot };
 }
 
+const LOAD_ERROR_COPY: Record<
+  BrowserLoadErrorKind,
+  { icon: ReactNode; title: string; description: string }
+> = {
+  offline: {
+    icon: <IconWifiOff />,
+    title: "You're offline",
+    description: "Check your internet connection, then try again.",
+  },
+  dns: {
+    icon: <IconWorldOff />,
+    title: "Can't find this site",
+    description: "Check the address for typos. If it's right, the site may be down.",
+  },
+  connection: {
+    icon: <IconWorldOff />,
+    title: "Can't connect to this site",
+    description: "The site didn't respond. It may be down, or your network may be blocking it.",
+  },
+  timeout: {
+    icon: <IconWorldOff />,
+    title: "This site took too long to respond",
+    description: "The site may be busy or down. Try again in a moment.",
+  },
+  certificate: {
+    icon: <IconShieldX />,
+    title: "This connection isn't secure",
+    description:
+      "The site's security certificate couldn't be verified, so the page wasn't loaded to keep your information safe.",
+  },
+  other: {
+    icon: <IconWorldOff />,
+    title: "Couldn't load this page",
+    description: "Something went wrong while loading this page.",
+  },
+};
+
+function LoadErrorScreen({ tab, loadError }: { tab: SidePanelTab; loadError: BrowserLoadError }) {
+  const copy = LOAD_ERROR_COPY[loadError.kind] ?? LOAD_ERROR_COPY.other;
+  const url = loadError.url ?? tab.url;
+
+  const retry = () => {
+    navigateBrowserTab(tab.id, url).catch((e: unknown) =>
+      logger.error("Failed to reload browser tab:", e),
+    );
+  };
+
+  return (
+    <Empty className="h-full">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">{copy.icon}</EmptyMedia>
+        <EmptyTitle>{copy.title}</EmptyTitle>
+        <EmptyDescription className="break-all">{displayUrl(url)}</EmptyDescription>
+        <EmptyDescription>{copy.description}</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <Button onClick={retry}>
+          <IconRefresh />
+          Try again
+        </Button>
+      </EmptyContent>
+    </Empty>
+  );
+}
+
 function ToolbarButton({
   label,
   onClick,
@@ -380,9 +451,14 @@ export function BrowserTabView({ tab }: { tab: SidePanelTab }) {
   const state = useAtomValue(browserTabStatesAtom)[tab.id];
   const isBlank = tab.url === BLANK_PAGE_URL;
   const isLoading = state?.loading === true && !isBlank;
+  const loadError = isBlank ? null : (state?.loadError ?? null);
   const isResizing = useIsResizing();
   const isOccluded = useOverlayOcclusion(hostRef);
-  const { error, snapshot } = useNativeBrowserView(tab, hostRef, isResizing || isOccluded);
+  const { error, snapshot } = useNativeBrowserView(
+    tab,
+    hostRef,
+    isResizing || isOccluded || loadError !== null,
+  );
 
   const runHistory = (action: BrowserHistoryAction) => {
     browserTabHistory(tab.id, action).catch((e: unknown) =>
@@ -445,6 +521,8 @@ export function BrowserTabView({ tab }: { tab: SidePanelTab }) {
               <EmptyDescription>{error}</EmptyDescription>
             </EmptyHeader>
           </Empty>
+        ) : loadError ? (
+          <LoadErrorScreen tab={tab} loadError={loadError} />
         ) : (
           <div
             className="relative flex h-full items-center justify-center overflow-hidden"

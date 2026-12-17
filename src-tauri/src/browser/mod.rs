@@ -3,7 +3,7 @@ mod native;
 
 use native::{HistoryAction, NativeState};
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex};
@@ -109,10 +109,13 @@ const TAB_INIT_SCRIPT: &str = r#"
 })();
 "#;
 
-static DOWNLOADS: LazyLock<Mutex<HashMap<String, PathBuf>>> =
-    LazyLock::new(|| Mutex::new(HashMap::new()));
-static CANCELLED_DOWNLOADS: LazyLock<Mutex<HashSet<String>>> =
-    LazyLock::new(|| Mutex::new(HashSet::new()));
+struct ActiveDownload {
+    url: String,
+    path: PathBuf,
+    cancelled: bool,
+}
+
+static DOWNLOADS: LazyLock<Mutex<Vec<ActiveDownload>>> = LazyLock::new(|| Mutex::new(Vec::new()));
 static POPUP_COUNTER: AtomicU64 = AtomicU64::new(0);
 static STATE_POLLER_STARTED: AtomicBool = AtomicBool::new(false);
 static STATE_RESEND: AtomicBool = AtomicBool::new(false);
@@ -250,7 +253,11 @@ fn download_handler<R: Runtime>(
                     *destination = download_dir.join(file_name);
                 }
                 if let Ok(mut downloads) = DOWNLOADS.lock() {
-                    downloads.insert(url.to_string(), destination.clone());
+                    downloads.push(ActiveDownload {
+                        url: url.to_string(),
+                        path: destination.clone(),
+                        cancelled: false,
+                    });
                 }
                 emit(
                     &app,
@@ -264,27 +271,25 @@ fn download_handler<R: Runtime>(
                 );
             }
             DownloadEvent::Finished { url, path, success } => {
-                let recorded = DOWNLOADS
-                    .lock()
-                    .ok()
-                    .and_then(|mut downloads| downloads.remove(url.as_str()));
-                let path = path.or(recorded);
-                let cancelled = CANCELLED_DOWNLOADS
-                    .lock()
-                    .map(|mut cancelled| cancelled.remove(url.as_str()))
-                    .unwrap_or(false);
-                if cancelled {
-                    if success
-                        && let Some(path) = &path
-                        && let Err(error) = std::fs::remove_file(path)
-                    {
+                let recorded = DOWNLOADS.lock().ok().and_then(|mut downloads| {
+                    let index = path
+                        .as_ref()
+                        .and_then(|path| downloads.iter().position(|d| &d.path == path))
+                        .or_else(|| downloads.iter().position(|d| d.url == url.as_str()))?;
+                    Some(downloads.remove(index))
+                });
+                if let Some(download) = &recorded
+                    && download.cancelled
+                {
+                    if success && let Err(error) = std::fs::remove_file(&download.path) {
                         log::warn!(
                             "Couldn't remove cancelled download {}: {error}",
-                            path.display()
+                            download.path.display()
                         );
                     }
                     return true;
                 }
+                let path = recorded.map(|download| download.path).or(path);
                 emit(
                     &app,
                     TabEvent {
@@ -394,13 +399,11 @@ fn tab_builder<R: Runtime>(
 }
 
 #[tauri::command]
-pub fn browser_download_cancel(url: String) {
-    let active = DOWNLOADS
-        .lock()
-        .map(|downloads| downloads.contains_key(&url))
-        .unwrap_or(false);
-    if active && let Ok(mut cancelled) = CANCELLED_DOWNLOADS.lock() {
-        cancelled.insert(url);
+pub fn browser_download_cancel(path: PathBuf) {
+    if let Ok(mut downloads) = DOWNLOADS.lock()
+        && let Some(download) = downloads.iter_mut().find(|d| d.path == path)
+    {
+        download.cancelled = true;
     }
 }
 

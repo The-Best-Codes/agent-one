@@ -10,6 +10,7 @@ import {
   BROWSER_TAB_EVENT,
   type BrowserAdBlockStatus,
   type BrowserTabBounds,
+  type BrowserLoadError,
   type BrowserNativeState,
   type BrowserTabEvent,
   browserTabHistory,
@@ -37,6 +38,7 @@ interface BrowserTabState {
   loading: boolean;
   canGoBack: boolean;
   canGoForward: boolean;
+  loadError?: BrowserLoadError | null;
 }
 
 interface ChatSidePanel {
@@ -305,10 +307,12 @@ function applyNativeState(tabId: string, state: BrowserNativeState) {
     loading: state.loading,
     canGoBack: state.canGoBack,
     canGoForward: state.canGoForward,
+    loadError: state.loadError,
   });
+  const url = state.loadError?.url ?? state.url;
   const patch: Partial<SidePanelTab> = {};
-  if (isWebUrl(state.url ?? undefined) && state.url !== found.tab.url) {
-    patch.url = state.url ?? found.tab.url;
+  if (isWebUrl(url ?? undefined) && url !== found.tab.url) {
+    patch.url = url ?? found.tab.url;
     if (hostOf(patch.url) !== hostOf(found.tab.url)) patch.favicon = undefined;
   }
   if (state.title !== null && state.title !== found.tab.title) patch.title = state.title;
@@ -349,14 +353,18 @@ function recordDownloadStarted(tabId: string, url: string, path: string | undefi
   downloads.splice(0, Math.max(0, downloads.length - MAX_DOWNLOADS));
 }
 
-function findActiveDownload(url: string) {
-  return [...downloads]
-    .reverse()
-    .find((candidate) => candidate.url === url && candidate.status === "downloading");
+function downloadKey(download: { url: string; path?: string }) {
+  return download.path ?? download.url;
 }
 
-function updateDownload(url: string, patch: Partial<BrowserDownload>) {
-  const download = findActiveDownload(url);
+function findActiveDownload(matches: (download: BrowserDownload) => boolean) {
+  return [...downloads]
+    .reverse()
+    .find((candidate) => candidate.status === "downloading" && matches(candidate));
+}
+
+function updateDownload(key: string, patch: Partial<BrowserDownload>) {
+  const download = findActiveDownload((candidate) => downloadKey(candidate) === key);
   if (!download) return;
   Object.assign(download, patch);
   downloadWaiters.forEach((notify) => notify());
@@ -389,34 +397,40 @@ export function waitForBrowserDownloads(chatId: string, timeoutMs: number) {
   });
 }
 
-export async function cancelDownload(url: string) {
-  const download = findActiveDownload(url);
+async function cancelTrackedDownload(key: string) {
+  const download = findActiveDownload((candidate) => downloadKey(candidate) === key);
   if (!download) throw new Error("There's no download in progress from that URL.");
-  cancelledDownloads.add(url);
-  updateDownload(url, { status: "canceled" });
+  cancelledDownloads.add(key);
+  updateDownload(key, { status: "canceled" });
   toast.info(`Canceled download of ${fileName(download.path)}`, {
-    id: downloadToastId(url),
+    id: downloadToastId(key),
     action: null,
   });
-  await cancelBrowserDownload(url);
+  await cancelBrowserDownload(key);
+}
+
+export async function cancelDownload(url: string) {
+  const download = findActiveDownload((candidate) => candidate.url === url);
+  if (!download) throw new Error("There's no download in progress from that URL.");
+  await cancelTrackedDownload(downloadKey(download));
 }
 
 const cancelledDownloads = new Set<string>();
 
-function downloadToastId(url: string) {
-  return `browser-download:${url}`;
+function downloadToastId(key: string) {
+  return `browser-download:${key}`;
 }
 
-function showDownloadStarted(url: string, name: string) {
-  cancelledDownloads.delete(url);
-  const id = downloadToastId(url);
+function showDownloadStarted(key: string, name: string) {
+  cancelledDownloads.delete(key);
+  const id = downloadToastId(key);
   toast.loading(`Downloading ${name}`, {
     id,
     action: {
       label: "Cancel",
       onClick: (event) => {
         event.preventDefault();
-        cancelDownload(url).catch((error: unknown) => {
+        cancelTrackedDownload(key).catch((error: unknown) => {
           logger.error("Failed to cancel download:", error);
         });
       },
@@ -424,9 +438,9 @@ function showDownloadStarted(url: string, name: string) {
   });
 }
 
-function showDownloadFinished(url: string, path: string | undefined, success: boolean) {
-  if (cancelledDownloads.delete(url)) return;
-  const id = downloadToastId(url);
+function showDownloadFinished(key: string, path: string | undefined, success: boolean) {
+  if (cancelledDownloads.delete(key)) return;
+  const id = downloadToastId(key);
   const name = fileName(path);
   if (!success) {
     toast.error(`Couldn't download ${name}`, { id, action: null });
@@ -456,17 +470,18 @@ function handleTabEvent(event: BrowserTabEvent) {
     case "downloadStarted":
       if (event.url) {
         recordDownloadStarted(event.tabId, event.url, event.path);
-        showDownloadStarted(event.url, fileName(event.path));
+        showDownloadStarted(
+          downloadKey({ url: event.url, path: event.path }),
+          fileName(event.path),
+        );
       }
       break;
     case "downloadFinished":
       if (event.url) {
         const success = event.success !== false;
-        updateDownload(event.url, {
-          status: success ? "finished" : "failed",
-          ...(event.path ? { path: event.path } : {}),
-        });
-        showDownloadFinished(event.url, event.path, success);
+        const key = downloadKey({ url: event.url, path: event.path });
+        updateDownload(key, { status: success ? "finished" : "failed" });
+        showDownloadFinished(key, event.path, success);
       }
       break;
   }
@@ -662,6 +677,10 @@ export function waitForBrowserTabLoad(tabId: string, timeoutMs: number) {
 
 export function isBrowserTabLoading(tabId: string) {
   return store.get(browserTabStatesAtom)[tabId]?.loading === true;
+}
+
+export function getBrowserTabLoadError(tabId: string) {
+  return store.get(browserTabStatesAtom)[tabId]?.loadError ?? null;
 }
 
 export function getSidePanelTabTitle(tab: SidePanelTab) {

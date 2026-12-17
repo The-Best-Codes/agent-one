@@ -1,9 +1,18 @@
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::sync::{LazyLock, Mutex};
 use tauri::{Runtime, Webview};
 use tauri_plugin_log::log;
 use tokio::sync::oneshot;
 
 type SnapshotSender = oneshot::Sender<Option<Vec<u8>>>;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LoadError {
+    pub url: Option<String>,
+    pub kind: &'static str,
+}
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -13,6 +22,23 @@ pub struct NativeState {
     pub loading: bool,
     pub can_go_back: bool,
     pub can_go_forward: bool,
+    pub load_error: Option<LoadError>,
+}
+
+static LOAD_ERRORS: LazyLock<Mutex<HashMap<String, LoadError>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+fn set_load_error(key: &str, error: Option<LoadError>) {
+    if let Ok(mut errors) = LOAD_ERRORS.lock() {
+        match error {
+            Some(error) => errors.insert(key.to_string(), error),
+            None => errors.remove(key),
+        };
+    }
+}
+
+fn load_error(key: &str) -> Option<LoadError> {
+    LOAD_ERRORS.lock().ok()?.get(key).cloned()
 }
 
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -85,26 +111,119 @@ pub fn set_user_agent<R: Runtime>(
 
 pub fn forget<R: Runtime>(webview: &Webview<R>) {
     platform::forget(webview.label());
+    set_load_error(webview.label(), None);
 }
 
 #[cfg(target_os = "macos")]
 mod platform {
-    use super::{HistoryAction, NativeState, SnapshotSender};
+    use super::{HistoryAction, LoadError, NativeState, SnapshotSender};
     use block2::RcBlock;
-    use objc2::MainThreadMarker;
-    use objc2::runtime::AnyObject;
+    use objc2::rc::Retained;
+    use objc2::runtime::{AnyClass, AnyObject, Imp, Sel};
+    use objc2::{MainThreadMarker, ffi, msg_send, sel};
     use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSImage};
-    use objc2_foundation::{NSDictionary, NSError, NSString};
+    use objc2_foundation::{NSDictionary, NSError, NSString, NSURL};
     use objc2_web_kit::{WKContentWorld, WKWebView};
     use std::cell::Cell;
+    use std::collections::HashMap;
+    use std::sync::{LazyLock, Mutex, Once};
     use tauri::webview::PlatformWebview;
     use tokio::sync::oneshot;
+
+    static TRACKED: LazyLock<Mutex<HashMap<usize, String>>> =
+        LazyLock::new(|| Mutex::new(HashMap::new()));
 
     fn view(platform: &PlatformWebview) -> &WKWebView {
         unsafe { &*platform.inner().cast::<WKWebView>() }
     }
 
-    pub fn read(platform: &PlatformWebview, _key: &str) -> NativeState {
+    fn tracked_key(view: *mut AnyObject) -> Option<String> {
+        TRACKED.lock().ok()?.get(&(view as usize)).cloned()
+    }
+
+    unsafe extern "C-unwind" fn did_start_provisional(
+        _this: *mut AnyObject,
+        _cmd: Sel,
+        view: *mut AnyObject,
+        _navigation: *mut AnyObject,
+    ) {
+        if let Some(key) = tracked_key(view) {
+            super::set_load_error(&key, None);
+        }
+    }
+
+    unsafe extern "C-unwind" fn did_fail_provisional(
+        _this: *mut AnyObject,
+        _cmd: Sel,
+        view: *mut AnyObject,
+        _navigation: *mut AnyObject,
+        error: *mut NSError,
+    ) {
+        let (Some(key), Some(error)) = (tracked_key(view), unsafe { error.as_ref() }) else {
+            return;
+        };
+        if error.domain().to_string() != "NSURLErrorDomain" {
+            return;
+        }
+        let kind = match error.code() {
+            -999 => return,
+            -1009 => "offline",
+            -1003 | -1006 => "dns",
+            -1004 | -1005 => "connection",
+            -1001 => "timeout",
+            -1206..=-1200 => "certificate",
+            _ => "other",
+        };
+        let info = error.userInfo();
+        let url = info
+            .objectForKey(&NSString::from_str("NSErrorFailingURLKey"))
+            .and_then(|value| value.downcast::<NSURL>().ok())
+            .and_then(|value| value.absoluteString())
+            .or_else(|| {
+                info.objectForKey(&NSString::from_str("NSErrorFailingURLStringKey"))
+                    .and_then(|value| value.downcast::<NSString>().ok())
+            })
+            .map(|value| value.to_string());
+        super::set_load_error(&key, Some(LoadError { url, kind }));
+    }
+
+    fn add_navigation_methods(class: &AnyClass) {
+        static ADDED: Once = Once::new();
+        ADDED.call_once(|| unsafe {
+            let class = std::ptr::from_ref(class).cast_mut();
+            ffi::class_addMethod(
+                class,
+                sel!(webView:didStartProvisionalNavigation:),
+                std::mem::transmute::<
+                    unsafe extern "C-unwind" fn(
+                        *mut AnyObject,
+                        Sel,
+                        *mut AnyObject,
+                        *mut AnyObject,
+                    ),
+                    Imp,
+                >(did_start_provisional),
+                c"v@:@@".as_ptr(),
+            );
+            ffi::class_addMethod(
+                class,
+                sel!(webView:didFailProvisionalNavigation:withError:),
+                std::mem::transmute::<
+                    unsafe extern "C-unwind" fn(
+                        *mut AnyObject,
+                        Sel,
+                        *mut AnyObject,
+                        *mut AnyObject,
+                        *mut NSError,
+                    ),
+                    Imp,
+                >(did_fail_provisional),
+                c"v@:@@@".as_ptr(),
+            );
+        });
+    }
+
+    pub fn read(platform: &PlatformWebview, key: &str) -> NativeState {
         let view = view(platform);
         unsafe {
             NativeState {
@@ -116,6 +235,7 @@ mod platform {
                 loading: view.isLoading(),
                 can_go_back: view.canGoBack(),
                 can_go_forward: view.canGoForward(),
+                load_error: super::load_error(key),
             }
         }
     }
@@ -187,9 +307,26 @@ mod platform {
         unsafe { view(platform).setCustomUserAgent(agent.as_deref()) };
     }
 
-    pub fn track(_platform: &PlatformWebview, _key: String) {}
+    pub fn track(platform: &PlatformWebview, key: String) {
+        let view = view(platform);
+        let delegate: Option<Retained<AnyObject>> = unsafe { msg_send![view, navigationDelegate] };
+        let Some(delegate) = delegate else {
+            return;
+        };
+        add_navigation_methods(delegate.class());
+        unsafe {
+            let _: () = msg_send![view, setNavigationDelegate: &*delegate];
+        }
+        if let Ok(mut tracked) = TRACKED.lock() {
+            tracked.insert(std::ptr::from_ref(view) as usize, key);
+        }
+    }
 
-    pub fn forget(_key: &str) {}
+    pub fn forget(key: &str) {
+        if let Ok(mut tracked) = TRACKED.lock() {
+            tracked.retain(|_, tracked_key| tracked_key != key);
+        }
+    }
 }
 
 #[cfg(target_os = "linux")]
@@ -206,6 +343,7 @@ mod platform {
             loading: view.is_loading(),
             can_go_back: view.can_go_back(),
             can_go_forward: view.can_go_forward(),
+            load_error: None,
         }
     }
 
@@ -308,6 +446,7 @@ mod platform {
                 loading: LOADING.lock().is_ok_and(|set| set.contains(key)),
                 can_go_back: can_go_back.as_bool(),
                 can_go_forward: can_go_forward.as_bool(),
+                load_error: None,
             }
         }
     }

@@ -14,12 +14,26 @@ const withViewport = (bounds: BrowserTabBounds) => ({
 
 export type BrowserHistoryAction = "back" | "forward" | "reload" | "stop";
 
+export type BrowserLoadErrorKind =
+  | "offline"
+  | "dns"
+  | "connection"
+  | "timeout"
+  | "certificate"
+  | "other";
+
+export interface BrowserLoadError {
+  url: string | null;
+  kind: BrowserLoadErrorKind;
+}
+
 export interface BrowserNativeState {
   url: string | null;
   title: string | null;
   loading: boolean;
   canGoBack: boolean;
   canGoForward: boolean;
+  loadError: BrowserLoadError | null;
 }
 
 export interface BrowserTabEvent {
@@ -77,8 +91,8 @@ export const closeBrowserTab = (tabId: string) => invoke<void>("browser_tab_clos
 
 export const clearBrowserData = () => invoke<void>("browser_clear_data");
 
-export const cancelBrowserDownload = (url: string) =>
-  invoke<void>("browser_download_cancel", { url });
+export const cancelBrowserDownload = (path: string) =>
+  invoke<void>("browser_download_cancel", { path });
 
 export const evalInBrowserTab = <T = unknown>(tabId: string, script: string, timeoutMs?: number) =>
   invoke<T>("browser_tab_eval", { tabId, script, timeoutMs });
@@ -508,10 +522,45 @@ switch (action.type) {
       shiftKey: !!action.modifiers?.includes("shift"),
     };
     if (target) target.focus({ preventScroll: true });
-    const proceed = element.dispatchEvent(new KeyboardEvent("keydown", keyInit));
-    if (key.length === 1 || key === "Enter") element.dispatchEvent(new KeyboardEvent("keypress", keyInit));
+    const pressed = keyInit.key;
+    const printable = pressed.length === 1 && !keyInit.ctrlKey && !keyInit.metaKey && !keyInit.altKey;
+    let proceed = element.dispatchEvent(new KeyboardEvent("keydown", keyInit));
+    if (proceed && (printable || pressed === "Enter")) proceed = element.dispatchEvent(new KeyboardEvent("keypress", keyInit));
+    if (proceed) {
+      const nonText = new Set(["checkbox", "radio", "button", "submit", "reset", "image", "file", "color", "range", "hidden"]);
+      const editable = element.isContentEditable || element.localName === "textarea" || (element.localName === "input" && !nonText.has(element.type));
+      const scroller = document.scrollingElement || document.documentElement;
+      const page = innerHeight * 0.9;
+      const scrollBy = { ArrowDown: [0, 40], ArrowUp: [0, -40], ArrowLeft: [-40, 0], ArrowRight: [40, 0], PageDown: [0, page], PageUp: [0, -page], " ": [0, keyInit.shiftKey ? -page : page] };
+      if (pressed === "Tab") {
+        const items = [...document.querySelectorAll('a[href], button, input, select, textarea, summary, iframe, [tabindex], [contenteditable]')].filter(
+          (node) => node.tabIndex >= 0 && !node.disabled && node.type !== "hidden" && node.getClientRects().length > 0,
+        );
+        const index = items.indexOf(element);
+        const step = keyInit.shiftKey ? -1 : 1;
+        const next = items[index === -1 ? (step > 0 ? 0 : items.length - 1) : (index + step + items.length) % items.length];
+        if (next) {
+          next.focus();
+          if (next.localName === "input" || next.localName === "textarea") next.select?.();
+        }
+      } else if (editable) {
+        if (printable) document.execCommand("insertText", false, pressed);
+        else if (pressed === "Backspace") document.execCommand("delete");
+        else if (pressed === "Delete") document.execCommand("forwardDelete");
+        else if (pressed === "Enter" && element.localName === "input") element.form?.requestSubmit();
+        else if (pressed === "Enter" && element.localName === "textarea") document.execCommand("insertText", false, "\n");
+        else if (pressed === "Enter") document.execCommand("insertParagraph");
+      } else if (pressed === "Enter" && element.matches("a[href], button, summary, input[type=submit], input[type=button], input[type=reset], input[type=image]")) {
+        element.click();
+      } else if (pressed === " " && element.matches("button, summary, input[type=checkbox], input[type=radio], input[type=submit], input[type=button], input[type=reset], input[type=image]")) {
+        element.click();
+      } else if (pressed === "Home" || pressed === "End") {
+        scroller.scrollTo({ top: pressed === "Home" ? 0 : scroller.scrollHeight, behavior: "instant" });
+      } else if (scrollBy[pressed] && element.localName !== "select") {
+        scroller.scrollBy({ left: scrollBy[pressed][0], top: scrollBy[pressed][1], behavior: "instant" });
+      }
+    }
     element.dispatchEvent(new KeyboardEvent("keyup", keyInit));
-    if (proceed && key === "Enter" && element.localName === "input" && element.form) element.form.requestSubmit();
     await settle();
     return { message: "Pressed " + key + "." };
   }
@@ -569,8 +618,13 @@ export const readBrowserTabText = (tabId: string, offset: number, maxLength: num
     TEXT_BODY.replace("__OFFSET__", String(offset)).replace("__MAX_LENGTH__", String(maxLength)),
   );
 
+const NAVIGATED_AWAY_ERROR = "The page navigated away before the script finished.";
+
 export const performBrowserPageAction = (tabId: string, action: BrowserPageAction) =>
   evalInBrowserTab<BrowserPageActionResult>(
     tabId,
     PAGE_HELPERS + ACTION_BODY.replace("__ACTION__", () => JSON.stringify(action)),
-  );
+  ).catch((e: unknown): BrowserPageActionResult => {
+    if (e === NAVIGATED_AWAY_ERROR) return { message: "Done. The page then went to a new page." };
+    throw e;
+  });
