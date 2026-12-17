@@ -45,8 +45,6 @@ type MessageToolHandlerProps = {
 
 function ToolPart({ part }: MessageToolHandlerProps) {
   switch (part.type) {
-    case "tool-describeNextTool":
-      return null;
     case "tool-dateTime":
       return <MessagePartToolDateTime part={part} />;
     case "tool-getUrlContent":

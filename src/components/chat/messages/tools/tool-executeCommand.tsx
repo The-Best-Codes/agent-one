@@ -40,6 +40,7 @@ import { cn } from "@/lib/utils";
 import { ToolErrorAccordion } from "./tool-error-accordion";
 
 interface ExecuteCommandInput {
+  actionLabel?: string;
   command: string;
   timeoutMs?: number;
 }
@@ -209,6 +210,10 @@ export const MessagePartToolExecuteCommand = ({ part }: ExecuteCommandToolPartPr
 
   const command = input?.command || "unknown command";
   const truncatedCommand = command.length > 80 ? command.slice(0, 80) + "…" : command;
+  const actionLabel =
+    typeof input?.actionLabel === "string" && input.actionLabel.trim()
+      ? input.actionLabel.trim()
+      : undefined;
 
   switch (part.state) {
     case "approval-requested":
@@ -223,6 +228,7 @@ export const MessagePartToolExecuteCommand = ({ part }: ExecuteCommandToolPartPr
               AgentOne wants to run a command
             </span>
           </div>
+          {actionLabel && <span className="text-foreground text-sm">{actionLabel}</span>}
           <code className="bg-secondary text-foreground rounded-sm px-2 py-1 text-xs break-all">
             {command}
           </code>
@@ -279,8 +285,12 @@ export const MessagePartToolExecuteCommand = ({ part }: ExecuteCommandToolPartPr
           className="text-foreground flex max-w-2xl flex-row items-center gap-1 text-sm font-bold"
         >
           <Spinner />
-          <span className="truncate">
-            Running <code className="text-xs">{truncatedCommand}</code>...
+          <span className="truncate" title={command}>
+            {actionLabel ?? (
+              <>
+                Running <code className="text-xs">{truncatedCommand}</code>...
+              </>
+            )}
           </span>
           {showLongRunningStop && (
             <LongRunningControls callId={callId} showSkip={showLongRunningSkip} />
@@ -352,13 +362,17 @@ export const MessagePartToolExecuteCommand = ({ part }: ExecuteCommandToolPartPr
               shouldRotateIcon={true}
               className="justify-start gap-1 p-0 font-bold hover:no-underline"
             >
-              <span className="max-w-2xl truncate">
-                {liveState?.status === "skipped-running"
-                  ? "Skipped "
-                  : isPreliminary
-                    ? "Running "
-                    : "Ran "}
-                <code className="text-xs">{truncatedCommand}</code>
+              <span className="max-w-2xl truncate" title={command}>
+                {actionLabel ?? (
+                  <>
+                    {liveState?.status === "skipped-running"
+                      ? "Skipped "
+                      : isPreliminary
+                        ? "Running "
+                        : "Ran "}
+                    <code className="text-xs">{truncatedCommand}</code>
+                  </>
+                )}
                 {liveState?.status === "skipped-running"
                   ? " (backgrounded)"
                   : isPreliminary
@@ -430,8 +444,14 @@ export const MessagePartToolExecuteCommand = ({ part }: ExecuteCommandToolPartPr
                   shouldRotateIcon={true}
                   className="justify-start gap-1 p-0 font-bold hover:no-underline"
                 >
-                  <span className="max-w-2xl truncate">
-                    Cancelled <code className="text-xs">{truncatedCommand}</code>
+                  <span className="max-w-2xl truncate" title={command}>
+                    {actionLabel ? (
+                      `${actionLabel} (cancelled)`
+                    ) : (
+                      <>
+                        Cancelled <code className="text-xs">{truncatedCommand}</code>
+                      </>
+                    )}
                   </span>
                 </AccordionTrigger>
                 <AccordionContent className="p-0 pt-2">

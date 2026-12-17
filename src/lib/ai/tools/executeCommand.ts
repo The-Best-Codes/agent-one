@@ -130,6 +130,11 @@ export const createExecuteCommandTool = (config: ExecuteCommandToolConfig, cwd?:
     description:
       "Execute a terminal command and return its output. Works on Windows, macOS, and Linux. Use this for running shell commands, scripts, build tools, git operations, and any other command-line tasks.",
     inputSchema: z.object({
+      actionLabel: z
+        .string()
+        .describe(
+          'A few words telling the user what this command does, starting with a verb, e.g. "Install project dependencies". Shown to the user in place of the command.',
+        ),
       command: z.string().describe("The command to execute (passed to the system shell)"),
       timeoutMs: z
         .number()

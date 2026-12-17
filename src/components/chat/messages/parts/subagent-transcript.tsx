@@ -35,7 +35,7 @@ export function SubagentTranscript({ message }: { message: UIMessage }) {
           case "custom":
             return null;
           case "dynamic-tool":
-            return <MessagePartDynamicTool key={key} part={part} labels={null} />;
+            return <MessagePartDynamicTool key={key} part={part} />;
           default:
             if (part.type.startsWith("tool-")) {
               return <MessageToolHandler key={key} part={{ ...part }} />;

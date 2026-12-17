@@ -9,7 +9,6 @@ import { useGetChatMessages } from "@/contexts/chat/chat-hooks";
 import { usePersistence } from "@/contexts/persistence/persistence-hooks";
 import { isCompactionPart } from "@/lib/ai/compaction";
 import { getToolDisplayName } from "@/lib/ai/tools/mcp";
-import type { ToolDisplayLabels } from "@/lib/ai/tools/mcp/action-label";
 import { setMessageEditingAtom } from "@/lib/jotai/message-editing-atoms";
 import { getLogger } from "@/lib/logger";
 
@@ -150,23 +149,8 @@ const MessagePartsInternal = ({
           return <MessagePartFile key={key} file={part} />;
         case "custom":
           return null;
-        case "dynamic-tool": {
-          let toolLabels: ToolDisplayLabels | null = null;
-          for (let j = i - 1; j >= 0; j--) {
-            const prev = message.parts[j];
-            if (prev.type === "tool-describeNextTool" && "input" in prev && prev.input) {
-              const inp = prev.input as Record<string, string | undefined>;
-              toolLabels = {
-                loadingTitle: inp.loadingTitle,
-                completedTitle: inp.completedTitle,
-                errorTitle: inp.errorTitle,
-              };
-              break;
-            }
-            if (prev.type === "dynamic-tool" || prev.type.startsWith("tool-")) break;
-          }
-          return <MessagePartDynamicTool key={key} part={part} labels={toolLabels} />;
-        }
+        case "dynamic-tool":
+          return <MessagePartDynamicTool key={key} part={part} />;
         default:
           if (isCompactionPart(part)) {
             return <MessagePartCompaction key={key} part={part} isLastMessage={isLastMessage} />;

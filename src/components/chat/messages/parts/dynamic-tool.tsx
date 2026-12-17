@@ -55,12 +55,15 @@ interface DynamicToolOutput {
 
 interface DynamicToolPartProps {
   part: DynamicToolUIPart;
-  labels?: ToolDisplayLabels | null;
 }
 
-export const MessagePartDynamicTool = ({ part, labels }: DynamicToolPartProps) => {
+interface DynamicToolFallbackProps extends DynamicToolPartProps {
+  labels: ToolDisplayLabels | null;
+}
+
+export const MessagePartDynamicTool = ({ part }: DynamicToolPartProps) => {
   const { input } = splitActionLabel(part.input);
-  const toolLabels = getActionLabels(part.input) ?? labels;
+  const toolLabels = getActionLabels(part.input);
   const visiblePart = hideAutomaticApprovalRequest(
     input === part.input ? part : { ...part, input },
   );
@@ -75,7 +78,7 @@ export const MessagePartDynamicTool = ({ part, labels }: DynamicToolPartProps) =
   );
 };
 
-const MessagePartDynamicToolFallback = ({ part, labels }: DynamicToolPartProps) => {
+const MessagePartDynamicToolFallback = ({ part, labels }: DynamicToolFallbackProps) => {
   const [isMainAccordionOpen, setIsMainAccordionOpen] = useState<boolean | undefined>();
   const [isErrorAccordionOpen, setIsErrorAccordionOpen] = useState<boolean | undefined>();
   const callId = part.toolCallId;
