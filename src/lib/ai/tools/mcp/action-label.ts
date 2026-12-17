@@ -1,6 +1,6 @@
 import { asSchema, jsonSchema, type JSONSchema7, type Tool } from "ai";
 
-export const ACTION_LABEL_KEY = "actionLabel";
+export const ACTION_LABEL_KEY = "agentOneLabel";
 
 export interface ToolDisplayLabels {
   loadingTitle?: string;
@@ -38,22 +38,17 @@ export function splitActionLabel(input: unknown): { label?: string; input: unkno
 }
 
 export function withActionLabel(tool: Tool<unknown, unknown>): Tool<unknown, unknown> {
-  const schema = asSchema(tool.inputSchema);
-  let hasOwnActionLabel = false;
+  const original = asSchema(tool.inputSchema).jsonSchema;
+  if (!("then" in original) && ACTION_LABEL_KEY in (original.properties ?? {})) return tool;
 
-  const inputSchema = jsonSchema(async () => {
-    const original = await schema.jsonSchema;
-    hasOwnActionLabel = ACTION_LABEL_KEY in (original.properties ?? {});
-    return addActionLabelProperty(original);
-  });
+  const inputSchema = jsonSchema(async () => addActionLabelProperty(await original));
 
   if (!tool.execute) return { ...tool, inputSchema };
 
   return {
     ...tool,
     inputSchema,
-    execute: (input, options) =>
-      tool.execute!(hasOwnActionLabel ? input : splitActionLabel(input).input, options),
+    execute: (input, options) => tool.execute!(splitActionLabel(input).input, options),
   };
 }
 
