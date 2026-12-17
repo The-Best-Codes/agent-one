@@ -8,8 +8,8 @@ import { MessageLoadingIndicator } from "@/components/chat/message-loading-indic
 import { useGetChatMessages } from "@/contexts/chat/chat-hooks";
 import { usePersistence } from "@/contexts/persistence/persistence-hooks";
 import { isCompactionPart } from "@/lib/ai/compaction";
-import type { ToolDisplayLabels } from "@/lib/ai/tools/describeNextTool";
 import { getToolDisplayName } from "@/lib/ai/tools/mcp";
+import type { ToolDisplayLabels } from "@/lib/ai/tools/mcp/action-label";
 import { setMessageEditingAtom } from "@/lib/jotai/message-editing-atoms";
 import { getLogger } from "@/lib/logger";
 

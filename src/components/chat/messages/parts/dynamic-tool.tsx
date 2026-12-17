@@ -32,8 +32,12 @@ import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
 import { useGetChatFunctions } from "@/contexts/chat/chat-hooks";
 import { hideAutomaticApprovalRequest } from "@/lib/ai/tools/approval";
-import type { ToolDisplayLabels } from "@/lib/ai/tools/describeNextTool";
 import { getToolDisplayName } from "@/lib/ai/tools/mcp";
+import {
+  getActionLabels,
+  splitActionLabel,
+  type ToolDisplayLabels,
+} from "@/lib/ai/tools/mcp/action-label";
 import { TOOL_CANCELLED_BY_USER_SYMBOL } from "@/lib/constants";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 import { cn } from "@/lib/utils";
@@ -55,12 +59,16 @@ interface DynamicToolPartProps {
 }
 
 export const MessagePartDynamicTool = ({ part, labels }: DynamicToolPartProps) => {
-  const visiblePart = hideAutomaticApprovalRequest(part);
+  const { input } = splitActionLabel(part.input);
+  const toolLabels = getActionLabels(part.input) ?? labels;
+  const visiblePart = hideAutomaticApprovalRequest(
+    input === part.input ? part : { ...part, input },
+  );
   return (
     <>
       <MessagePartMcpApp
         part={visiblePart}
-        fallback={<MessagePartDynamicToolFallback part={visiblePart} labels={labels} />}
+        fallback={<MessagePartDynamicToolFallback part={visiblePart} labels={toolLabels} />}
       />
       <AutoModeVerdict part={part} />
     </>

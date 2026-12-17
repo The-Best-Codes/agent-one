@@ -8,7 +8,6 @@ import {
   createCreateFileTool,
   createDateTimeTool,
   createDeleteFileTool,
-  createDescribeNextToolTool,
   createEditFileTool,
   createExecuteCommandTool,
   createGetUrlContentTool,
@@ -646,15 +645,10 @@ export const ToolsProvider: React.FC<ToolsProviderProps> = ({ children }) => {
         ...Object.fromEntries(
           Object.entries(deferredTools).map(([name, tool]) => [name, hideUntilLoaded(tool)]),
         ),
-        ...(Object.keys(mcpTools).length > 0 && {
-          describeNextTool: createDescribeNextToolTool(),
-        }),
       };
 
       if (options?.toolBehavior === "ask" || options?.toolBehavior === "yolo") {
-        tools = applyApprovalConfigToTools(tools, options.toolBehavior === "ask", {
-          describeNextTool: false,
-        });
+        tools = applyApprovalConfigToTools(tools, options.toolBehavior === "ask");
       }
 
       return tools;
