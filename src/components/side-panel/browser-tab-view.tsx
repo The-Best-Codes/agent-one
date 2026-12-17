@@ -317,6 +317,12 @@ function AddressBar({ tab, isLoading }: { tab: BrowserPanelTab; isLoading: boole
     if (isBlank) inputRef.current?.focus();
   }, [isBlank, tab.id]);
 
+  useEffect(() => {
+    const onWindowBlur = () => inputRef.current?.blur();
+    window.addEventListener("blur", onWindowBlur);
+    return () => window.removeEventListener("blur", onWindowBlur);
+  }, []);
+
   const submit = () => {
     if (draft === null) return;
     const url = normalizeBrowserUrl(draft);
@@ -344,7 +350,17 @@ function AddressBar({ tab, isLoading }: { tab: BrowserPanelTab; isLoading: boole
         spellCheck={false}
         autoCapitalize="off"
         autoCorrect="off"
-        onFocus={() => setDraft(displayUrl(tab.url))}
+        onMouseDown={(event) => {
+          const input = event.currentTarget;
+          if (document.activeElement === input) return;
+          event.preventDefault();
+          input.focus();
+          input.select();
+        }}
+        onFocus={(event) => {
+          setDraft(displayUrl(tab.url));
+          event.currentTarget.select();
+        }}
         onBlur={() => setDraft(null)}
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={(event) => {
@@ -442,7 +458,7 @@ export function BrowserTabView({ tab }: { tab: BrowserPanelTab }) {
                 style={{ width: snapshot.width, height: snapshot.height }}
               />
             ) : isLoading ? (
-              <Spinner />
+              <Spinner size="2xl" />
             ) : (
               <IconWorld className="text-muted-foreground size-8" />
             )}
