@@ -4,13 +4,12 @@ import { isWebUrl } from "@/lib/browser";
 import {
   adBlockAllowedSitesAtom,
   adBlockEnabledAtom,
-  type BrowserPanelTab,
   ensureBrowserWebview,
   getChatSidePanel,
   getSidePanelTabTitle,
-  getSidePanelTabUrl,
   isAdBlockingSite,
   isBrowserTabLoading,
+  type SidePanelTab,
   waitForBrowserTabLoad,
 } from "@/lib/side-panel";
 
@@ -57,10 +56,10 @@ export function listChatBrowserTabs(chatId: string): BrowserTabInfo[] {
     tabId: tab.id,
     index,
     title: getSidePanelTabTitle(tab),
-    url: getSidePanelTabUrl(tab) ?? "",
+    url: tab.url,
     active: tab.id === panel.activeTabId,
     loading: isBrowserTabLoading(tab.id),
-    adBlocking: tab.type === "browser" && isWebUrl(tab.url) ? isAdBlockingSite(tab.url) : undefined,
+    adBlocking: isWebUrl(tab.url) ? isAdBlockingSite(tab.url) : undefined,
   }));
 }
 
@@ -68,7 +67,7 @@ export function getBrowserTabInfo(chatId: string, tabId: string) {
   return listChatBrowserTabs(chatId).find((tab) => tab.tabId === tabId);
 }
 
-export function resolveBrowserTab(chatId: string, tabId: string | undefined): BrowserPanelTab {
+export function resolveBrowserTab(chatId: string, tabId: string | undefined): SidePanelTab {
   const panel = getChatSidePanel(chatId);
   const id = tabId ?? panel.activeTabId;
   const tab = panel.tabs.find((candidate) => candidate.id === id);
@@ -79,13 +78,10 @@ export function resolveBrowserTab(chatId: string, tabId: string | undefined): Br
         : "No tab is open. Open one with browserAct first.",
     );
   }
-  if (tab.type !== "browser") {
-    throw new Error("That tab shows the browsing history, not a web page. Pick a web page tab.");
-  }
   return tab;
 }
 
-export async function prepareBrowserTab(tab: BrowserPanelTab) {
+export async function prepareBrowserTab(tab: SidePanelTab) {
   const loaded = waitForBrowserTabLoad(tab.id, BROWSER_PAGE_LOAD_TIMEOUT_MS);
   await ensureBrowserWebview(tab);
   if (isBrowserTabLoading(tab.id)) await loaded;

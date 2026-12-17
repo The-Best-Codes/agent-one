@@ -12,7 +12,6 @@ import {
 } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
 import { clearBrowserData } from "@/lib/browser";
-import { clearBrowserHistory } from "@/lib/browser-history";
 
 interface ClearBrowsingDataDialogProps {
   open: boolean;
@@ -26,7 +25,6 @@ export function ClearBrowsingDataDialog({ open, onOpenChange }: ClearBrowsingDat
     setIsClearing(true);
     try {
       await clearBrowserData();
-      clearBrowserHistory();
       onOpenChange(false);
     } catch (error) {
       toast.error("Couldn't clear browsing data", {
@@ -45,7 +43,7 @@ export function ClearBrowsingDataDialog({ open, onOpenChange }: ClearBrowsingDat
           <DialogTitle>Clear browsing data</DialogTitle>
           <DialogDescription>
             This signs you out of every site in the side panel browser and deletes its cookies,
-            saved site data, cache, and history. Your chats aren't affected.
+            saved site data, and cache. Your chats aren't affected.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

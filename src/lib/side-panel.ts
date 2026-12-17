@@ -22,18 +22,12 @@ import {
   normalizeBrowserUrl,
   setBrowserTabMobile,
 } from "@/lib/browser";
-import {
-  forgetBrowserTabVisits,
-  recordBrowserVisit,
-  updateBrowserVisit,
-} from "@/lib/browser-history";
 import { getLogger } from "@/lib/logger";
 
 const logger = getLogger(import.meta.url);
 
-export interface BrowserPanelTab {
+export interface SidePanelTab {
   id: string;
-  type: "browser";
   url: string;
   title: string;
   favicon?: string;
@@ -44,13 +38,6 @@ interface BrowserTabState {
   canGoBack: boolean;
   canGoForward: boolean;
 }
-
-export interface HistoryPanelTab {
-  id: string;
-  type: "history";
-}
-
-export type SidePanelTab = BrowserPanelTab | HistoryPanelTab;
 
 interface ChatSidePanel {
   open: boolean;
@@ -81,11 +68,9 @@ function normalizeTab(value: unknown): SidePanelTab | null {
   if (!value || typeof value !== "object") return null;
   const tab = value as Record<string, unknown>;
   if (typeof tab.id !== "string") return null;
-  if (tab.type === "history") return { id: tab.id, type: "history" };
-  if (tab.type !== "browser" || typeof tab.url !== "string") return null;
+  if (typeof tab.url !== "string") return null;
   return {
     id: tab.id,
-    type: "browser",
     url: tab.url,
     title: typeof tab.title === "string" ? tab.title : "",
     favicon: typeof tab.favicon === "string" ? tab.favicon : undefined,
@@ -122,19 +107,17 @@ function updateChatSidePanel(chatId: string, update: (panel: ChatSidePanel) => C
 export function findBrowserTab(tabId: string) {
   for (const [chatId, panel] of Object.entries(store.get(sidePanelsAtom))) {
     const tab = normalizeSidePanel(panel).tabs.find((candidate) => candidate.id === tabId);
-    if (tab) return tab.type === "browser" ? { chatId, tab } : null;
+    if (tab) return { chatId, tab };
   }
   return null;
 }
 
-function updateTab(tabId: string, patch: Partial<Omit<BrowserPanelTab, "id" | "type">>) {
+function updateTab(tabId: string, patch: Partial<Omit<SidePanelTab, "id">>) {
   const found = findBrowserTab(tabId);
   if (!found) return;
   updateChatSidePanel(found.chatId, (panel) => ({
     ...panel,
-    tabs: panel.tabs.map((tab) =>
-      tab.id === tabId && tab.type === "browser" ? { ...tab, ...patch } : tab,
-    ),
+    tabs: panel.tabs.map((tab) => (tab.id === tabId ? { ...tab, ...patch } : tab)),
   }));
 }
 
@@ -156,9 +139,8 @@ function createSidePanelTabId() {
 export function setSidePanelOpen(chatId: string, open: boolean) {
   updateChatSidePanel(chatId, (panel) => {
     if (open && panel.tabs.length === 0) {
-      const tab: BrowserPanelTab = {
+      const tab: SidePanelTab = {
         id: createSidePanelTabId(),
-        type: "browser",
         url: BLANK_PAGE_URL,
         title: "",
       };
@@ -176,11 +158,10 @@ export function openSidePanelTab(
   chatId: string,
   url: string,
   options: { activate?: boolean; afterTabId?: string; openPanel?: boolean } = {},
-): BrowserPanelTab {
+): SidePanelTab {
   const { activate = true, afterTabId, openPanel = true } = options;
-  const tab: BrowserPanelTab = {
+  const tab: SidePanelTab = {
     id: createSidePanelTabId(),
-    type: "browser",
     url: normalizeBrowserUrl(url),
     title: "",
   };
@@ -220,8 +201,6 @@ function destroyWebview(tabId: string) {
   createdWebviews.delete(tabId);
   setTabState(tabId, null);
   resolveLoadWaiters(tabId);
-  recordedUrls.delete(tabId);
-  forgetBrowserTabVisits(tabId);
   if (created) {
     void created
       .then(() => closeBrowserTab(tabId))
@@ -233,7 +212,7 @@ const MAX_CLOSED_TABS = 25;
 const closedTabs = new Map<string, { url: string; index: number }[]>();
 
 function rememberClosedTab(chatId: string, tab: SidePanelTab, index: number) {
-  if (tab.type !== "browser" || tab.url === BLANK_PAGE_URL) return;
+  if (tab.url === BLANK_PAGE_URL) return;
   const stack = closedTabs.get(chatId) ?? [];
   stack.push({ url: tab.url, index });
   closedTabs.set(chatId, stack.slice(-MAX_CLOSED_TABS));
@@ -252,7 +231,7 @@ export function reopenClosedSidePanelTab(chatId: string) {
 
 export function duplicateSidePanelTab(chatId: string, tabId: string) {
   const tab = getChatSidePanel(chatId).tabs.find((candidate) => candidate.id === tabId);
-  if (tab?.type === "browser") openSidePanelTab(chatId, tab.url, { afterTabId: tabId });
+  if (tab) openSidePanelTab(chatId, tab.url, { afterTabId: tabId });
 }
 
 export function closeOtherSidePanelTabs(chatId: string, tabId: string) {
@@ -266,30 +245,6 @@ export function closeSidePanelTabsToRight(chatId: string, tabId: string) {
   const index = tabs.findIndex((tab) => tab.id === tabId);
   if (index < 0) return;
   for (const tab of tabs.slice(index + 1)) closeSidePanelTab(chatId, tab.id);
-}
-
-export function openSidePanelHistory(chatId: string) {
-  const existing = getChatSidePanel(chatId).tabs.find((tab) => tab.type === "history");
-  if (existing) {
-    updateChatSidePanel(chatId, (panel) => ({ ...panel, open: true, activeTabId: existing.id }));
-    return;
-  }
-  const tab: HistoryPanelTab = { id: createSidePanelTabId(), type: "history" };
-  updateChatSidePanel(chatId, (panel) => ({
-    ...panel,
-    open: true,
-    tabs: [...panel.tabs, tab],
-    activeTabId: tab.id,
-  }));
-}
-
-export function openHistoryEntryInTab(chatId: string, tabId: string, url: string) {
-  updateChatSidePanel(chatId, (panel) => ({
-    ...panel,
-    tabs: panel.tabs.map((tab) =>
-      tab.id === tabId ? { id: tab.id, type: "browser", url, title: "" } : tab,
-    ),
-  }));
 }
 
 export function toggleSidePanel(chatId: string) {
@@ -343,21 +298,6 @@ function resolveLoadWaiters(tabId: string) {
   waiters?.forEach((resolve) => resolve());
 }
 
-const recordedUrls = new Map<string, string>();
-
-function recordVisit(tab: BrowserPanelTab, url: string, title: string | null) {
-  if (recordedUrls.get(tab.id) === url) {
-    if (title) updateBrowserVisit(tab.id, { title });
-    return;
-  }
-  recordedUrls.set(tab.id, url);
-  recordBrowserVisit(tab.id, {
-    url,
-    title: title ?? "",
-    favicon: hostOf(url) === hostOf(tab.url) ? tab.favicon : undefined,
-  });
-}
-
 function applyNativeState(tabId: string, state: BrowserNativeState) {
   const found = findBrowserTab(tabId);
   if (!found) return;
@@ -366,14 +306,13 @@ function applyNativeState(tabId: string, state: BrowserNativeState) {
     canGoBack: state.canGoBack,
     canGoForward: state.canGoForward,
   });
-  const patch: Partial<BrowserPanelTab> = {};
+  const patch: Partial<SidePanelTab> = {};
   if (isWebUrl(state.url ?? undefined) && state.url !== found.tab.url) {
     patch.url = state.url ?? found.tab.url;
     if (hostOf(patch.url) !== hostOf(found.tab.url)) patch.favicon = undefined;
   }
   if (state.title !== null && state.title !== found.tab.title) patch.title = state.title;
   if (Object.keys(patch).length > 0) updateTab(tabId, patch);
-  if (isWebUrl(state.url ?? undefined)) recordVisit(found.tab, state.url ?? "", state.title);
   if (!state.loading) resolveLoadWaiters(tabId);
 }
 
@@ -430,10 +369,7 @@ function handleTabEvent(event: BrowserTabEvent) {
       if (event.state) applyNativeState(event.tabId, event.state);
       break;
     case "favicon":
-      if (event.favicon) {
-        updateTab(event.tabId, { favicon: event.favicon });
-        updateBrowserVisit(event.tabId, { favicon: event.favicon });
-      }
+      if (event.favicon) updateTab(event.tabId, { favicon: event.favicon });
       break;
     case "newTab": {
       const found = findBrowserTab(event.tabId);
@@ -594,7 +530,7 @@ export function hasBrowserWebview(tabId: string) {
 }
 
 export function ensureBrowserWebview(
-  tab: BrowserPanelTab,
+  tab: SidePanelTab,
   bounds: BrowserTabBounds = HIDDEN_BOUNDS,
   visible = false,
 ) {
@@ -631,12 +567,7 @@ export function isBrowserTabLoading(tabId: string) {
   return store.get(browserTabStatesAtom)[tabId]?.loading === true;
 }
 
-export function getSidePanelTabUrl(tab: SidePanelTab | undefined) {
-  return tab?.type === "browser" ? tab.url : undefined;
-}
-
 export function getSidePanelTabTitle(tab: SidePanelTab) {
-  if (tab.type === "history") return "History";
   if (tab.title) return tab.title;
   if (tab.url === BLANK_PAGE_URL) return "New tab";
   try {

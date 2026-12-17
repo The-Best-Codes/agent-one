@@ -52,14 +52,12 @@ import {
   closeSidePanelTab,
   closeSidePanelTabsToRight,
   getSidePanelTabTitle,
-  getSidePanelTabUrl,
   duplicateSidePanelTab,
   hasBrowserWebview,
   hasClosedSidePanelTabs,
   moveSidePanelTab,
   MOBILE_VIEWPORT_MAX_WIDTH,
   mobileViewportEnabledAtom,
-  openSidePanelHistory,
   openSidePanelTab,
   reopenClosedSidePanelTab,
   setAdBlockEnabled,
@@ -72,15 +70,12 @@ import { cn } from "@/lib/utils";
 
 import { BrowserTabView } from "./browser-tab-view";
 import { ClearBrowsingDataDialog } from "./clear-browsing-data-dialog";
-import { HistoryTabView } from "./history-tab-view";
 import { SidePanelTabIcon } from "./side-panel-tab-icon";
 
 const logger = getLogger(import.meta.url);
 
 function copyTabLink(tab: SidePanelTab) {
-  const url = getSidePanelTabUrl(tab);
-  if (!url) return;
-  writeText(url).catch((error: unknown) => logger.error("Failed to copy link:", error));
+  writeText(tab.url).catch((error: unknown) => logger.error("Failed to copy link:", error));
 }
 
 function reloadTab(tab: SidePanelTab) {
@@ -109,15 +104,6 @@ async function showDownloads() {
   }
 }
 
-function SidePanelTabContent({ chatId, tab }: { chatId: string; tab: SidePanelTab }) {
-  switch (tab.type) {
-    case "browser":
-      return <BrowserTabView tab={tab} />;
-    case "history":
-      return <HistoryTabView chatId={chatId} tab={tab} />;
-  }
-}
-
 function SidePanelTabButton({
   chatId,
   tab,
@@ -135,7 +121,7 @@ function SidePanelTabButton({
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: tab.id,
   });
-  const isWeb = isWebUrl(getSidePanelTabUrl(tab));
+  const isWeb = isWebUrl(tab.url);
 
   return (
     <ContextMenu>
@@ -336,7 +322,7 @@ export function SidePanel({ chatId }: { chatId: string }) {
                 Duplicate tab
               </DropdownMenuItem>
               <DropdownMenuItem
-                disabled={!isWebUrl(getSidePanelTabUrl(activeTab))}
+                disabled={!isWebUrl(activeTab?.url)}
                 onSelect={() => activeTab && copyTabLink(activeTab)}
               >
                 Copy link
@@ -365,9 +351,6 @@ export function SidePanel({ chatId }: { chatId: string }) {
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem onSelect={() => openSidePanelHistory(chatId)}>
-                History
-              </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void showDownloads()}>
                 Show downloads
               </DropdownMenuItem>
@@ -397,7 +380,7 @@ export function SidePanel({ chatId }: { chatId: string }) {
           </AdaptiveTooltipContent>
         </AdaptiveTooltip>
       </div>
-      {activeTab && <SidePanelTabContent key={activeTab.id} chatId={chatId} tab={activeTab} />}
+      {activeTab && <BrowserTabView key={activeTab.id} tab={activeTab} />}
       <ClearBrowsingDataDialog open={isClearDataOpen} onOpenChange={setIsClearDataOpen} />
     </div>
   );

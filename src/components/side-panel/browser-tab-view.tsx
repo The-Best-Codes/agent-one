@@ -50,7 +50,7 @@ import {
 } from "@/lib/browser";
 import { getLogger } from "@/lib/logger";
 import {
-  type BrowserPanelTab,
+  type SidePanelTab,
   browserTabStatesAtom,
   ensureBrowserWebview,
   hasBrowserWebview,
@@ -144,7 +144,7 @@ function nextPaint() {
 }
 
 function useNativeBrowserView(
-  tab: BrowserPanelTab,
+  tab: SidePanelTab,
   hostRef: RefObject<HTMLDivElement | null>,
   hidden: boolean,
 ) {
@@ -308,7 +308,7 @@ function ToolbarButton({
   );
 }
 
-function AddressBar({ tab, isLoading }: { tab: BrowserPanelTab; isLoading: boolean }) {
+function AddressBar({ tab, isLoading }: { tab: SidePanelTab; isLoading: boolean }) {
   const [draft, setDraft] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const isBlank = tab.url === BLANK_PAGE_URL;
@@ -375,7 +375,7 @@ function AddressBar({ tab, isLoading }: { tab: BrowserPanelTab; isLoading: boole
   );
 }
 
-export function BrowserTabView({ tab }: { tab: BrowserPanelTab }) {
+export function BrowserTabView({ tab }: { tab: SidePanelTab }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const state = useAtomValue(browserTabStatesAtom)[tab.id];
   const isBlank = tab.url === BLANK_PAGE_URL;
