@@ -98,8 +98,8 @@ function HistoryEntry({
           onClick={open}
           onAuxClick={(event) => event.button === 1 && open(event)}
         >
-          <ItemMedia>
-            {entry.favicon ? <Favicon src={entry.favicon} /> : <IconWorld className="size-3.5" />}
+          <ItemMedia variant="icon">
+            {entry.favicon ? <Favicon src={entry.favicon} className="size-4" /> : <IconWorld />}
           </ItemMedia>
           <ItemContent className="min-w-0">
             <ItemTitle className="w-full truncate">{entry.title || entry.url}</ItemTitle>
