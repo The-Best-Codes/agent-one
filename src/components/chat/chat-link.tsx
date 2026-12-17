@@ -22,7 +22,7 @@ const logger = getLogger(import.meta.url);
 function openInDefaultBrowser(href: string) {
   openUrl(href).catch((error: unknown) => {
     logger.error("Failed to open link:", error);
-    toast.error("Couldn't open this link");
+    toast.error("Couldn't open this link", { id: "chat-link-open-error" });
   });
 }
 

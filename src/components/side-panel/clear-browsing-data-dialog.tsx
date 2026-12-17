@@ -30,6 +30,7 @@ export function ClearBrowsingDataDialog({ open, onOpenChange }: ClearBrowsingDat
       onOpenChange(false);
     } catch (error) {
       toast.error("Couldn't clear browsing data", {
+        id: "browser-clear-data-error",
         description: error instanceof Error ? error.message : String(error),
       });
     } finally {

@@ -74,6 +74,9 @@ export const closeBrowserTab = (tabId: string) => invoke<void>("browser_tab_clos
 
 export const clearBrowserData = () => invoke<void>("browser_clear_data");
 
+export const cancelBrowserDownload = (url: string) =>
+  invoke<void>("browser_download_cancel", { url });
+
 export const evalInBrowserTab = <T = unknown>(tabId: string, script: string, timeoutMs?: number) =>
   invoke<T>("browser_tab_eval", { tabId, script, timeoutMs });
 

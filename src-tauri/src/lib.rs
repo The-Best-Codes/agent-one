@@ -311,6 +311,7 @@ pub fn run() {
                     browser::browser_tab_close,
                     browser::browser_tab_eval,
                     browser::browser_clear_data,
+                    browser::browser_download_cancel,
                     browser::adblock::browser_adblock_configure,
                     computer_use::computer_use_permissions,
                     computer_use::computer_use_request_permission,

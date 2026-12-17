@@ -13,6 +13,7 @@ import {
   type BrowserNativeState,
   type BrowserTabEvent,
   browserTabHistory,
+  cancelBrowserDownload,
   closeBrowserTab,
   configureBrowserAdBlock,
   createBrowserTab,
@@ -69,6 +70,8 @@ export const sidePanelsAtom = atomWithStorage<Record<string, ChatSidePanel>>(
 );
 
 export const browserTabStatesAtom = atom<Record<string, BrowserTabState>>({});
+
+export const sidePanelWidthAtom = atom(0);
 
 const IDLE_TAB_STATE: BrowserTabState = { loading: false, canGoBack: false, canGoForward: false };
 
@@ -382,6 +385,45 @@ function hostOf(url: string) {
   }
 }
 
+const cancelledDownloads = new Set<string>();
+
+function downloadToastId(url: string) {
+  return `browser-download:${url}`;
+}
+
+function showDownloadStarted(url: string, name: string) {
+  cancelledDownloads.delete(url);
+  const id = downloadToastId(url);
+  toast.loading(`Downloading ${name}`, {
+    id,
+    action: {
+      label: "Cancel",
+      onClick: (event) => {
+        event.preventDefault();
+        cancelledDownloads.add(url);
+        toast.info(`Canceled download of ${name}`, { id, action: null });
+        cancelBrowserDownload(url).catch((error: unknown) => {
+          logger.error("Failed to cancel download:", error);
+        });
+      },
+    },
+  });
+}
+
+function showDownloadFinished(url: string, path: string | undefined, success: boolean) {
+  if (cancelledDownloads.delete(url)) return;
+  const id = downloadToastId(url);
+  const name = fileName(path);
+  if (!success) {
+    toast.error(`Couldn't download ${name}`, { id, action: null });
+    return;
+  }
+  toast.success(`Downloaded ${name}`, {
+    id,
+    action: path ? { label: "Show in folder", onClick: () => void revealItemInDir(path) } : null,
+  });
+}
+
 function handleTabEvent(event: BrowserTabEvent) {
   switch (event.kind) {
     case "state":
@@ -401,21 +443,11 @@ function handleTabEvent(event: BrowserTabEvent) {
       break;
     }
     case "downloadStarted":
-      toast.info(`Downloading ${fileName(event.path)}`);
+      if (event.url) showDownloadStarted(event.url, fileName(event.path));
       break;
-    case "downloadFinished": {
-      const path = event.path;
-      if (event.success === false) {
-        toast.error(`Couldn't download ${fileName(path)}`);
-      } else {
-        toast.success(`Downloaded ${fileName(path)}`, {
-          action: path
-            ? { label: "Show in folder", onClick: () => void revealItemInDir(path) }
-            : undefined,
-        });
-      }
+    case "downloadFinished":
+      if (event.url) showDownloadFinished(event.url, event.path, event.success !== false);
       break;
-    }
   }
 }
 

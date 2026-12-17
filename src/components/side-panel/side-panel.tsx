@@ -13,7 +13,7 @@ import { IconDots, IconPlus, IconX } from "@tabler/icons-react";
 import { downloadDir } from "@tauri-apps/api/path";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { openPath } from "@tauri-apps/plugin-opener";
-import { useAtom, useAtomValue } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { useIsResizing } from "react-resizable-panels";
 import { toast } from "sonner";
@@ -65,6 +65,7 @@ import {
   setAdBlockEnabled,
   setBrowserMobileMode,
   setSidePanelOpen,
+  sidePanelWidthAtom,
   type SidePanelTab,
 } from "@/lib/side-panel";
 import { cn } from "@/lib/utils";
@@ -92,7 +93,8 @@ function reloadTab(tab: SidePanelTab) {
 function toggleAdBlock(enabled: boolean) {
   setAdBlockEnabled(enabled).catch((error: unknown) => {
     logger.error("Failed to change ad blocking:", error);
-    toast.error("Couldn't turn on ad blocking", {
+    toast.error(enabled ? "Couldn't turn on ad blocking" : "Couldn't turn off ad blocking", {
+      id: "browser-ad-block-error",
       description: error instanceof Error ? error.message : undefined,
     });
   });
@@ -103,7 +105,7 @@ async function showDownloads() {
     await openPath(await downloadDir());
   } catch (error) {
     logger.error("Failed to open downloads folder:", error);
-    toast.error("Couldn't open your downloads folder");
+    toast.error("Couldn't open your downloads folder", { id: "browser-downloads-folder-error" });
   }
 }
 
@@ -156,7 +158,7 @@ function SidePanelTabButton({
             if (event.key === "Enter" || event.key === " ") activateSidePanelTab(chatId, tab.id);
           }}
           className={cn(
-            "group/tab text-muted-foreground hover:bg-accent/50 hover:text-foreground focus-visible:ring-ring/50 relative flex h-7 max-w-48 min-w-24 flex-1 cursor-default items-center gap-1.5 rounded-md pr-0.5 pl-2 text-xs outline-none select-none focus-visible:ring-[3px]",
+            "group/tab text-muted-foreground hover:bg-accent/50 hover:text-foreground focus-visible:ring-ring/50 relative flex h-7 max-w-48 min-w-24 flex-1 cursor-default items-center gap-0.5 rounded-md pr-0.5 pl-2 text-xs outline-none select-none focus-visible:ring-[3px]",
             isActive && "bg-accent text-foreground hover:bg-accent",
             isDragging && "z-10 shadow-sm",
           )}
@@ -218,16 +220,21 @@ function useMobileViewport(chatId: string, panelRef: RefObject<HTMLDivElement | 
   const enabled = useAtomValue(mobileViewportEnabledAtom);
   const isResizing = useIsResizing();
   const [isNarrow, setIsNarrow] = useState(false);
+  const setPanelWidth = useSetAtom(sidePanelWidthAtom);
 
   useEffect(() => {
     const element = panelRef.current;
     if (!element) return;
     const observer = new ResizeObserver(([entry]) => {
       setIsNarrow(entry.contentRect.width < MOBILE_VIEWPORT_MAX_WIDTH);
+      setPanelWidth(Math.round(element.getBoundingClientRect().width));
     });
     observer.observe(element);
-    return () => observer.disconnect();
-  }, [panelRef]);
+    return () => {
+      observer.disconnect();
+      setPanelWidth(0);
+    };
+  }, [panelRef, setPanelWidth]);
 
   useEffect(() => {
     if (!isResizing) setBrowserMobileMode(chatId, enabled && isNarrow);

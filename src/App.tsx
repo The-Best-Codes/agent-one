@@ -1,7 +1,7 @@
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Outlet, Route, Routes } from "react-router";
-import { Toaster } from "sonner";
 
+import { AppToaster } from "@/components/app/app-toaster";
 import { FileDropGuard } from "@/components/app/file-drop-guard";
 import { LocalProviderStartupSync } from "@/components/app/local-provider-startup-sync";
 import { ModelListStartupSync } from "@/components/app/model-list-startup-sync";
@@ -55,7 +55,7 @@ function App() {
       <UpdateToast />
       <AttachmentPreviewDialog />
       <OnboardingReminder />
-      <Toaster className="pointer-events-auto!" position="top-right" richColors closeButton />
+      <AppToaster />
       <Routes>
         <Route element={<AppLayout />}>
           <Route path="/" element={<IndexRoute />} />

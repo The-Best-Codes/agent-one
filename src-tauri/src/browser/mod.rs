@@ -3,7 +3,7 @@ mod native;
 
 use native::{HistoryAction, NativeState};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex};
@@ -109,6 +109,8 @@ const TAB_INIT_SCRIPT: &str = r#"
 
 static DOWNLOADS: LazyLock<Mutex<HashMap<String, PathBuf>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
+static CANCELLED_DOWNLOADS: LazyLock<Mutex<HashSet<String>>> =
+    LazyLock::new(|| Mutex::new(HashSet::new()));
 static POPUP_COUNTER: AtomicU64 = AtomicU64::new(0);
 static STATE_POLLER_STARTED: AtomicBool = AtomicBool::new(false);
 static STATE_RESEND: AtomicBool = AtomicBool::new(false);
@@ -264,13 +266,30 @@ fn download_handler<R: Runtime>(
                     .lock()
                     .ok()
                     .and_then(|mut downloads| downloads.remove(url.as_str()));
+                let path = path.or(recorded);
+                let cancelled = CANCELLED_DOWNLOADS
+                    .lock()
+                    .map(|mut cancelled| cancelled.remove(url.as_str()))
+                    .unwrap_or(false);
+                if cancelled {
+                    if success
+                        && let Some(path) = &path
+                        && let Err(error) = std::fs::remove_file(path)
+                    {
+                        log::warn!(
+                            "Couldn't remove cancelled download {}: {error}",
+                            path.display()
+                        );
+                    }
+                    return true;
+                }
                 emit(
                     &app,
                     TabEvent {
                         tab_id: tab_id.clone(),
                         kind: "downloadFinished",
                         url: Some(url.to_string()),
-                        path: path.or(recorded).map(|p| p.display().to_string()),
+                        path: path.map(|p| p.display().to_string()),
                         success: Some(success),
                         ..Default::default()
                     },
@@ -370,6 +389,17 @@ fn tab_builder<R: Runtime>(
     );
 
     Ok(builder)
+}
+
+#[tauri::command]
+pub fn browser_download_cancel(url: String) {
+    let active = DOWNLOADS
+        .lock()
+        .map(|downloads| downloads.contains_key(&url))
+        .unwrap_or(false);
+    if active && let Ok(mut cancelled) = CANCELLED_DOWNLOADS.lock() {
+        cancelled.insert(url);
+    }
 }
 
 #[tauri::command]

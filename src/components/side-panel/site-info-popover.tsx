@@ -38,7 +38,9 @@ function SiteAdBlockSwitch({ url }: { url: string }) {
   const toggle = (checked: boolean) => {
     setAdBlockForSite(url, checked).catch((error: unknown) => {
       logger.error("Failed to change ad blocking for site:", error);
-      toast.error("Couldn't change ad blocking for this site");
+      toast.error("Couldn't change ad blocking for this site", {
+        id: "browser-site-ad-block-error",
+      });
     });
   };
 
