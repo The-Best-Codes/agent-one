@@ -665,7 +665,9 @@ export const MainMessageComposer = ({
     <div
       className={cn(
         "flex min-w-0 items-center justify-between gap-1",
-        isFloating ? "@max-lg/chat:bg-secondary px-1 pt-1 @max-lg/chat:pb-1" : "px-1 py-1",
+        isFloating
+          ? "@max-lg/chat:bg-secondary @max-lg/chat:border-border px-1 pt-1 @max-lg/chat:border-t @max-lg/chat:pb-1"
+          : "px-1 py-1",
       )}
     >
       <div className="flex min-w-0 shrink items-center">
