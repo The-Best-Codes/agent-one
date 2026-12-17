@@ -37,6 +37,7 @@ fn set_load_error(key: &str, error: Option<LoadError>) {
     }
 }
 
+#[cfg(target_os = "macos")]
 fn load_error(key: &str) -> Option<LoadError> {
     LOAD_ERRORS.lock().ok()?.get(key).cloned()
 }

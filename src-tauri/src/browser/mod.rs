@@ -20,6 +20,7 @@ const MAIN_LABEL: &str = "main";
 pub(crate) const TAB_LABEL_PREFIX: &str = "browser-tab-";
 pub const POPUP_LABEL_PREFIX: &str = "browser-popup-";
 const TAB_EVENT: &str = "browser-tab-event";
+#[cfg(any(target_os = "macos", windows))]
 const PROFILE_IDENTIFIER: [u8; 16] =
     uuid::uuid!("90f73cc7-fd1f-48ce-bd1c-23775bb4790b").into_bytes();
 const DEFAULT_EVAL_TIMEOUT_MS: u64 = 15_000;
