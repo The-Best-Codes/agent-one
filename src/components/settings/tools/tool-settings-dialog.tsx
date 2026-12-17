@@ -116,7 +116,6 @@ function ToolNumberField({
 const TOOL_NAMES: Partial<Record<ToolId, string>> = {
   webSearch: "Search the web",
   getUrlContent: "Browse",
-  wikipedia: "Wikipedia",
   searchChats: "Search chats",
   readChat: "Read chats",
 };
@@ -253,19 +252,6 @@ function ToolOptions({ toolId, heading, configs, onConfigChange }: ToolOptionsPr
             />
           </div>
         </>
-      ) : null}
-
-      {toolId === "wikipedia" ? (
-        <ToolNumberField
-          id="wikipedia-maxresults"
-          label="Default Max Results"
-          description="Results returned per Wikipedia search."
-          value={configs.wikipedia.defaultMaxResults}
-          min={1}
-          max={50}
-          defaultValue={defaults.wikipedia.defaultMaxResults}
-          onChange={(defaultMaxResults) => onConfigChange("wikipedia", { defaultMaxResults })}
-        />
       ) : null}
 
       {toolId === "viewFile" ? (

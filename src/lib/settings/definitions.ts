@@ -88,7 +88,6 @@ const DEFAULT_TOOL_CONFIGS: ToolConfigs = {
     defaultMaxResults: 20,
     defaultMaxPages: 2,
   },
-  wikipedia: { requiresApproval: false, defaultMaxResults: 10 },
   memory: { requiresApproval: false },
   editFile: { requiresApproval: true },
   createFile: { requiresApproval: true },

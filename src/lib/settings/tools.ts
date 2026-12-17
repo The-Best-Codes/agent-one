@@ -8,7 +8,6 @@ export const APPROVAL_FREE_TOOLS: ToolId[] = [
   "waitNumberMilliseconds",
   "getUrlContent",
   "webSearch",
-  "wikipedia",
   "memory",
   "viewFile",
   "subAgent",

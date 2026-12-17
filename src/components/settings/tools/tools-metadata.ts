@@ -16,7 +16,7 @@ export const TOOL_SETS = {
     "deleteScheduledAgent",
   ],
   scheduledAgentChanges: ["createScheduledAgent", "updateScheduledAgent", "deleteScheduledAgent"],
-  web: ["webSearch", "getUrlContent", "wikipedia"],
+  web: ["webSearch", "getUrlContent"],
   readFiles: ["viewFile"],
   changeFiles: ["editFile", "createFile", "deleteFile"],
   commands: ["executeCommand"],

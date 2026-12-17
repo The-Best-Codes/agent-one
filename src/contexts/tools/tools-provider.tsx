@@ -22,7 +22,6 @@ import {
   createViewFileTool,
   createWaitTool,
   createWebSearchTool,
-  createWikipediaTool,
   createListSettingsTool,
   createGetSettingTool,
   createUpdateSettingTool,
@@ -518,9 +517,6 @@ export const ToolsProvider: React.FC<ToolsProviderProps> = ({ children }) => {
       }
       if (mergedEnabledTools.webSearch) {
         filteredStaticTools.webSearch = createWebSearchTool(mergedToolConfigs.webSearch);
-      }
-      if (mergedEnabledTools.wikipedia) {
-        filteredStaticTools.wikipedia = createWikipediaTool(mergedToolConfigs.wikipedia);
       }
       if (mergedEnabledTools.memory) {
         filteredStaticTools.memory = createMemoryTool(chatContext);
