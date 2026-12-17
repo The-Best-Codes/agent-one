@@ -151,15 +151,15 @@ function useNativeBrowserView(
   const [error, setError] = useState<string | null>(null);
   const [snapshot, setSnapshot] = useState<BrowserSnapshot | null>(null);
   const hiddenRef = useRef(hidden);
-  const scheduleRef = useRef<(() => void) | null>(null);
+  const syncRef = useRef<(() => void) | null>(null);
   const isBlank = tab.url === BLANK_PAGE_URL;
   const createWebview = useEffectEvent((bounds: BrowserTabBounds) =>
     ensureBrowserWebview(tab, bounds, false),
   );
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     hiddenRef.current = hidden;
-    scheduleRef.current?.();
+    syncRef.current?.();
   }, [hidden]);
 
   useLayoutEffect(() => {
@@ -242,7 +242,7 @@ function useNativeBrowserView(
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(sync);
     };
-    scheduleRef.current = schedule;
+    syncRef.current = sync;
 
     createWebview(measure())
       .then(() => {
@@ -262,7 +262,7 @@ function useNativeBrowserView(
     return () => {
       disposed = true;
       visible = false;
-      scheduleRef.current = null;
+      syncRef.current = null;
       cancelAnimationFrame(frame);
       observer.disconnect();
       window.removeEventListener("resize", schedule);
