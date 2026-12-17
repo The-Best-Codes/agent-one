@@ -144,7 +144,7 @@ function SidePanelTabButton({
             if (event.key === "Enter" || event.key === " ") activateSidePanelTab(chatId, tab.id);
           }}
           className={cn(
-            "group/tab text-muted-foreground hover:bg-accent/50 hover:text-foreground focus-visible:ring-ring/50 relative flex h-7 max-w-48 min-w-24 flex-1 cursor-default items-center gap-0.5 rounded-md pr-0.5 pl-2 text-xs outline-none select-none focus-visible:ring-[3px]",
+            "group/tab text-muted-foreground hover:bg-accent/50 hover:text-foreground focus-visible:ring-ring/50 relative flex h-7 max-w-48 min-w-24 flex-1 cursor-default items-center gap-1.5 rounded-md pr-0.5 pl-2 text-xs outline-none select-none focus-visible:ring-[3px]",
             isActive && "bg-accent text-foreground hover:bg-accent",
             isDragging && "z-10 shadow-sm",
           )}
@@ -156,7 +156,7 @@ function SidePanelTabButton({
             size="icon-xs"
             aria-label="Close tab"
             title="Close tab"
-            className={cn(!isActive && "hidden group-hover/tab:inline-flex")}
+            className={cn(!isActive && "hidden group-hover/tab:inline-flex -ml-1")}
             onPointerDown={(event) => event.stopPropagation()}
             onClick={(event) => {
               event.stopPropagation();
