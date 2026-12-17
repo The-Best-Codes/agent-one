@@ -42,6 +42,13 @@ export const collapsedProjectIdsAtom = atomWithStorage<string[]>(
   { getOnInit: true },
 );
 
+export const projectOrderAtom = atomWithStorage<string[]>(
+  "agent-one-project-order",
+  [],
+  undefined,
+  { getOnInit: true },
+);
+
 export const onboardingCompletedAtom = atomWithStorage(
   "agent-one-onboarding-completed",
   false,

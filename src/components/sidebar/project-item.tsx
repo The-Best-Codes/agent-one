@@ -32,7 +32,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { usePersistence } from "@/contexts/persistence/persistence-hooks";
 import { getLogger } from "@/lib/logger";
-import type { Project } from "@/lib/projects";
+import { moveProject, type Project } from "@/lib/projects";
 import { cn } from "@/lib/utils";
 
 import { DeleteProjectDialog, ProjectDialog } from "./dialogs";
@@ -40,6 +40,9 @@ import { DeleteProjectDialog, ProjectDialog } from "./dialogs";
 const logger = getLogger(import.meta.url);
 
 const CHAT_DRAG_TYPE = "application/agent-one-chat";
+const PROJECT_DRAG_TYPE = "application/agent-one-project";
+
+let draggingProjectId: string | null = null;
 
 interface ProjectItemProps {
   project: Project;
@@ -56,6 +59,8 @@ export const ProjectItem = memo(
     const [showDeleteDialog, setShowDeleteDialog] = useState(false);
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
     const [isDragOver, setIsDragOver] = useState(false);
+    const [isDragging, setIsDragging] = useState(false);
+    const [dropPosition, setDropPosition] = useState<"before" | "after" | null>(null);
 
     return (
       <>
@@ -68,18 +73,49 @@ export const ProjectItem = memo(
                 "group/project-item relative w-full justify-start pr-1 pl-2 transition-none",
                 selectionMode ? "mb-0.5" : "mt-0.5",
                 isDragOver && "bg-muted ring-ring ring-1",
+                isDragging && "opacity-50",
               )}
             >
               <div
+                draggable
+                onDragStart={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  draggingProjectId = project.id;
+                  e.dataTransfer.setData(PROJECT_DRAG_TYPE, project.id);
+                  e.dataTransfer.effectAllowed = "move";
+                  setIsDragging(true);
+                }}
+                onDragEnd={() => {
+                  draggingProjectId = null;
+                  setIsDragging(false);
+                }}
                 onDragOver={(e) => {
+                  if (e.dataTransfer.types.includes(PROJECT_DRAG_TYPE)) {
+                    if (!draggingProjectId || draggingProjectId === project.id) return;
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = "move";
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    setDropPosition(e.clientY < rect.top + rect.height / 2 ? "before" : "after");
+                    return;
+                  }
                   if (!e.dataTransfer.types.includes(CHAT_DRAG_TYPE)) return;
                   e.preventDefault();
                   e.dataTransfer.dropEffect = "copy";
                   setIsDragOver(true);
                 }}
-                onDragLeave={() => setIsDragOver(false)}
+                onDragLeave={() => {
+                  setIsDragOver(false);
+                  setDropPosition(null);
+                }}
                 onDrop={(e) => {
                   setIsDragOver(false);
+                  setDropPosition(null);
+                  const projectId = e.dataTransfer.getData(PROJECT_DRAG_TYPE);
+                  if (projectId) {
+                    e.preventDefault();
+                    if (dropPosition) moveProject(projectId, project.id, dropPosition);
+                    return;
+                  }
                   const data = e.dataTransfer.getData(CHAT_DRAG_TYPE);
                   if (!data) return;
                   e.preventDefault();
@@ -91,6 +127,14 @@ export const ProjectItem = memo(
                   }
                 }}
               >
+                {dropPosition && (
+                  <span
+                    className={cn(
+                      "bg-primary pointer-events-none absolute inset-x-1 h-0.5 rounded-full",
+                      dropPosition === "before" ? "-top-0.5" : "-bottom-0.5",
+                    )}
+                  />
+                )}
                 <button
                   type="button"
                   className={cn(

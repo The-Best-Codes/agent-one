@@ -4,7 +4,7 @@ import { generateId } from "ai";
 import { atom, getDefaultStore } from "jotai";
 
 import { resolvePath } from "@/lib/ai/tools/utils/path";
-import { globalAgentsFilesAtom } from "@/lib/jotai/device-atoms";
+import { globalAgentsFilesAtom, projectOrderAtom } from "@/lib/jotai/device-atoms";
 import { getLogger } from "@/lib/logger";
 import { type Project, projectStorage } from "@/lib/storage/project-storage";
 
@@ -19,9 +19,16 @@ export const projectsAtom = atom<Project[]>([]);
 export const projectsLoadedAtom = atom(false);
 
 function sortProjects(projects: Project[]): Project[] {
+  const order = getDefaultStore().get(projectOrderAtom);
+  const rank = (id: string) => {
+    const index = order.indexOf(id);
+    return index === -1 ? order.length : index;
+  };
   return [...projects].sort(
     (a, b) =>
-      a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) || a.id.localeCompare(b.id),
+      rank(a.id) - rank(b.id) ||
+      a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) ||
+      a.id.localeCompare(b.id),
   );
 }
 
@@ -79,6 +86,23 @@ export function updateProject(
   );
   persistProject(project);
   return project;
+}
+
+export function moveProject(id: string, targetId: string, position: "before" | "after") {
+  if (id === targetId) return;
+  const store = getDefaultStore();
+  const current = store.get(projectsAtom);
+  const moving = current.find((project) => project.id === id);
+  if (!moving) return;
+  const rest = current.filter((project) => project.id !== id);
+  const targetIndex = rest.findIndex((project) => project.id === targetId);
+  if (targetIndex === -1) return;
+  rest.splice(position === "before" ? targetIndex : targetIndex + 1, 0, moving);
+  store.set(
+    projectOrderAtom,
+    rest.map((project) => project.id),
+  );
+  store.set(projectsAtom, rest);
 }
 
 export function deleteProject(id: string) {
