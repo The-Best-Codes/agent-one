@@ -80,7 +80,6 @@ const COLOR_OPTIONS = {
 
 const DEFAULT_TOOL_CONFIGS: ToolConfigs = {
   dateTime: { requiresApproval: false, useUtc: false },
-  waitNumberMilliseconds: { requiresApproval: false, maxMs: 60000, minMs: 0 },
   getUrlContent: { requiresApproval: false, maxUrls: 10, minUrls: 1, defaultMaxLength: 5000 },
   webSearch: {
     requiresApproval: false,
@@ -88,7 +87,6 @@ const DEFAULT_TOOL_CONFIGS: ToolConfigs = {
     defaultMaxResults: 20,
     defaultMaxPages: 2,
   },
-  wikipedia: { requiresApproval: false, defaultMaxResults: 10 },
   memory: { requiresApproval: false },
   editFile: { requiresApproval: true },
   createFile: { requiresApproval: true },
@@ -96,8 +94,7 @@ const DEFAULT_TOOL_CONFIGS: ToolConfigs = {
   viewFile: { requiresApproval: false, defaultMaxChars: 10000 },
   executeCommand: { requiresApproval: true, defaultTimeoutMs: 120000, maxScrollbackChars: 25000 },
   subAgent: { requiresApproval: false },
-  listSettings: { requiresApproval: false },
-  getSetting: { requiresApproval: false },
+  readSettings: { requiresApproval: false },
   updateSetting: { requiresApproval: true },
   listScheduledAgents: { requiresApproval: false },
   createScheduledAgent: { requiresApproval: true },

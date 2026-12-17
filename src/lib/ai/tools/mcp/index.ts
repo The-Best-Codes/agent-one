@@ -20,6 +20,7 @@ import { getLogger } from "@/lib/logger";
 import { spawnCommand, type RunCommandHandle } from "@/lib/run-command";
 import { type McpHttpServerConfig, type McpServerConfig } from "@/lib/settings/types";
 
+import { withActionLabel } from "./action-label";
 import { checkOAuthSupport, isAuthError, promptLoginToast, promptSoftLoginToast } from "./oauth";
 
 const store = getDefaultStore();
@@ -742,7 +743,7 @@ export function buildMcpServerSlugMap(servers: McpServerConfig[]): Map<string, s
 export function prefixMcpToolNames(tools: ToolSet, serverSlug: string, serverId: string): ToolSet {
   const prefixed: ToolSet = {};
   for (const [name, tool] of Object.entries(tools)) {
-    const wrappedTool = wrapMcpToolWithAbortRace(tool as Tool<unknown, unknown>);
+    const wrappedTool = withActionLabel(wrapMcpToolWithAbortRace(tool as Tool<unknown, unknown>));
     prefixed[`${MCP_TOOL_PREFIX}${serverSlug}${MCP_TOOL_SEPARATOR}${name}`] = {
       ...wrappedTool,
       metadata: {

@@ -8,7 +8,6 @@ import {
   createCreateFileTool,
   createDateTimeTool,
   createDeleteFileTool,
-  createDescribeNextToolTool,
   createEditFileTool,
   createExecuteCommandTool,
   createGetUrlContentTool,
@@ -20,11 +19,8 @@ import {
   createAnalyzeFileTool,
   createGetAccountDetailsTool,
   createViewFileTool,
-  createWaitTool,
   createWebSearchTool,
-  createWikipediaTool,
-  createListSettingsTool,
-  createGetSettingTool,
+  createReadSettingsTool,
   createUpdateSettingTool,
   createCreateScheduledAgentTool,
   createDeleteScheduledAgentTool,
@@ -506,11 +502,6 @@ export const ToolsProvider: React.FC<ToolsProviderProps> = ({ children }) => {
       if (mergedEnabledTools.dateTime) {
         filteredStaticTools.dateTime = createDateTimeTool(mergedToolConfigs.dateTime);
       }
-      if (mergedEnabledTools.waitNumberMilliseconds) {
-        filteredStaticTools.waitNumberMilliseconds = createWaitTool(
-          mergedToolConfigs.waitNumberMilliseconds,
-        );
-      }
       if (mergedEnabledTools.getUrlContent) {
         filteredStaticTools.getUrlContent = createGetUrlContentTool(
           mergedToolConfigs.getUrlContent,
@@ -518,9 +509,6 @@ export const ToolsProvider: React.FC<ToolsProviderProps> = ({ children }) => {
       }
       if (mergedEnabledTools.webSearch) {
         filteredStaticTools.webSearch = createWebSearchTool(mergedToolConfigs.webSearch);
-      }
-      if (mergedEnabledTools.wikipedia) {
-        filteredStaticTools.wikipedia = createWikipediaTool(mergedToolConfigs.wikipedia);
       }
       if (mergedEnabledTools.memory) {
         filteredStaticTools.memory = createMemoryTool(chatContext);
@@ -549,11 +537,8 @@ export const ToolsProvider: React.FC<ToolsProviderProps> = ({ children }) => {
       if (mergedEnabledTools.subAgent && options?.subAgentContext) {
         filteredStaticTools.subAgent = createSubAgentTool(options.subAgentContext);
       }
-      if (mergedEnabledTools.listSettings) {
-        filteredStaticTools.listSettings = createListSettingsTool();
-      }
-      if (mergedEnabledTools.getSetting) {
-        filteredStaticTools.getSetting = createGetSettingTool();
+      if (mergedEnabledTools.readSettings) {
+        filteredStaticTools.readSettings = createReadSettingsTool();
       }
       if (mergedEnabledTools.updateSetting) {
         filteredStaticTools.updateSetting = createUpdateSettingTool();
@@ -656,15 +641,10 @@ export const ToolsProvider: React.FC<ToolsProviderProps> = ({ children }) => {
         ...Object.fromEntries(
           Object.entries(deferredTools).map(([name, tool]) => [name, hideUntilLoaded(tool)]),
         ),
-        ...(Object.keys(mcpTools).length > 0 && {
-          describeNextTool: createDescribeNextToolTool(),
-        }),
       };
 
       if (options?.toolBehavior === "ask" || options?.toolBehavior === "yolo") {
-        tools = applyApprovalConfigToTools(tools, options.toolBehavior === "ask", {
-          describeNextTool: false,
-        });
+        tools = applyApprovalConfigToTools(tools, options.toolBehavior === "ask");
       }
 
       return tools;

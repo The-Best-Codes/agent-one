@@ -137,10 +137,8 @@ export type McpServerConfig = McpStdioServerConfig | McpHttpServerConfig;
 
 export type ToolId =
   | "dateTime"
-  | "waitNumberMilliseconds"
   | "getUrlContent"
   | "webSearch"
-  | "wikipedia"
   | "memory"
   | "editFile"
   | "createFile"
@@ -148,8 +146,7 @@ export type ToolId =
   | "viewFile"
   | "executeCommand"
   | "subAgent"
-  | "listSettings"
-  | "getSetting"
+  | "readSettings"
   | "updateSetting"
   | "listScheduledAgents"
   | "createScheduledAgent"
@@ -166,12 +163,6 @@ export type ToolId =
 export interface DateTimeToolConfig {
   requiresApproval: boolean;
   useUtc: boolean;
-}
-
-export interface WaitToolConfig {
-  requiresApproval: boolean;
-  maxMs: number;
-  minMs: number;
 }
 
 export interface GetUrlContentToolConfig {
@@ -215,20 +206,11 @@ export interface ExecuteCommandToolConfig {
   maxScrollbackChars: number;
 }
 
-export interface WikipediaToolConfig {
-  requiresApproval: boolean;
-  defaultMaxResults: number;
-}
-
 export interface SubAgentToolConfig {
   requiresApproval: boolean;
 }
 
-export interface ListSettingsToolConfig {
-  requiresApproval: boolean;
-}
-
-export interface GetSettingToolConfig {
+export interface ReadSettingsToolConfig {
   requiresApproval: boolean;
 }
 
@@ -275,10 +257,8 @@ export interface BrowserActToolConfig {
 
 export interface ToolConfigs {
   dateTime: DateTimeToolConfig;
-  waitNumberMilliseconds: WaitToolConfig;
   getUrlContent: GetUrlContentToolConfig;
   webSearch: WebSearchToolConfig;
-  wikipedia: WikipediaToolConfig;
   memory: MemoryToolConfig;
   editFile: EditFileToolConfig;
   createFile: CreateFileToolConfig;
@@ -286,8 +266,7 @@ export interface ToolConfigs {
   viewFile: ViewFileToolConfig;
   executeCommand: ExecuteCommandToolConfig;
   subAgent: SubAgentToolConfig;
-  listSettings: ListSettingsToolConfig;
-  getSetting: GetSettingToolConfig;
+  readSettings: ReadSettingsToolConfig;
   updateSetting: UpdateSettingToolConfig;
   listScheduledAgents: ScheduledAgentToolConfig;
   createScheduledAgent: ScheduledAgentToolConfig;

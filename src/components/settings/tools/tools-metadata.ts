@@ -7,7 +7,7 @@ import type { ToolId } from "@/lib/settings/types";
 export const TOOL_SETS = {
   memory: ["memory"],
   chatHistory: ["searchChats", "readChat"],
-  settings: ["listSettings", "getSetting", "updateSetting"],
+  settings: ["readSettings", "updateSetting"],
   settingsChanges: ["updateSetting"],
   scheduledAgents: [
     "listScheduledAgents",
@@ -16,7 +16,7 @@ export const TOOL_SETS = {
     "deleteScheduledAgent",
   ],
   scheduledAgentChanges: ["createScheduledAgent", "updateScheduledAgent", "deleteScheduledAgent"],
-  web: ["webSearch", "getUrlContent", "wikipedia"],
+  web: ["webSearch", "getUrlContent"],
   readFiles: ["viewFile"],
   changeFiles: ["editFile", "createFile", "deleteFile"],
   commands: ["executeCommand"],

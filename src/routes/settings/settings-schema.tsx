@@ -685,13 +685,13 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
           {
             id: "allow-web-access",
             label: "Allow web access",
-            description: "Search the web, read web pages, and look things up on Wikipedia.",
-            keywords: ["internet", "browse", "search", "wikipedia", "tool", "online"],
+            description: "Search the web and read web pages.",
+            keywords: ["internet", "browse", "search", "tool", "online"],
             tool: {
               access: TOOL_SETS.web,
               options: {
                 title: "Web access",
-                description: "Limits for searching the web, reading pages, and Wikipedia.",
+                description: "Limits for searching the web and reading pages.",
               },
             },
           },
