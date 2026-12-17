@@ -30,6 +30,8 @@ const STATE_POLL_INTERVAL: Duration = Duration::from_millis(150);
 const STATE_READ_TIMEOUT: Duration = Duration::from_secs(1);
 const SNAPSHOT_TIMEOUT: Duration = Duration::from_millis(500);
 const REVEAL_TIMEOUT: Duration = Duration::from_millis(300);
+const SCREENSHOT_TIMEOUT: Duration = Duration::from_secs(5);
+const MAX_SCREENSHOTS: usize = 20;
 const MAX_FAVICON_LENGTH: usize = 64 * 1024;
 
 const FAVICON_SCRIPT: &str = r#"(() => {
@@ -512,6 +514,57 @@ pub async fn browser_tab_capture<R: Runtime>(
             base64::engine::general_purpose::STANDARD.encode(bytes)
         )
     }))
+}
+
+#[tauri::command]
+pub async fn browser_tab_screenshot<R: Runtime>(
+    app: AppHandle<R>,
+    tab_id: String,
+) -> Result<String, String> {
+    let webview = get_tab(&app, &tab_id)?;
+    let bytes = timeout(SCREENSHOT_TIMEOUT, native::snapshot(&webview))
+        .await
+        .map_err(|_| "Taking the screenshot timed out.".to_string())?
+        .ok()
+        .flatten()
+        .ok_or_else(|| "Couldn't take a screenshot of the tab.".to_string())?;
+    let dir = app
+        .path()
+        .app_cache_dir()
+        .map_err(|e| e.to_string())?
+        .join("browser-screenshots");
+    tokio::fs::create_dir_all(&dir)
+        .await
+        .map_err(|e| e.to_string())?;
+    prune_screenshots(&dir).await;
+    let millis = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_millis())
+        .unwrap_or_default();
+    let path = dir.join(format!("{tab_id}-{millis}.png"));
+    tokio::fs::write(&path, bytes)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(path.display().to_string())
+}
+
+async fn prune_screenshots(dir: &std::path::Path) {
+    let Ok(mut entries) = tokio::fs::read_dir(dir).await else {
+        return;
+    };
+    let mut files = Vec::new();
+    while let Ok(Some(entry)) = entries.next_entry().await {
+        if let Ok(modified) = entry.metadata().await.and_then(|meta| meta.modified()) {
+            files.push((modified, entry.path()));
+        }
+    }
+    if files.len() < MAX_SCREENSHOTS {
+        return;
+    }
+    files.sort();
+    for (_, path) in &files[..=files.len() - MAX_SCREENSHOTS] {
+        let _ = tokio::fs::remove_file(path).await;
+    }
 }
 
 #[tauri::command]

@@ -338,7 +338,7 @@ function AddressBar({ tab, isLoading }: { tab: SidePanelTab; isLoading: boolean 
   };
 
   return (
-    <InputGroup className="h-8 min-w-0 flex-1 has-[>[data-align=inline-start]]:[&>input]:pl-0">
+    <InputGroup className="min-w-0 flex-1 has-[>[data-align=inline-start]]:[&>input]:pl-0">
       <InputGroupAddon>
         <SiteInfoPopover url={tab.url} disabled={isBlank || isLoading} />
       </InputGroupAddon>

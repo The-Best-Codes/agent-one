@@ -324,6 +324,83 @@ function hostOf(url: string) {
   }
 }
 
+export interface BrowserDownload {
+  url: string;
+  path?: string;
+  tabId: string;
+  chatId?: string;
+  status: "downloading" | "finished" | "failed" | "canceled";
+  startedAt: number;
+}
+
+const MAX_DOWNLOADS = 20;
+const downloads: BrowserDownload[] = [];
+const downloadWaiters = new Set<() => void>();
+
+function recordDownloadStarted(tabId: string, url: string, path: string | undefined) {
+  downloads.push({
+    url,
+    path,
+    tabId,
+    chatId: findBrowserTab(tabId)?.chatId,
+    status: "downloading",
+    startedAt: Date.now(),
+  });
+  downloads.splice(0, Math.max(0, downloads.length - MAX_DOWNLOADS));
+}
+
+function findActiveDownload(url: string) {
+  return [...downloads]
+    .reverse()
+    .find((candidate) => candidate.url === url && candidate.status === "downloading");
+}
+
+function updateDownload(url: string, patch: Partial<BrowserDownload>) {
+  const download = findActiveDownload(url);
+  if (!download) return;
+  Object.assign(download, patch);
+  downloadWaiters.forEach((notify) => notify());
+}
+
+export function getBrowserDownloads(chatId: string, since = 0) {
+  return downloads
+    .filter((download) => download.chatId === chatId && download.startedAt >= since)
+    .map((download) => ({ ...download }));
+}
+
+export function waitForBrowserDownloads(chatId: string, timeoutMs: number) {
+  const pending = () =>
+    downloads.some((download) => download.chatId === chatId && download.status === "downloading");
+  return new Promise<void>((resolve) => {
+    if (!pending()) {
+      resolve();
+      return;
+    }
+    const done = () => {
+      clearTimeout(timer);
+      downloadWaiters.delete(check);
+      resolve();
+    };
+    const check = () => {
+      if (!pending()) done();
+    };
+    const timer = setTimeout(done, timeoutMs);
+    downloadWaiters.add(check);
+  });
+}
+
+export async function cancelDownload(url: string) {
+  const download = findActiveDownload(url);
+  if (!download) throw new Error("There's no download in progress from that URL.");
+  cancelledDownloads.add(url);
+  updateDownload(url, { status: "canceled" });
+  toast.info(`Canceled download of ${fileName(download.path)}`, {
+    id: downloadToastId(url),
+    action: null,
+  });
+  await cancelBrowserDownload(url);
+}
+
 const cancelledDownloads = new Set<string>();
 
 function downloadToastId(url: string) {
@@ -339,9 +416,7 @@ function showDownloadStarted(url: string, name: string) {
       label: "Cancel",
       onClick: (event) => {
         event.preventDefault();
-        cancelledDownloads.add(url);
-        toast.info(`Canceled download of ${name}`, { id, action: null });
-        cancelBrowserDownload(url).catch((error: unknown) => {
+        cancelDownload(url).catch((error: unknown) => {
           logger.error("Failed to cancel download:", error);
         });
       },
@@ -379,10 +454,20 @@ function handleTabEvent(event: BrowserTabEvent) {
       break;
     }
     case "downloadStarted":
-      if (event.url) showDownloadStarted(event.url, fileName(event.path));
+      if (event.url) {
+        recordDownloadStarted(event.tabId, event.url, event.path);
+        showDownloadStarted(event.url, fileName(event.path));
+      }
       break;
     case "downloadFinished":
-      if (event.url) showDownloadFinished(event.url, event.path, event.success !== false);
+      if (event.url) {
+        const success = event.success !== false;
+        updateDownload(event.url, {
+          status: success ? "finished" : "failed",
+          ...(event.path ? { path: event.path } : {}),
+        });
+        showDownloadFinished(event.url, event.path, success);
+      }
       break;
   }
 }
@@ -396,12 +481,24 @@ function startTabEvents() {
 
 export const MOBILE_VIEWPORT_MAX_WIDTH = 640;
 
-export const mobileViewportEnabledAtom = atomWithStorage(
-  "agent-one-browser-mobile-viewport",
-  true,
+export type BrowserSiteMode = "auto" | "mobile" | "desktop";
+
+export const browserSiteModeAtom = atomWithStorage<BrowserSiteMode>(
+  "agent-one-browser-site-mode",
+  "auto",
   undefined,
   { getOnInit: true },
 );
+
+export function shouldUseMobileSites(mode: BrowserSiteMode, panelWidth: number) {
+  if (mode === "auto") return panelWidth > 0 && panelWidth < MOBILE_VIEWPORT_MAX_WIDTH;
+  return mode === "mobile";
+}
+
+export function setBrowserSiteMode(chatId: string, mode: BrowserSiteMode) {
+  store.set(browserSiteModeAtom, mode);
+  setBrowserMobileMode(chatId, shouldUseMobileSites(mode, store.get(sidePanelWidthAtom)));
+}
 
 let mobileMode = false;
 

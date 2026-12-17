@@ -64,6 +64,9 @@ export const setBrowserTabVisible = (tabId: string, visible: boolean) =>
 export const captureBrowserTab = (tabId: string) =>
   invoke<string | null>("browser_tab_capture", { tabId });
 
+export const screenshotBrowserTab = (tabId: string) =>
+  invoke<string>("browser_tab_screenshot", { tabId });
+
 export const navigateBrowserTab = (tabId: string, url: string) =>
   invoke<void>("browser_tab_navigate", { tabId, url });
 

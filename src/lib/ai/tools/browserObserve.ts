@@ -6,19 +6,31 @@ import {
   type AdBlockInfo,
   BROWSER_GUIDANCE,
   getAdBlockInfo,
+  type BrowserDownloadInfo,
   type BrowserTabInfo,
   getBrowserTabInfo,
+  getSidePanelInfo,
+  listChatDownloads,
   listChatBrowserTabs,
   prepareBrowserTab,
   requireChatId,
   resolveBrowserTab,
+  type SidePanelInfo,
 } from "@/lib/ai/tools/utils/browser";
-import { BLANK_PAGE_URL, readBrowserTabText, snapshotBrowserTab } from "@/lib/browser";
+import {
+  BLANK_PAGE_URL,
+  readBrowserTabText,
+  screenshotBrowserTab,
+  snapshotBrowserTab,
+} from "@/lib/browser";
 import type { BrowserObserveToolConfig } from "@/lib/settings/types";
 
 export interface BrowserObserveOutput {
+  panel: SidePanelInfo;
   tabs: BrowserTabInfo[];
+  downloads?: BrowserDownloadInfo[];
   adBlocking?: AdBlockInfo;
+  screenshotPath?: string;
   tab?: BrowserTabInfo;
   content?: string;
   truncated?: boolean;
@@ -32,13 +44,14 @@ export const createBrowserObserveTool = (
   tool({
     description: `See the browser tabs in this chat's side panel and read what's on them.
 
-- listTabs: list the open tabs and the ad blocker's settings.
+- listTabs: whether the side panel is open, which tab the user is looking at, the open tabs, recent downloads, and the ad blocker's settings.
 - snapshot: an outline of the page's text and interactive elements. Each interactive element has a [ref=N] you can pass to browserAct.
 - readText: the page's plain text, for reading long articles. Use offset to continue where nextOffset says.
+- screenshot: save a PNG of the visible part of the page and get its path. View it with analyzeFile.
 
 ${BROWSER_GUIDANCE}`,
     inputSchema: z.object({
-      action: z.enum(["listTabs", "snapshot", "readText"]),
+      action: z.enum(["listTabs", "snapshot", "readText", "screenshot"]),
       tabId: z
         .string()
         .optional()
@@ -62,7 +75,12 @@ ${BROWSER_GUIDANCE}`,
       const currentChatId = requireChatId(chatId);
 
       if (input.action === "listTabs") {
-        return { tabs: listChatBrowserTabs(currentChatId), adBlocking: getAdBlockInfo() };
+        return {
+          panel: getSidePanelInfo(currentChatId),
+          tabs: listChatBrowserTabs(currentChatId),
+          downloads: listChatDownloads(currentChatId),
+          adBlocking: getAdBlockInfo(),
+        };
       }
 
       const tab = resolveBrowserTab(currentChatId, input.tabId);
@@ -70,6 +88,15 @@ ${BROWSER_GUIDANCE}`,
         throw new Error("This tab is empty. Navigate it to a page with browserAct first.");
       }
       await raceWithAbort(prepareBrowserTab(tab), abortSignal);
+
+      if (input.action === "screenshot") {
+        return {
+          panel: getSidePanelInfo(currentChatId),
+          tabs: listChatBrowserTabs(currentChatId),
+          tab: getBrowserTabInfo(currentChatId, tab.id),
+          screenshotPath: await raceWithAbort(screenshotBrowserTab(tab.id), abortSignal),
+        };
+      }
 
       const maxLength = input.maxLength ?? config.defaultMaxLength;
       const page = await raceWithAbort(
@@ -80,6 +107,7 @@ ${BROWSER_GUIDANCE}`,
       );
 
       return {
+        panel: getSidePanelInfo(currentChatId),
         tabs: listChatBrowserTabs(currentChatId),
         tab: getBrowserTabInfo(currentChatId, tab.id),
         content: page.content,

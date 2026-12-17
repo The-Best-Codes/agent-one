@@ -4,7 +4,11 @@ import { isWebUrl } from "@/lib/browser";
 import {
   adBlockAllowedSitesAtom,
   adBlockEnabledAtom,
+  type BrowserDownload,
+  type BrowserSiteMode,
+  browserSiteModeAtom,
   ensureBrowserWebview,
+  getBrowserDownloads,
   getChatSidePanel,
   getSidePanelTabTitle,
   isAdBlockingSite,
@@ -20,6 +24,12 @@ export const BROWSER_GUIDANCE = `The browser lives in the side panel of this cha
 
 Typical flow: open or pick a tab with browserAct, read it with browserObserve (snapshot gives [ref=N] handles for interactive elements), act on refs with browserAct, then observe again to check the result. Refs only last until the next snapshot or page change.
 
+When the user refers to "this page", "this form", or similar, they mean the tab they're looking at: the active tab while the side panel is open. Actions default to that tab. The user can switch tabs, resize the side panel, and close it at any time, so check listTabs if you aren't sure what they're looking at.
+
+To see how a page looks (images, charts, layout, or anything the snapshot misses), take a screenshot with browserObserve and view the saved image with analyzeFile.
+
+Files downloaded by the page are saved to the user's Downloads folder. Results list downloads with their status and path, so you can read a downloaded file with your file tools once it finishes.
+
 Ads and trackers are blocked by default. If a page looks broken or says to turn off an ad blocker, you can turn blocking off for that site with browserAct setAdBlocking.`;
 
 export interface BrowserTabInfo {
@@ -30,6 +40,32 @@ export interface BrowserTabInfo {
   active: boolean;
   loading: boolean;
   adBlocking?: boolean;
+}
+
+export interface SidePanelInfo {
+  open: boolean;
+  focusedTabId: string | null;
+  siteMode: BrowserSiteMode;
+}
+
+export function getSidePanelInfo(chatId: string): SidePanelInfo {
+  const panel = getChatSidePanel(chatId);
+  return {
+    open: panel.open,
+    focusedTabId: panel.open ? panel.activeTabId : null,
+    siteMode: getDefaultStore().get(browserSiteModeAtom),
+  };
+}
+
+export type BrowserDownloadInfo = Omit<BrowserDownload, "chatId" | "startedAt">;
+
+export function listChatDownloads(chatId: string, since?: number): BrowserDownloadInfo[] {
+  return getBrowserDownloads(chatId, since).map(({ url, path, tabId, status }) => ({
+    url,
+    path,
+    tabId,
+    status,
+  }));
 }
 
 export interface AdBlockInfo {

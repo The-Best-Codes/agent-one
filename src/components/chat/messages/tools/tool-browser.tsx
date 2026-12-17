@@ -51,6 +51,9 @@ function tabName(tab: BrowserTabInfo | undefined) {
 
 function describeObserve(input: BrowserToolInput, output?: BrowserObserveOutput) {
   if (input.action === "listTabs") return "Looked at the browser tabs";
+  if (input.action === "screenshot") {
+    return output ? `Took a screenshot of ${tabName(output.tab)}` : "Taking a screenshot";
+  }
   if (!output) return input.action === "readText" ? "Reading the page" : "Looking at the page";
   return `${input.action === "readText" ? "Read" : "Looked at"} ${tabName(output.tab)}`;
 }
@@ -71,6 +74,13 @@ function describeAct(input: BrowserToolInput) {
   }
 }
 
+const DOWNLOAD_STATUS_LABELS = {
+  downloading: "Downloading",
+  finished: "Downloaded",
+  failed: "Failed",
+  canceled: "Canceled",
+} as const;
+
 function CodeBlock({ children }: { children: string }) {
   return (
     <pre className="bg-muted max-h-64 overflow-auto rounded-md p-2 font-mono text-xs whitespace-pre-wrap">
@@ -84,6 +94,7 @@ function Details({ input, output }: { input: BrowserToolInput; output?: unknown 
   const observe = output as BrowserObserveOutput | undefined;
   const typed = input.action === "type" ? input.text : undefined;
   const pageUrl = act?.tab?.url ?? observe?.tab?.url ?? input.url;
+  const downloads = act?.downloads ?? observe?.downloads;
 
   return (
     <div className="flex flex-col gap-2">
@@ -92,6 +103,20 @@ function Details({ input, output }: { input: BrowserToolInput; output?: unknown 
       {input.script ? <CodeBlock>{input.script}</CodeBlock> : null}
       {act?.result ? <CodeBlock>{act.result}</CodeBlock> : null}
       {observe?.content ? <CodeBlock>{observe.content}</CodeBlock> : null}
+      {observe?.screenshotPath ? <CodeBlock>{observe.screenshotPath}</CodeBlock> : null}
+      {downloads?.length ? (
+        <ul className="flex flex-col gap-1">
+          {downloads.map((download) => (
+            <li
+              key={`${download.url}-${download.path}`}
+              className="flex min-w-0 items-center gap-2"
+            >
+              <span className="truncate">{download.path ?? download.url}</span>
+              <Badge variant="secondary">{DOWNLOAD_STATUS_LABELS[download.status]}</Badge>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {input.action === "listTabs" && observe?.tabs ? (
         observe.tabs.length === 0 ? (
           <p className="text-muted-foreground">No tabs are open.</p>

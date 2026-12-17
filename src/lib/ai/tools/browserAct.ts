@@ -5,14 +5,18 @@ import { raceWithAbort } from "@/lib/ai/tools/utils/abort";
 import {
   type AdBlockInfo,
   BROWSER_GUIDANCE,
+  type BrowserDownloadInfo,
   type BrowserTabInfo,
   getAdBlockInfo,
   getBrowserTabInfo,
+  getSidePanelInfo,
   listChatBrowserTabs,
+  listChatDownloads,
   prepareBrowserTab,
   requireChatId,
   resolveBrowserTab,
   runAndSettle,
+  type SidePanelInfo,
 } from "@/lib/ai/tools/utils/browser";
 import {
   BLANK_PAGE_URL,
@@ -25,17 +29,21 @@ import {
 } from "@/lib/browser";
 import {
   activateSidePanelTab,
+  cancelDownload,
   closeSidePanelTab,
   hasBrowserWebview,
   moveSidePanelTab,
   openSidePanelTab,
   setAdBlockEnabled,
   setAdBlockForSite,
+  setBrowserSiteMode,
   setBrowserTabUrl,
   setSidePanelOpen,
+  waitForBrowserDownloads,
 } from "@/lib/side-panel";
 
 const MAX_SCRIPT_RESULT_LENGTH = 20_000;
+const DOWNLOAD_WAIT_TIMEOUT_MS = 120_000;
 
 const actionSchema = z.enum([
   "openTab",
@@ -46,6 +54,7 @@ const actionSchema = z.enum([
   "back",
   "forward",
   "reload",
+  "stop",
   "click",
   "hover",
   "type",
@@ -57,6 +66,10 @@ const actionSchema = z.enum([
   "runScript",
   "wait",
   "setAdBlocking",
+  "setSiteMode",
+  "cancelDownload",
+  "openPanel",
+  "closePanel",
 ]);
 
 const inputSchema = z.object({
@@ -72,7 +85,7 @@ const inputSchema = z.object({
       "activateTab: switch the side panel to tabId.",
       "moveTab: move tabId to index (0 is the first tab).",
       "navigate: load url in the tab.",
-      "back / forward / reload: browser history controls.",
+      "back / forward / reload / stop: browser history controls. stop stops a page that's still loading.",
       "click: click ref. Use clickCount 2 for a double-click.",
       "hover: move the pointer over ref.",
       "type: replace the text in a textbox ref with text. Set submit to press Enter afterwards.",
@@ -81,8 +94,11 @@ const inputSchema = z.object({
       'pressKey: press key (like "Enter", "Escape", "ArrowDown", "a") on ref or the focused element.',
       "scroll: scroll the page, or ref, in direction by pages. With ref and no direction, scrolls ref into view.",
       "runScript: run JavaScript in the page as the body of an async function and get back what it returns (must be JSON-serializable). Use for anything the other actions can't do.",
-      "wait: wait for the page to finish loading, or for milliseconds.",
+      "wait: wait for the page to finish loading and for this chat's downloads to finish, or for milliseconds.",
       "setAdBlocking: turn the ad and tracker blocker on or off (enabled). With url, only for that site; without it, everywhere. Affected tabs reload.",
+      'setSiteMode: choose which version of sites to load with siteMode: "mobile", "desktop", or "auto" (mobile when the side panel is narrow). This is the same setting the user has in the side panel menu, and open tabs reload.',
+      "cancelDownload: cancel the download in progress from url.",
+      "openPanel / closePanel: show or hide the side panel. Its tabs stay open while it's hidden.",
     ].join("\n"),
   ),
   tabId: z
@@ -92,7 +108,9 @@ const inputSchema = z.object({
   url: z
     .string()
     .optional()
-    .describe("For openTab and navigate. For setAdBlocking: the site to change, like a tab's URL."),
+    .describe(
+      "For openTab and navigate. For setAdBlocking: the site to change, like a tab's URL. For cancelDownload: the download's URL.",
+    ),
   background: z.boolean().optional().describe("For openTab: open the tab without switching to it."),
   index: z.number().int().min(0).optional().describe("For moveTab."),
   ref: z.number().int().min(1).optional().describe("Element ref from the latest snapshot."),
@@ -114,6 +132,7 @@ const inputSchema = z.object({
     .optional()
     .describe("For runScript: how long to wait for the script. Defaults to 15."),
   enabled: z.boolean().optional().describe("For setAdBlocking."),
+  siteMode: z.enum(["auto", "mobile", "desktop"]).optional().describe("For setSiteMode."),
   milliseconds: z
     .number()
     .int()
@@ -131,6 +150,8 @@ export interface BrowserActOutput {
   tabs?: BrowserTabInfo[];
   result?: string;
   adBlocking?: AdBlockInfo;
+  panel?: SidePanelInfo;
+  downloads?: BrowserDownloadInfo[];
 }
 
 function required<T>(value: T | undefined, name: string, action: string): T {
@@ -219,6 +240,25 @@ async function act(chatId: string, input: BrowserActInput): Promise<BrowserActOu
     };
   }
 
+  if (action === "setSiteMode") {
+    setBrowserSiteMode(chatId, required(input.siteMode, "siteMode", action));
+    return { message: "Changed the site version.", panel: getSidePanelInfo(chatId) };
+  }
+
+  if (action === "cancelDownload") {
+    await cancelDownload(required(input.url, "url", action));
+    return { message: "Canceled the download.", downloads: listChatDownloads(chatId) };
+  }
+
+  if (action === "openPanel" || action === "closePanel") {
+    setSidePanelOpen(chatId, action === "openPanel");
+    return {
+      message: action === "openPanel" ? "Opened the side panel." : "Closed the side panel.",
+      panel: getSidePanelInfo(chatId),
+      tabs: listChatBrowserTabs(chatId),
+    };
+  }
+
   const tab = resolveBrowserTab(chatId, input.tabId);
 
   switch (action) {
@@ -242,6 +282,9 @@ async function act(chatId: string, input: BrowserActInput): Promise<BrowserActOu
       }
       return { message: "Navigated.", tab: getBrowserTabInfo(chatId, tab.id) };
     }
+    case "stop":
+      if (hasBrowserWebview(tab.id)) await browserTabHistory(tab.id, "stop");
+      return { message: "Stopped loading.", tab: getBrowserTabInfo(chatId, tab.id) };
     case "back":
     case "forward":
     case "reload":
@@ -252,8 +295,14 @@ async function act(chatId: string, input: BrowserActInput): Promise<BrowserActOu
       await prepareBrowserTab(tab);
       if (input.milliseconds !== undefined) {
         await new Promise((resolve) => setTimeout(resolve, input.milliseconds));
+      } else {
+        await waitForBrowserDownloads(chatId, DOWNLOAD_WAIT_TIMEOUT_MS);
       }
-      return { message: "Waited.", tab: getBrowserTabInfo(chatId, tab.id) };
+      return {
+        message: "Waited.",
+        tab: getBrowserTabInfo(chatId, tab.id),
+        downloads: listChatDownloads(chatId),
+      };
     case "runScript": {
       await prepareBrowserTab(tab);
       const script = required(input.script, "script", action);
@@ -292,12 +341,16 @@ async function act(chatId: string, input: BrowserActInput): Promise<BrowserActOu
 
 export const createBrowserActTool = (chatId: string | undefined) =>
   tool({
-    description: `Control the browser tabs in this chat's side panel: open, close, switch, and reorder tabs, navigate, click, type, select, scroll, press keys, or run scripts on a page, and turn the ad blocker on or off.
+    description: `Control the browser in this chat's side panel: open, close, switch, and reorder tabs, navigate, click, type, select, scroll, press keys, or run scripts on a page, show or hide the side panel, choose mobile or desktop sites, cancel downloads, and turn the ad blocker on or off.
 
 ${BROWSER_GUIDANCE}`,
     inputSchema,
     execute: async (input, { abortSignal }): Promise<BrowserActOutput> => {
       abortSignal?.throwIfAborted();
-      return raceWithAbort(act(requireChatId(chatId), input), abortSignal);
+      const currentChatId = requireChatId(chatId);
+      const startedAt = Date.now();
+      const output = await raceWithAbort(act(currentChatId, input), abortSignal);
+      const downloads = output.downloads ?? listChatDownloads(currentChatId, startedAt);
+      return downloads.length > 0 ? { ...output, downloads } : output;
     },
   });

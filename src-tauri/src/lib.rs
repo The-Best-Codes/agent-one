@@ -304,6 +304,7 @@ pub fn run() {
                     browser::browser_tab_set_bounds,
                     browser::browser_tab_set_visible,
                     browser::browser_tab_capture,
+                    browser::browser_tab_screenshot,
                     browser::browser_tab_reveal,
                     browser::browser_tab_set_mobile,
                     browser::browser_tab_navigate,

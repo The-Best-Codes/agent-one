@@ -9,11 +9,27 @@ import {
 import { restrictToFirstScrollableAncestor, restrictToHorizontalAxis } from "@dnd-kit/modifiers";
 import { horizontalListSortingStrategy, SortableContext, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { IconDots, IconPlus, IconX } from "@tabler/icons-react";
+import {
+  IconArrowBackUp,
+  IconArrowBarToRight,
+  IconCopy,
+  IconCopyPlus,
+  IconCopyX,
+  IconDeviceDesktop,
+  IconDeviceMobile,
+  IconDevices,
+  IconDots,
+  IconDownload,
+  IconPlus,
+  IconRefresh,
+  IconShield,
+  IconTrash,
+  IconX,
+} from "@tabler/icons-react";
 import { downloadDir } from "@tauri-apps/api/path";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { openPath } from "@tauri-apps/plugin-opener";
-import { useAtom, useAtomValue, useSetAtom } from "jotai";
+import { useAtomValue, useSetAtom } from "jotai";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { useIsResizing } from "react-resizable-panels";
 import { toast } from "sonner";
@@ -38,6 +54,11 @@ import {
   DropdownMenuContent,
   DropdownMenuCheckboxItem,
   DropdownMenuGroup,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
@@ -56,12 +77,14 @@ import {
   hasBrowserWebview,
   hasClosedSidePanelTabs,
   moveSidePanelTab,
+  type BrowserSiteMode,
+  browserSiteModeAtom,
   MOBILE_VIEWPORT_MAX_WIDTH,
-  mobileViewportEnabledAtom,
   openSidePanelTab,
   reopenClosedSidePanelTab,
   setAdBlockEnabled,
   setBrowserMobileMode,
+  setBrowserSiteMode,
   setSidePanelOpen,
   sidePanelWidthAtom,
   type SidePanelTab,
@@ -170,30 +193,38 @@ function SidePanelTabButton({
       <ContextMenuContent className="w-48">
         <ContextMenuGroup>
           <ContextMenuItem disabled={!isWeb} onSelect={() => reloadTab(tab)}>
+            <IconRefresh />
             Reload
           </ContextMenuItem>
           <ContextMenuItem onSelect={() => duplicateSidePanelTab(chatId, tab.id)}>
+            <IconCopyPlus />
             Duplicate
           </ContextMenuItem>
           <ContextMenuItem disabled={!isWeb} onSelect={() => copyTabLink(tab)}>
+            <IconCopy />
             Copy link
           </ContextMenuItem>
         </ContextMenuGroup>
         <ContextMenuSeparator />
         <ContextMenuGroup>
-          <ContextMenuItem onSelect={() => closeSidePanelTab(chatId, tab.id)}>
+          <ContextMenuItem variant="destructive" onSelect={() => closeSidePanelTab(chatId, tab.id)}>
+            <IconX />
             Close tab
           </ContextMenuItem>
           <ContextMenuItem
+            variant="destructive"
             disabled={isOnly}
             onSelect={() => closeOtherSidePanelTabs(chatId, tab.id)}
           >
+            <IconCopyX />
             Close other tabs
           </ContextMenuItem>
           <ContextMenuItem
+            variant="destructive"
             disabled={isLast}
             onSelect={() => closeSidePanelTabsToRight(chatId, tab.id)}
           >
+            <IconArrowBarToRight />
             Close tabs to the right
           </ContextMenuItem>
         </ContextMenuGroup>
@@ -203,7 +234,7 @@ function SidePanelTabButton({
 }
 
 function useMobileViewport(chatId: string, panelRef: RefObject<HTMLDivElement | null>) {
-  const enabled = useAtomValue(mobileViewportEnabledAtom);
+  const siteMode = useAtomValue(browserSiteModeAtom);
   const isResizing = useIsResizing();
   const [isNarrow, setIsNarrow] = useState(false);
   const setPanelWidth = useSetAtom(sidePanelWidthAtom);
@@ -223,14 +254,15 @@ function useMobileViewport(chatId: string, panelRef: RefObject<HTMLDivElement | 
   }, [panelRef, setPanelWidth]);
 
   useEffect(() => {
-    if (!isResizing) setBrowserMobileMode(chatId, enabled && isNarrow);
-  }, [chatId, enabled, isNarrow, isResizing]);
+    if (isResizing) return;
+    setBrowserMobileMode(chatId, siteMode === "auto" ? isNarrow : siteMode === "mobile");
+  }, [chatId, siteMode, isNarrow, isResizing]);
 }
 
 export function SidePanel({ chatId }: { chatId: string }) {
   const panel = useChatSidePanel(chatId);
   const panelRef = useRef<HTMLDivElement>(null);
-  const [mobileViewport, setMobileViewport] = useAtom(mobileViewportEnabledAtom);
+  const siteMode = useAtomValue(browserSiteModeAtom);
   const adBlockEnabled = useAtomValue(adBlockEnabledAtom);
   useMobileViewport(chatId, panelRef);
   const [isClearDataOpen, setIsClearDataOpen] = useState(false);
@@ -313,51 +345,78 @@ export function SidePanel({ chatId }: { chatId: string }) {
                 disabled={!hasClosedSidePanelTabs(chatId)}
                 onSelect={() => reopenClosedSidePanelTab(chatId)}
               >
+                <IconArrowBackUp />
                 Reopen closed tab
               </DropdownMenuItem>
               <DropdownMenuItem
                 disabled={!activeTab}
                 onSelect={() => activeTab && duplicateSidePanelTab(chatId, activeTab.id)}
               >
+                <IconCopyPlus />
                 Duplicate tab
               </DropdownMenuItem>
               <DropdownMenuItem
                 disabled={!isWebUrl(activeTab?.url)}
                 onSelect={() => activeTab && copyTabLink(activeTab)}
               >
+                <IconCopy />
                 Copy link
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={!activeTab || panel.tabs.length < 2}
-                onSelect={() => activeTab && closeOtherSidePanelTabs(chatId, activeTab.id)}
-              >
-                Close other tabs
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuCheckboxItem
-                checked={mobileViewport}
-                onCheckedChange={(checked) => setMobileViewport(checked === true)}
-              >
-                Mobile sites when narrow
-              </DropdownMenuCheckboxItem>
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>
+                  <IconDevices />
+                  Site version
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>
+                  <DropdownMenuRadioGroup
+                    value={siteMode}
+                    onValueChange={(mode) => setBrowserSiteMode(chatId, mode as BrowserSiteMode)}
+                  >
+                    <DropdownMenuRadioItem value="auto">
+                      <IconDevices />
+                      Mobile when narrow
+                    </DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem value="mobile">
+                      <IconDeviceMobile />
+                      Always mobile
+                    </DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem value="desktop">
+                      <IconDeviceDesktop />
+                      Always desktop
+                    </DropdownMenuRadioItem>
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
               <DropdownMenuCheckboxItem
                 checked={adBlockEnabled}
                 onCheckedChange={(checked) => toggleAdBlock(checked === true)}
               >
+                <IconShield />
                 Block ads and trackers
               </DropdownMenuCheckboxItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
               <DropdownMenuItem onSelect={() => void showDownloads()}>
+                <IconDownload />
                 Show downloads
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
+              <DropdownMenuItem
+                variant="destructive"
+                disabled={!activeTab || panel.tabs.length < 2}
+                onSelect={() => activeTab && closeOtherSidePanelTabs(chatId, activeTab.id)}
+              >
+                <IconCopyX />
+                Close other tabs
+              </DropdownMenuItem>
               <DropdownMenuItem variant="destructive" onSelect={() => setIsClearDataOpen(true)}>
+                <IconTrash />
                 Clear browsing data…
               </DropdownMenuItem>
             </DropdownMenuGroup>
