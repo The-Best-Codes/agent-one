@@ -169,7 +169,6 @@ export function DeepLinkHandler() {
           const inPlace = window.location.pathname === "/extensions";
           void actionsRef.current.navigate(`/extensions?${params.toString()}`, {
             replace: inPlace,
-            state: { inPlace },
           });
         } else if (deepLinkId === "extensions/install") {
           const id = urlObj.searchParams.get("id");
@@ -181,7 +180,7 @@ export function DeepLinkHandler() {
           const inPlace = window.location.pathname === "/extensions";
           void actionsRef.current.navigate(
             `/extensions?${new URLSearchParams({ install: id }).toString()}`,
-            { replace: inPlace, state: { inPlace } },
+            { replace: inPlace },
           );
         } else if (deepLinkId === "cron") {
           const id = urlObj.searchParams.get("id");

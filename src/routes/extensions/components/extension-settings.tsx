@@ -11,7 +11,9 @@ import {
 } from "@/components/ui/accordion";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { DialogFooter } from "@/components/ui/dialog";
 import { Field, FieldGroup, FieldLabel, FieldSeparator } from "@/components/ui/field";
+import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -25,6 +27,7 @@ import {
 } from "@/lib/ai/tools/mcp/oauth";
 import type { McpServerToolInfo } from "@/lib/jotai/mcp-atoms";
 import type { McpHttpServerConfig, McpServerConfig } from "@/lib/settings/types";
+import { cn } from "@/lib/utils";
 
 import { McpServerConfigForm, type McpServerConfigFormValues } from "../mcp-server-config-form";
 import { getServerStatus, isOAuthAppIncomplete, type ServerStatus } from "../model";
@@ -243,43 +246,44 @@ function ConnectionSettings({
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      <p className="text-muted-foreground text-sm">
-        Connection details. Most people never need to change these.
-      </p>
-      <form
-        id={`connection-${server.id}`}
-        onSubmit={(event) => {
-          event.preventDefault();
-          void save();
-        }}
-      >
-        <McpServerConfigForm
-          idPrefix={`settings-${server.id}`}
-          values={values}
-          onChange={(updates) => setDraft((current) => ({ ...current, ...updates }))}
-          httpSupplement={
-            <OAuthAppFields
-              idPrefix={`settings-${server.id}`}
-              clientId={clientId}
-              onClientIdChange={setClientId}
-              clientSecret={clientSecret}
-              onClientSecretChange={setClientSecret}
-              secretPlaceholder={
-                oauthClient?.hasSecret ? "Saved. Enter a new one to replace it." : ""
-              }
-              note="Changing it signs you out of this extension."
-              defaultOpen={Boolean(oauthClient?.clientId)}
-              key={oauthClient?.clientId ? "configured" : "empty"}
-            />
-          }
-        />
-      </form>
-      <div className="bg-background sticky bottom-0 z-10 flex justify-end gap-2 border-t py-3">
+    <>
+      <div className={cn(tabScroll, "flex flex-1 flex-col gap-4")}>
+        <p className="text-muted-foreground text-sm">
+          Connection details. Most people never need to change these.
+        </p>
+        <form
+          id={`connection-${server.id}`}
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save();
+          }}
+        >
+          <McpServerConfigForm
+            idPrefix={`settings-${server.id}`}
+            values={values}
+            onChange={(updates) => setDraft((current) => ({ ...current, ...updates }))}
+            httpSupplement={
+              <OAuthAppFields
+                idPrefix={`settings-${server.id}`}
+                clientId={clientId}
+                onClientIdChange={setClientId}
+                clientSecret={clientSecret}
+                onClientSecretChange={setClientSecret}
+                secretPlaceholder={
+                  oauthClient?.hasSecret ? "Saved. Enter a new one to replace it." : ""
+                }
+                note="Changing it signs you out of this extension."
+                defaultOpen={Boolean(oauthClient?.clientId)}
+                key={oauthClient?.clientId ? "configured" : "empty"}
+              />
+            }
+          />
+        </form>
+      </div>
+      <DialogFooter>
         <Button
           type="button"
           variant="outline"
-          size="sm"
           disabled={!hasChanges || busy}
           onClick={() => {
             setDraft(saved);
@@ -292,23 +296,26 @@ function ConnectionSettings({
         <Button
           type="submit"
           form={`connection-${server.id}`}
-          size="sm"
           disabled={!hasChanges || !isValid || busy}
         >
           {busy ? <Spinner data-icon="inline-start" /> : null}
           Save
         </Button>
-      </div>
-    </div>
+      </DialogFooter>
+    </>
   );
 }
+
+const tabScroll = "-mx-4 min-h-0 overflow-y-auto px-4";
 
 export function ExtensionSettings({
   server,
   overview,
+  actions,
 }: {
   server: McpServerConfig;
   overview: ReactNode;
+  actions: ReactNode;
 }) {
   const { loadStates, authStates, updateServer, restartServer } = useExtensionActions();
   const loadState = loadStates[server.id];
@@ -327,25 +334,27 @@ export function ExtensionSettings({
         <StatusNotice server={server} status={status} onRetry={() => restartServer(server.id)} />
       ) : null}
 
-      <Tabs defaultValue="overview" className="gap-4">
-        <TabsList variant="line" className="w-full justify-start border-b">
-          <TabsTrigger value="overview" className="flex-none px-2">
-            Overview
-          </TabsTrigger>
-          <TabsTrigger value="tools" className="flex-none px-2">
-            {status.tone === "ok" ? `Tools (${tools.length})` : "Tools"}
-          </TabsTrigger>
-          <TabsTrigger value="advanced" className="flex-none px-2">
-            Advanced
-          </TabsTrigger>
-        </TabsList>
+      <Tabs defaultValue="overview" className="min-h-0 flex-1 gap-4">
+        <div className="flex items-center gap-2 border-b">
+          <TabsList variant="line" className="flex-1 justify-start">
+            <TabsTrigger value="overview" className="flex-none px-2">
+              Overview
+            </TabsTrigger>
+            <TabsTrigger value="tools" className="flex-none px-2">
+              {status.tone === "ok" ? `Tools (${tools.length})` : "Tools"}
+            </TabsTrigger>
+            <TabsTrigger value="advanced" className="flex-none px-2">
+              Advanced
+            </TabsTrigger>
+          </TabsList>
+          {actions}
+        </div>
 
-        <TabsContent value="overview">{overview}</TabsContent>
+        <TabsContent value="overview" className={tabScroll}>
+          {overview}
+        </TabsContent>
 
-        <TabsContent value="tools" className="flex flex-col gap-4">
-          <p className="text-muted-foreground text-sm">
-            Tools are the actions this extension lets AgentOne take for you.
-          </p>
+        <TabsContent value="tools" className={cn(tabScroll, "flex flex-col gap-4")}>
           <SettingsRow
             layout="row"
             htmlFor={`approval-${server.id}`}
@@ -358,8 +367,9 @@ export function ExtensionSettings({
               onCheckedChange={(requiresApproval) => updateServer(server.id, { requiresApproval })}
             />
           </SettingsRow>
+          <Separator />
           {tools.length ? (
-            <div className="flex flex-col gap-1 border-t pt-4">
+            <div className="flex flex-col gap-1">
               <p className="text-muted-foreground text-sm">Or choose for each tool:</p>
               <ToolApprovals
                 server={server}
@@ -370,17 +380,17 @@ export function ExtensionSettings({
               />
             </div>
           ) : (
-            <p className="text-muted-foreground border-t pt-4 text-sm">
+            <p className="text-muted-foreground text-sm">
               {status.tone === "ok"
                 ? "This extension doesn't have any tools right now."
                 : status.tone === "off"
-                  ? "Turn this extension on to see its tools."
+                  ? "Turn this extension on in the Overview tab to see its tools."
                   : "Tools will show up here once this extension is connected."}
             </p>
           )}
         </TabsContent>
 
-        <TabsContent value="advanced">
+        <TabsContent value="advanced" className="flex min-h-0 flex-col gap-4">
           <ConnectionSettings
             server={server}
             onSave={(updates) => updateServer(server.id, updates)}

@@ -8,8 +8,9 @@ import {
   IconWorld,
 } from "@tabler/icons-react";
 import fuzzysort from "fuzzysort";
+import { useSetAtom } from "jotai";
 import { useMemo, useState } from "react";
-import { Link, useOutletContext } from "react-router";
+import { useOutletContext } from "react-router";
 
 import { SearchInput } from "@/components/common/search-input";
 import {
@@ -50,11 +51,12 @@ import { getExtensionSourceLabel, getInstalledExtensionMetadata } from "@/lib/ex
 
 import { ExtensionIcon } from "./components/extension-icon";
 import { ServerStatusDot } from "./components/server-status";
-import { type AddCustomChoice, getExtensionPath, getServerStatus } from "./model";
+import { type AddCustomChoice, getServerStatus, openExtensionIdAtom } from "./model";
 import { useExtensionActions } from "./use-extension-actions";
 
 export default function InstalledRoute() {
   const { servers, loadStates, authStates, updateServer } = useExtensionActions();
+  const openExtension = useSetAtom(openExtensionIdAtom);
   const addCustom = useOutletContext<(choice: AddCustomChoice) => void>();
   const [query, setQuery] = useState("");
 
@@ -197,21 +199,21 @@ export default function InstalledRoute() {
               authStates[server.id],
               server.enabled,
             );
-            const path = getExtensionPath(server.id);
             return (
               <li key={server.id} className="min-w-0">
                 <Card className="h-full">
                   <CardHeader>
                     <CardTitle className="min-w-0">
-                      <Link
-                        to={path}
+                      <button
+                        type="button"
+                        onClick={() => openExtension(server.id)}
                         className="group/link focus-visible:ring-ring/50 flex w-fit max-w-full items-center gap-2 rounded-sm outline-none focus-visible:ring-3"
                       >
                         {row.iconUrl ? <ExtensionIcon name={row.name} src={row.iconUrl} /> : null}
                         <span className="truncate text-lg group-hover/link:underline">
                           {row.name}
                         </span>
-                      </Link>
+                      </button>
                     </CardTitle>
                     <CardDescription className="line-clamp-2 wrap-anywhere">
                       {row.description}
@@ -223,10 +225,13 @@ export default function InstalledRoute() {
                     ) : null}
                   </CardHeader>
                   <CardFooter className="mt-auto gap-3">
-                    <Button asChild variant="outline" size="sm">
-                      <Link to={path} aria-label={`Details for ${row.name}`}>
-                        Details
-                      </Link>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-label={`Details for ${row.name}`}
+                      onClick={() => openExtension(server.id)}
+                    >
+                      Details
                     </Button>
                     <AdaptiveTooltip>
                       <AdaptiveTooltipTrigger asChild>

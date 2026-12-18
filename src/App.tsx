@@ -12,7 +12,6 @@ import { Spinner } from "@/components/ui/spinner";
 import { MultiChatProvider } from "@/contexts/chat/chat-provider";
 import { useTrackHistory } from "@/hooks/use-back";
 import ChatRoute from "@/routes/chat";
-import ExtensionDetailRoute from "@/routes/extensions/detail";
 import InstalledExtensionsRoute from "@/routes/extensions/installed";
 import ExtensionsLayout from "@/routes/extensions/layout";
 import IndexRoute from "@/routes/index";
@@ -64,7 +63,6 @@ function App() {
           <Route path="/onboarding" element={<OnboardingRoute />} />
           <Route path="/extensions" element={<ExtensionsLayout />}>
             <Route index element={<InstalledExtensionsRoute />} />
-            <Route path="view/*" element={<ExtensionDetailRoute />} />
           </Route>
           <Route path="/settings" element={<SettingsRoute />} />
           <Route path="/scheduled-agents" element={<ScheduledAgentsRoute />} />
