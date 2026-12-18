@@ -2,7 +2,6 @@ import {
   IconArrowLeft,
   IconArrowUpRight,
   IconDotsVertical,
-  IconLogin,
   IconLogout,
   IconPuzzleOff,
   IconRefresh,
@@ -14,7 +13,6 @@ import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -31,13 +29,13 @@ import {
 } from "@/components/ui/empty";
 import { Switch } from "@/components/ui/switch";
 import { useUp } from "@/hooks/use-back";
-import { mcpLogin, mcpLogout } from "@/lib/ai/tools/mcp/oauth";
+import { mcpLogout } from "@/lib/ai/tools/mcp/oauth";
 import { getExtensionPageUrl } from "@/lib/extensions/manifest";
 import { getExtensionSourceLabel, getInstalledExtensionMetadata } from "@/lib/extensions/metadata";
 import type { McpServerConfig } from "@/lib/settings/types";
 
 import { ExtensionIcon } from "./components/extension-icon";
-import { ExtensionSettings } from "./components/extension-settings";
+import { ExtensionSettings, SignInButton } from "./components/extension-settings";
 import { ServerStatusDot } from "./components/server-status";
 import { getServerStatus } from "./model";
 import { UninstallExtensionDialog } from "./uninstall-extension-dialog";
@@ -80,6 +78,10 @@ function ExtensionDetail({ server }: { server: McpServerConfig }) {
   const source = getExtensionSourceLabel(metadata);
   const authState = authStates[server.id];
   const status = getServerStatus(loadStates[server.id], authState, server.enabled);
+  const showMoreInfo = Boolean(pageUrl || (isWebsite && !metadata?.author));
+  const hasFacts = Boolean(
+    metadata?.author || metadata?.version || metadata?.badges.length || showMoreInfo,
+  );
 
   return (
     <>
@@ -95,21 +97,14 @@ function ExtensionDetail({ server }: { server: McpServerConfig }) {
             <span className="truncate">
               {status.tone === "ok" ? `${status.label} · ${status.description}` : status.label}
             </span>
-            {status.tone === "ok" && server.type === "http" && authState === "supports-oauth" ? (
-              <>
-                <span aria-hidden>·</span>
-                <button
-                  type="button"
-                  className="hover:text-foreground focus-visible:ring-ring/50 shrink-0 rounded-sm underline underline-offset-4 outline-none focus-visible:ring-3"
-                  onClick={() => void mcpLogin(server.id, server.url, server.name)}
-                >
-                  Sign in for full access
-                </button>
-              </>
-            ) : null}
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-3 self-center">
+        <div className="flex shrink-0 items-center gap-1.5 self-center">
+          {server.type === "http" &&
+          server.enabled &&
+          (authState === "logged-out" || authState === "supports-oauth") ? (
+            <SignInButton server={server} />
+          ) : null}
           <Switch
             checked={server.enabled}
             aria-label={`Turn ${name} on or off`}
@@ -135,16 +130,6 @@ function ExtensionDetail({ server }: { server: McpServerConfig }) {
                     Sign out
                   </DropdownMenuItem>
                 ) : null}
-                {server.type === "http" &&
-                server.enabled &&
-                (authState === "logged-out" || authState === "supports-oauth") ? (
-                  <DropdownMenuItem
-                    onSelect={() => void mcpLogin(server.id, server.url, server.name)}
-                  >
-                    <IconLogin />
-                    Sign in
-                  </DropdownMenuItem>
-                ) : null}
                 <DropdownMenuItem variant="destructive" onSelect={() => setShowUninstall(true)}>
                   <IconTrash />
                   Uninstall
@@ -157,52 +142,50 @@ function ExtensionDetail({ server }: { server: McpServerConfig }) {
 
       <ExtensionSettings
         server={server}
-        about={
-          metadata || pageUrl ? (
-            <Card>
-              <CardHeader>
-                <CardTitle>About</CardTitle>
-                {tagline ? (
-                  <CardDescription className="wrap-anywhere">{tagline}</CardDescription>
+        overview={
+          <div className="flex flex-col gap-6">
+            {tagline ? <p className="text-sm wrap-anywhere">{tagline}</p> : null}
+            {hasFacts ? (
+              <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+                {metadata?.author ? (
+                  <Fact label="Made by">
+                    {isWebsite && metadata.websiteUrl ? (
+                      <OutLink href={metadata.websiteUrl}>{metadata.author}</OutLink>
+                    ) : (
+                      metadata.author
+                    )}
+                  </Fact>
                 ) : null}
-              </CardHeader>
-              <CardContent>
-                <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-                  {metadata?.author ? (
-                    <Fact label="Made by">
-                      {isWebsite && metadata.websiteUrl ? (
-                        <OutLink href={metadata.websiteUrl}>{metadata.author}</OutLink>
-                      ) : (
-                        metadata.author
-                      )}
-                    </Fact>
-                  ) : null}
-                  {metadata?.version ? <Fact label="Version">{metadata.version}</Fact> : null}
-                  {metadata?.badges.length ? (
-                    <Fact label="Categories">
-                      <span className="flex flex-wrap gap-1.5">
-                        {metadata.badges.map((badge) => (
-                          <Badge key={badge} variant="outline" className="max-w-full">
-                            <span className="truncate">{badge}</span>
-                          </Badge>
-                        ))}
-                      </span>
-                    </Fact>
-                  ) : null}
-                  {pageUrl || (isWebsite && !metadata?.author) ? (
-                    <Fact label="More info">
-                      <span className="flex flex-col items-start gap-1">
-                        {pageUrl ? <OutLink href={pageUrl}>View on agent-one.dev</OutLink> : null}
-                        {isWebsite && !metadata?.author && metadata?.websiteUrl ? (
-                          <OutLink href={metadata.websiteUrl}>Website</OutLink>
-                        ) : null}
-                      </span>
-                    </Fact>
-                  ) : null}
-                </dl>
-              </CardContent>
-            </Card>
-          ) : null
+                {metadata?.version ? <Fact label="Version">{metadata.version}</Fact> : null}
+                {metadata?.badges.length ? (
+                  <Fact label="Categories">
+                    <span className="flex flex-wrap gap-1.5">
+                      {metadata.badges.map((badge) => (
+                        <Badge key={badge} variant="outline" className="max-w-full">
+                          <span className="truncate">{badge}</span>
+                        </Badge>
+                      ))}
+                    </span>
+                  </Fact>
+                ) : null}
+                {showMoreInfo ? (
+                  <Fact label="More info">
+                    <span className="flex flex-col items-start gap-1">
+                      {pageUrl ? <OutLink href={pageUrl}>View on agent-one.dev</OutLink> : null}
+                      {isWebsite && !metadata?.author && metadata?.websiteUrl ? (
+                        <OutLink href={metadata.websiteUrl}>Website</OutLink>
+                      ) : null}
+                    </span>
+                  </Fact>
+                ) : null}
+              </dl>
+            ) : null}
+            {!tagline && !hasFacts ? (
+              <p className="text-muted-foreground text-sm">
+                There aren't any details for this extension.
+              </p>
+            ) : null}
+          </div>
         }
       />
 

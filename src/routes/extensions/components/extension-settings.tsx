@@ -11,17 +11,10 @@ import {
 } from "@/components/ui/accordion";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Field, FieldGroup, FieldLabel, FieldSeparator } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getToolDisplayName } from "@/lib/ai/tools/mcp";
 import {
   getMcpOAuthClient,
@@ -51,10 +44,11 @@ function useBusy() {
   return [busy, run] as const;
 }
 
-function SignInButton({ server }: { server: McpHttpServerConfig }) {
+export function SignInButton({ server }: { server: McpHttpServerConfig }) {
   const [busy, run] = useBusy();
   return (
     <Button
+      variant="outline"
       size="sm"
       disabled={busy}
       onClick={() => run(() => mcpLogin(server.id, server.url, server.name))}
@@ -81,7 +75,6 @@ function StatusNotice({
         <AlertTitle>Sign in to finish setting up</AlertTitle>
         <AlertDescription>
           <p>This extension needs you to sign in to your account before AgentOne can use it.</p>
-          <SignInButton server={server} />
         </AlertDescription>
       </Alert>
     );
@@ -126,7 +119,7 @@ function ToolApprovals({
   onChange: (overrides: Record<string, boolean>) => void;
 }) {
   return (
-    <FieldGroup className="max-h-96 gap-1.5 overflow-x-hidden overflow-y-auto px-1 py-2">
+    <FieldGroup className="gap-1.5 px-1 py-2">
       {tools.map((tool, index) => {
         const displayName = getToolDisplayName(tool.name, tool.title);
         const override = server.toolApprovalOverrides?.[tool.name];
@@ -174,7 +167,7 @@ function getConnectionValues(server: McpServerConfig): McpServerConfigFormValues
   };
 }
 
-function ConnectionCard({
+function ConnectionSettings({
   server,
   onSave,
   onOAuthClientSaved,
@@ -250,90 +243,78 @@ function ConnectionCard({
   };
 
   return (
-    <Card className="py-0">
-      <Accordion type="single" collapsible>
-        <AccordionItem value="advanced">
-          <AccordionTrigger className="items-center gap-3 rounded-xl p-4 hover:no-underline">
-            <span className="flex min-w-0 flex-col gap-1">
-              <span className="text-base leading-snug font-medium">Advanced</span>
-              <span className="text-muted-foreground text-sm font-normal">
-                Connection details. Most people never need to change these.
-              </span>
-            </span>
-          </AccordionTrigger>
-          <AccordionContent className="h-auto pb-0">
-            <form
-              id={`connection-${server.id}`}
-              className="px-4 pt-1 pb-4"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void save();
-              }}
-            >
-              <McpServerConfigForm
-                idPrefix={`settings-${server.id}`}
-                values={values}
-                onChange={(updates) => setDraft((current) => ({ ...current, ...updates }))}
-                httpSupplement={
-                  <OAuthAppFields
-                    idPrefix={`settings-${server.id}`}
-                    clientId={clientId}
-                    onClientIdChange={setClientId}
-                    clientSecret={clientSecret}
-                    onClientSecretChange={setClientSecret}
-                    secretPlaceholder={
-                      oauthClient?.hasSecret ? "Saved. Enter a new one to replace it." : ""
-                    }
-                    note="Changing it signs you out of this extension."
-                    defaultOpen={Boolean(oauthClient?.clientId)}
-                    key={oauthClient?.clientId ? "configured" : "empty"}
-                  />
-                }
-              />
-            </form>
-            <CardFooter className="justify-end gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={!hasChanges || busy}
-                onClick={() => {
-                  setDraft(saved);
-                  setClientId(oauthClient?.clientId ?? "");
-                  setClientSecret("");
-                }}
-              >
-                Discard
-              </Button>
-              <Button
-                type="submit"
-                form={`connection-${server.id}`}
-                size="sm"
-                disabled={!hasChanges || !isValid || busy}
-              >
-                {busy ? <Spinner data-icon="inline-start" /> : null}
-                Save
-              </Button>
-            </CardFooter>
-          </AccordionContent>
-        </AccordionItem>
-      </Accordion>
-    </Card>
+    <div className="flex flex-col gap-4">
+      <p className="text-muted-foreground text-sm">
+        Connection details. Most people never need to change these.
+      </p>
+      <form
+        id={`connection-${server.id}`}
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <McpServerConfigForm
+          idPrefix={`settings-${server.id}`}
+          values={values}
+          onChange={(updates) => setDraft((current) => ({ ...current, ...updates }))}
+          httpSupplement={
+            <OAuthAppFields
+              idPrefix={`settings-${server.id}`}
+              clientId={clientId}
+              onClientIdChange={setClientId}
+              clientSecret={clientSecret}
+              onClientSecretChange={setClientSecret}
+              secretPlaceholder={
+                oauthClient?.hasSecret ? "Saved. Enter a new one to replace it." : ""
+              }
+              note="Changing it signs you out of this extension."
+              defaultOpen={Boolean(oauthClient?.clientId)}
+              key={oauthClient?.clientId ? "configured" : "empty"}
+            />
+          }
+        />
+      </form>
+      <div className="bg-background sticky bottom-0 z-10 flex justify-end gap-2 border-t py-3">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={!hasChanges || busy}
+          onClick={() => {
+            setDraft(saved);
+            setClientId(oauthClient?.clientId ?? "");
+            setClientSecret("");
+          }}
+        >
+          Discard
+        </Button>
+        <Button
+          type="submit"
+          form={`connection-${server.id}`}
+          size="sm"
+          disabled={!hasChanges || !isValid || busy}
+        >
+          {busy ? <Spinner data-icon="inline-start" /> : null}
+          Save
+        </Button>
+      </div>
+    </div>
   );
 }
 
 export function ExtensionSettings({
   server,
-  about,
+  overview,
 }: {
   server: McpServerConfig;
-  about: ReactNode;
+  overview: ReactNode;
 }) {
   const { loadStates, authStates, updateServer, restartServer } = useExtensionActions();
   const loadState = loadStates[server.id];
   const authState = authStates[server.id];
   const status = getServerStatus(loadState, authState, server.enabled);
-  const tools = loadState?.tools ?? [];
+  const tools = status.tone === "ok" ? (loadState?.tools ?? []) : [];
   const url = server.type === "http" ? server.url : undefined;
 
   useEffect(() => {
@@ -343,61 +324,70 @@ export function ExtensionSettings({
   return (
     <>
       {server.enabled ? (
-        <>
-          <StatusNotice server={server} status={status} onRetry={() => restartServer(server.id)} />
-
-          {status.tone === "ok" ? (
-            <Card>
-              <CardHeader>
-                <CardTitle>Tools</CardTitle>
-                <CardDescription>
-                  Tools are the actions this extension lets AgentOne take for you.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-4">
-                <SettingsRow
-                  layout="row"
-                  htmlFor={`approval-${server.id}`}
-                  label="Ask before using tools"
-                  description="AgentOne checks with you first each time, except in Auto mode."
-                >
-                  <Switch
-                    id={`approval-${server.id}`}
-                    checked={server.requiresApproval}
-                    onCheckedChange={(requiresApproval) =>
-                      updateServer(server.id, { requiresApproval })
-                    }
-                  />
-                </SettingsRow>
-                {tools.length ? (
-                  <div className="flex flex-col gap-1 border-t pt-4">
-                    <p className="text-muted-foreground text-sm">Or choose for each tool:</p>
-                    <ToolApprovals
-                      server={server}
-                      tools={tools}
-                      onChange={(toolApprovalOverrides) =>
-                        updateServer(server.id, { toolApprovalOverrides })
-                      }
-                    />
-                  </div>
-                ) : (
-                  <p className="text-muted-foreground border-t pt-4 text-sm">
-                    This extension doesn't have any tools right now.
-                  </p>
-                )}
-              </CardContent>
-            </Card>
-          ) : null}
-        </>
+        <StatusNotice server={server} status={status} onRetry={() => restartServer(server.id)} />
       ) : null}
 
-      {about}
+      <Tabs defaultValue="overview" className="gap-4">
+        <TabsList variant="line" className="w-full justify-start border-b">
+          <TabsTrigger value="overview" className="flex-none px-2">
+            Overview
+          </TabsTrigger>
+          <TabsTrigger value="tools" className="flex-none px-2">
+            {status.tone === "ok" ? `Tools (${tools.length})` : "Tools"}
+          </TabsTrigger>
+          <TabsTrigger value="advanced" className="flex-none px-2">
+            Advanced
+          </TabsTrigger>
+        </TabsList>
 
-      <ConnectionCard
-        server={server}
-        onSave={(updates) => updateServer(server.id, updates)}
-        onOAuthClientSaved={() => restartServer(server.id)}
-      />
+        <TabsContent value="overview">{overview}</TabsContent>
+
+        <TabsContent value="tools" className="flex flex-col gap-4">
+          <p className="text-muted-foreground text-sm">
+            Tools are the actions this extension lets AgentOne take for you.
+          </p>
+          <SettingsRow
+            layout="row"
+            htmlFor={`approval-${server.id}`}
+            label="Ask before using tools"
+            description="AgentOne checks with you first each time, except in Auto mode."
+          >
+            <Switch
+              id={`approval-${server.id}`}
+              checked={server.requiresApproval}
+              onCheckedChange={(requiresApproval) => updateServer(server.id, { requiresApproval })}
+            />
+          </SettingsRow>
+          {tools.length ? (
+            <div className="flex flex-col gap-1 border-t pt-4">
+              <p className="text-muted-foreground text-sm">Or choose for each tool:</p>
+              <ToolApprovals
+                server={server}
+                tools={tools}
+                onChange={(toolApprovalOverrides) =>
+                  updateServer(server.id, { toolApprovalOverrides })
+                }
+              />
+            </div>
+          ) : (
+            <p className="text-muted-foreground border-t pt-4 text-sm">
+              {status.tone === "ok"
+                ? "This extension doesn't have any tools right now."
+                : status.tone === "off"
+                  ? "Turn this extension on to see its tools."
+                  : "Tools will show up here once this extension is connected."}
+            </p>
+          )}
+        </TabsContent>
+
+        <TabsContent value="advanced">
+          <ConnectionSettings
+            server={server}
+            onSave={(updates) => updateServer(server.id, updates)}
+            onOAuthClientSaved={() => restartServer(server.id)}
+          />
+        </TabsContent>
+      </Tabs>
     </>
   );
 }
