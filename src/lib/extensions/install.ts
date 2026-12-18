@@ -257,10 +257,10 @@ export function getInstalledValues(server: McpServerConfig, templates: Extension
   const current = server.type === "stdio" ? server.env : server.headers;
   const fieldValues: Record<string, string> = {};
   for (const field of templates.flatMap((template) => template.fields)) {
-    const value =
-      field.kind === kind && Object.hasOwn(current, field.key)
-        ? current[field.key]
-        : server.installValues?.[field.id];
+    const fromConfig =
+      field.kind === kind &&
+      (Object.hasOwn(current, field.key) || server.installTemplate?.keys.includes(field.key));
+    const value = fromConfig ? (current[field.key] ?? "") : server.installValues?.[field.id];
     if (value !== undefined) fieldValues[field.id] = value;
   }
   return {

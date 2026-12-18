@@ -34,7 +34,6 @@ import { Switch } from "@/components/ui/switch";
 import { mcpLogout } from "@/lib/ai/tools/mcp/oauth";
 import { getExtensionPageUrl } from "@/lib/extensions/manifest";
 import {
-  getExtensionCredits,
   getExtensionSourceLabel,
   getInstalledExtensionMetadata,
   getValidWebsiteUrl,
@@ -43,6 +42,7 @@ import { extensionLatestVersionsAtom, getExtensionUpdate } from "@/lib/extension
 import type { McpAuthState } from "@/lib/jotai/mcp-atoms";
 import type { McpServerConfig } from "@/lib/settings/types";
 
+import { ExtensionCredits } from "./components/extension-credits";
 import { ExtensionIcon } from "./components/extension-icon";
 import { ExtensionSettings, SignInButton } from "./components/extension-settings";
 import { ServerStatusDot } from "./components/server-status";
@@ -74,7 +74,6 @@ function ExtensionDetails({ server, onClose }: { server: McpServerConfig; onClos
   const status = getServerStatus(loadStates[server.id], authState, server.enabled);
   const accountDescription =
     server.type === "http" && server.enabled ? getAccountDescription(authState) : undefined;
-  const credits = getExtensionCredits({ author: metadata?.author, version: metadata?.version });
 
   return (
     <>
@@ -217,16 +216,12 @@ function ExtensionDetails({ server, onClose }: { server: McpServerConfig; onClos
                   </Item>
                 </>
               ) : null}
-              {tagline || credits.length ? (
+              {tagline || metadata?.author || metadata?.version ? (
                 <>
                   <Separator />
                   <div className="flex flex-col gap-1 p-3">
                     {tagline ? <p className="text-sm wrap-anywhere">{tagline}</p> : null}
-                    {credits.length ? (
-                      <p className="text-muted-foreground text-xs wrap-anywhere">
-                        {credits.join(" · ")}
-                      </p>
-                    ) : null}
+                    <ExtensionCredits author={metadata?.author} version={metadata?.version} />
                   </div>
                 </>
               ) : null}

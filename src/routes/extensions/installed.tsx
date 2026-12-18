@@ -305,7 +305,7 @@ export default function InstalledRoute() {
             </li>
           )}
           {visible.map((row) => {
-            const { server } = row;
+            const { server, update } = row;
             const status = getServerStatus(
               loadStates[server.id],
               authStates[server.id],
@@ -346,15 +346,13 @@ export default function InstalledRoute() {
                       >
                         Details
                       </Button>
-                      {row.update ? (
+                      {update ? (
                         <Button
                           size="sm"
                           aria-label={`Update ${row.name}`}
                           onClick={() => {
-                            const id = row.update?.id;
-                            if (!id) return;
                             setSearchParams((previous) => {
-                              previous.set("install", id);
+                              previous.set("install", update.id);
                               return previous;
                             });
                           }}

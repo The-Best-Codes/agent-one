@@ -54,10 +54,10 @@ import {
   type ExtensionInstallTemplate,
   type ExtensionInstallField,
 } from "@/lib/extensions/install";
-import { getExtensionCredits } from "@/lib/extensions/metadata";
 import { isCommandAvailable } from "@/lib/run-command";
 
 import { McpServerConfigForm, type McpServerConfigFormValues } from "../mcp-server-config-form";
+import { ExtensionCredits } from "./extension-credits";
 import { ExtensionIcon } from "./extension-icon";
 
 const COMMAND_SHELL: CommandShell = platform() === "windows" ? "cmd" : "posix";
@@ -238,11 +238,6 @@ function InstallHeader({
   updating: boolean;
   summary: string;
 }) {
-  const credits = getExtensionCredits({
-    author: details?.author,
-    version: details?.version,
-    previousVersion: updating ? details?.installedVersion : undefined,
-  });
   const links = [
     details?.websiteUrl ? { label: "Website", href: details.websiteUrl } : undefined,
     details?.pageUrl ? { label: "agent-one.dev", href: details.pageUrl } : undefined,
@@ -251,7 +246,7 @@ function InstallHeader({
   return (
     <DialogHeader className="gap-3">
       <div className="flex min-w-0 items-center gap-3 pr-8">
-        <ExtensionIcon name={name} src={details?.iconUrl} size="lg" />
+        {details?.iconUrl ? <ExtensionIcon name={name} src={details.iconUrl} size="lg" /> : null}
         <DialogTitle className="line-clamp-2 min-w-0 leading-5 wrap-anywhere" title={name}>
           {updating ? `Update ${name}` : `Install ${name}`}
         </DialogTitle>
@@ -263,11 +258,11 @@ function InstallHeader({
               {details?.description || summary}
             </ItemDescription>
           </DialogDescription>
-          {credits.length ? (
-            <ItemDescription className="text-xs wrap-anywhere">
-              {credits.join(" · ")}
-            </ItemDescription>
-          ) : null}
+          <ExtensionCredits
+            author={details?.author}
+            version={details?.version}
+            previousVersion={updating ? details?.installedVersion : undefined}
+          />
         </ItemContent>
         {links.length ? (
           <ItemFooter className="justify-start">
@@ -448,7 +443,7 @@ function InstallDialogBody({
 
       <div className="-mx-4 min-h-0 flex-1 overflow-y-auto px-4">
         <FieldGroup className="py-1">
-          {notes.map((note) => (
+          {(updating ? [] : notes).map((note) => (
             <Alert key={note}>
               <IconInfoCircle />
               <AlertDescription>{note}</AlertDescription>
@@ -492,7 +487,7 @@ function InstallDialogBody({
                 know told you to open it, don't install it.
               </AlertDescription>
             </Alert>
-          ) : template.type === "stdio" ? (
+          ) : template.type === "stdio" && !updating ? (
             <Alert>
               <IconAlertTriangle />
               <AlertTitle>This extension runs code on your device</AlertTitle>

@@ -39,22 +39,3 @@ export function getValidWebsiteUrl(url: string | undefined): string | undefined 
 export function getValidPageUrl(url: string | undefined): string | undefined {
   return url?.startsWith(`${AGENT_ONE_EXTENSIONS_URL}/`) ? url : undefined;
 }
-
-export function getExtensionCredits({
-  author,
-  version,
-  previousVersion,
-}: {
-  author?: string;
-  version?: string;
-  previousVersion?: string;
-}): string[] {
-  return [
-    author ? `By ${author}` : undefined,
-    version && previousVersion && previousVersion !== version
-      ? `Version ${previousVersion} → ${version}`
-      : version
-        ? `Version ${version}`
-        : undefined,
-  ].filter((line) => line !== undefined);
-}
