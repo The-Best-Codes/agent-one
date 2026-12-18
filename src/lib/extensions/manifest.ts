@@ -6,7 +6,7 @@ import { AGENT_ONE_EXTENSIONS_URL, AGENT_ONE_WEBSITE_URL } from "@/lib/constants
 import type { McpRegistryMetadata, McpServerConfig } from "@/lib/settings/types";
 
 import type { ExtensionInstallTemplate } from "./install";
-import { getInstalledExtensionMetadata } from "./metadata";
+import { getInstalledExtensionMetadata, getValidPageUrl } from "./metadata";
 
 const MANIFEST_URL = `${AGENT_ONE_WEBSITE_URL}/api/extensions/manifest`;
 const MANIFEST_TIMEOUT_MS = 15000;
@@ -102,7 +102,8 @@ export function createManifestMetadata(
 export function getExtensionPageUrl(server: McpServerConfig): string | undefined {
   const metadata = getInstalledExtensionMetadata(server);
   if (!metadata) return undefined;
-  if (metadata.pageUrl?.startsWith(`${AGENT_ONE_EXTENSIONS_URL}/`)) return metadata.pageUrl;
+  const pageUrl = getValidPageUrl(metadata.pageUrl);
+  if (pageUrl) return pageUrl;
   return isValidExtensionLinkId(server.id)
     ? `${AGENT_ONE_EXTENSIONS_URL}/community/${server.id.split("/").map(encodeURIComponent).join("/")}`
     : undefined;

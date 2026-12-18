@@ -33,7 +33,12 @@ import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { mcpLogout } from "@/lib/ai/tools/mcp/oauth";
 import { getExtensionPageUrl } from "@/lib/extensions/manifest";
-import { getExtensionSourceLabel, getInstalledExtensionMetadata } from "@/lib/extensions/metadata";
+import {
+  getExtensionCredits,
+  getExtensionSourceLabel,
+  getInstalledExtensionMetadata,
+  getValidWebsiteUrl,
+} from "@/lib/extensions/metadata";
 import { extensionLatestVersionsAtom, getExtensionUpdate } from "@/lib/extensions/updates";
 import type { McpAuthState } from "@/lib/jotai/mcp-atoms";
 import type { McpServerConfig } from "@/lib/settings/types";
@@ -63,18 +68,13 @@ function ExtensionDetails({ server, onClose }: { server: McpServerConfig; onClos
   const name = server.name || metadata?.displayName || "Custom extension";
   const tagline = metadata?.description;
   const pageUrl = getExtensionPageUrl(server);
-  const websiteUrl = /^https?:\/\//i.test(metadata?.websiteUrl ?? "")
-    ? metadata?.websiteUrl
-    : undefined;
+  const websiteUrl = getValidWebsiteUrl(metadata?.websiteUrl);
   const source = getExtensionSourceLabel(metadata);
   const authState = authStates[server.id];
   const status = getServerStatus(loadStates[server.id], authState, server.enabled);
   const accountDescription =
     server.type === "http" && server.enabled ? getAccountDescription(authState) : undefined;
-  const credits = [
-    metadata?.author ? `By ${metadata.author}` : undefined,
-    metadata?.version ? `Version ${metadata.version}` : undefined,
-  ].filter((line) => line !== undefined);
+  const credits = getExtensionCredits({ author: metadata?.author, version: metadata?.version });
 
   return (
     <>

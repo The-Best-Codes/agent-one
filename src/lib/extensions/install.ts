@@ -1,3 +1,5 @@
+import type { McpServerConfig } from "@/lib/settings/types";
+
 type InstallFieldKind = "env" | "header" | "variable";
 
 const STDIO_RUNTIME_WHITELIST = new Set([
@@ -227,20 +229,45 @@ function expandMultipleValues(
   return result;
 }
 
+export function getTemplateKeys(template: ExtensionInstallTemplate): string[] {
+  return [
+    ...new Set([
+      ...Object.keys(template.type === "stdio" ? template.envDefaults : template.headerDefaults),
+      ...template.fields
+        .filter((field) => field.kind === (template.type === "stdio" ? "env" : "header"))
+        .map((field) => field.key),
+    ]),
+  ];
+}
+
 export function keepCustomValues(
-  template: ExtensionInstallTemplate,
+  ownedKeys: string[],
   previous: Record<string, string>,
   next: Record<string, string>,
 ): Record<string, string> {
-  const owned = new Set([
-    ...Object.keys(template.type === "stdio" ? template.envDefaults : template.headerDefaults),
-    ...template.fields
-      .filter((field) => field.kind === (template.type === "stdio" ? "env" : "header"))
-      .map((field) => field.key),
-  ]);
+  const owned = new Set(ownedKeys);
   return {
     ...Object.fromEntries(Object.entries(previous).filter(([key]) => !owned.has(key))),
     ...next,
+  };
+}
+
+export function getInstalledValues(server: McpServerConfig, templates: ExtensionInstallTemplate[]) {
+  const kind = server.type === "stdio" ? "env" : "header";
+  const current = server.type === "stdio" ? server.env : server.headers;
+  const fieldValues: Record<string, string> = {};
+  for (const field of templates.flatMap((template) => template.fields)) {
+    const value =
+      field.kind === kind && Object.hasOwn(current, field.key)
+        ? current[field.key]
+        : server.installValues?.[field.id];
+    if (value !== undefined) fieldValues[field.id] = value;
+  }
+  return {
+    name: server.name,
+    timeoutSec: server.timeoutMs / 1000,
+    requiresApproval: server.requiresApproval,
+    fieldValues,
   };
 }
 

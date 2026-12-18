@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 
 import { stopMcpServer } from "@/lib/ai/tools/mcp";
+import { getInstalledValues } from "@/lib/extensions/install";
 import {
   installMcpBundle,
   type McpBundle,
@@ -12,8 +13,9 @@ import {
 } from "@/lib/extensions/mcpb";
 import { getInstalledExtensionMetadata } from "@/lib/extensions/metadata";
 import { getLogger } from "@/lib/logger";
+import type { McpServerConfig } from "@/lib/settings/types";
 
-import { InstallDialog, type InstallInitialValues } from "./components/install-dialog";
+import { InstallDialog } from "./components/install-dialog";
 import { openExtensionIdAtom } from "./model";
 import { useExtensionActions } from "./use-extension-actions";
 
@@ -26,8 +28,7 @@ export function InstallFromFile() {
   const [bundle, setBundle] = useState<McpBundle>();
   const path = searchParams.get("mcpb");
   const latest = useRef({ servers, openExtension, setSearchParams });
-  const [initialValues, setInitialValues] = useState<InstallInitialValues>();
-  const [installedVersion, setInstalledVersion] = useState<string>();
+  const [existing, setExisting] = useState<McpServerConfig>();
 
   useEffect(() => {
     latest.current = { servers, openExtension, setSearchParams };
@@ -58,15 +59,7 @@ export function InstallFromFile() {
           latest.current.openExtension(existing.id);
           return;
         }
-        setInitialValues(
-          existing && {
-            name: existing.name,
-            timeoutSec: existing.timeoutMs / 1000,
-            requiresApproval: existing.requiresApproval,
-            fieldValues: existing.installValues,
-          },
-        );
-        setInstalledVersion(existing && getInstalledExtensionMetadata(existing)?.version);
+        setExisting(existing);
         setBundle(result);
       })
       .catch((error) => {
@@ -94,14 +87,14 @@ export function InstallFromFile() {
           description: bundle.metadata.description,
           author: bundle.metadata.author,
           version: bundle.metadata.version,
-          installedVersion,
+          installedVersion: existing && getInstalledExtensionMetadata(existing)?.version,
           websiteUrl: bundle.metadata.websiteUrl,
         }
       }
       templates={bundle ? [bundle.template] : []}
       untrusted
-      updating={Boolean(initialValues)}
-      initialValues={initialValues}
+      updating={Boolean(existing)}
+      initialValues={bundle && existing && getInstalledValues(existing, [bundle.template])}
       open={Boolean(bundle)}
       onOpenChange={(open) => {
         if (!open) setBundle(undefined);
@@ -109,7 +102,7 @@ export function InstallFromFile() {
       onInstall={(result, template, _oauthClient, fieldValues) => {
         if (!bundle) return;
         const existed = servers.some((server) => server.id === bundle.id);
-        const toastId = toast.loading(`Installing ${result.name}...`);
+        const toastId = toast.loading(`${existed ? "Updating" : "Installing"} ${result.name}...`);
         (existed ? stopMcpServer(bundle.id) : Promise.resolve())
           .then(() => installMcpBundle(bundle))
           .then(() => {
@@ -126,7 +119,7 @@ export function InstallFromFile() {
           .catch((error) => {
             logger.error("Failed to install extension file", error);
             if (existed) restartServer(bundle.id);
-            toast.error(`Couldn't install ${result.name}`, {
+            toast.error(`Couldn't ${existed ? "update" : "install"} ${result.name}`, {
               id: toastId,
               description: error instanceof McpBundleError ? error.message : String(error),
             });

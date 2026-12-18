@@ -1,4 +1,4 @@
-import { useAtom, useAtomValue } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useCallback } from "react";
 import { toast } from "sonner";
 
@@ -8,9 +8,11 @@ import { setMcpOAuthClient } from "@/lib/ai/tools/mcp/oauth";
 import {
   type ExtensionInstallResult,
   type ExtensionInstallTemplate,
+  getTemplateKeys,
   keepCustomValues,
 } from "@/lib/extensions/install";
 import { isMcpBundleServerId, removeMcpBundle } from "@/lib/extensions/mcpb";
+import { extensionLatestVersionsAtom } from "@/lib/extensions/updates";
 import { mcpAuthStatesAtom, mcpServerLoadStatesAtom, mcpServersAtom } from "@/lib/jotai/mcp-atoms";
 import { getLogger } from "@/lib/logger";
 import type { McpRegistryMetadata, McpServerConfig } from "@/lib/settings/types";
@@ -21,6 +23,7 @@ export function useExtensionActions() {
   const [servers, setServers] = useAtom(mcpServersAtom);
   const loadStates = useAtomValue(mcpServerLoadStatesAtom);
   const authStates = useAtomValue(mcpAuthStatesAtom);
+  const setLatestVersions = useSetAtom(extensionLatestVersionsAtom);
   const { restartMcpServer } = useTools();
 
   const updateServer = useCallback(
@@ -51,6 +54,10 @@ export function useExtensionActions() {
         installValues?: Record<string, string>;
       },
     ) => {
+      const installTemplate = source && {
+        id: source.template.id,
+        keys: getTemplateKeys(source.template),
+      };
       const base = {
         id: source?.id ?? crypto.randomUUID(),
         name: installed.name,
@@ -60,21 +67,27 @@ export function useExtensionActions() {
         toolApprovalOverrides: {},
         registryMetadata: source?.metadata,
         installValues: source?.installValues,
+        installTemplate,
       };
       const server: McpServerConfig =
         installed.type === "stdio"
           ? { ...base, type: "stdio", command: installed.command, env: installed.env }
           : { ...base, type: "http", url: installed.url, headers: installed.headers };
+      const updating = servers.some((item) => item.id === server.id);
       setServers((previous) => {
         const existing = previous.find((item) => item.id === server.id);
+        const owned = [
+          ...(existing?.installTemplate?.keys ?? []),
+          ...(installTemplate?.keys ?? []),
+        ];
         const next: McpServerConfig = existing
           ? ({
               ...server,
-              ...(source && existing.type === "stdio" && server.type === "stdio"
-                ? { env: keepCustomValues(source.template, existing.env, server.env) }
+              ...(installTemplate && existing.type === "stdio" && server.type === "stdio"
+                ? { env: keepCustomValues(owned, existing.env, server.env) }
                 : {}),
-              ...(source && existing.type === "http" && server.type === "http"
-                ? { headers: keepCustomValues(source.template, existing.headers, server.headers) }
+              ...(installTemplate && existing.type === "http" && server.type === "http"
+                ? { headers: keepCustomValues(owned, existing.headers, server.headers) }
                 : {}),
               enabled: existing.enabled,
               toolApprovalOverrides: existing.toolApprovalOverrides ?? {},
@@ -82,10 +95,15 @@ export function useExtensionActions() {
           : server;
         return [next, ...previous.filter((item) => item.id !== server.id)];
       });
-      toast.success(`${installed.name} installed`);
+      if (source) {
+        setLatestVersions((previous) =>
+          Object.fromEntries(Object.entries(previous).filter(([id]) => id !== server.id)),
+        );
+      }
+      toast.success(`${installed.name} ${updating ? "updated" : "installed"}`);
       return server;
     },
-    [setServers],
+    [servers, setServers, setLatestVersions],
   );
 
   const removeServers = useCallback(

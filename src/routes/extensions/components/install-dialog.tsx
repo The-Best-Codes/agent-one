@@ -54,6 +54,7 @@ import {
   type ExtensionInstallTemplate,
   type ExtensionInstallField,
 } from "@/lib/extensions/install";
+import { getExtensionCredits } from "@/lib/extensions/metadata";
 import { isCommandAvailable } from "@/lib/run-command";
 
 import { McpServerConfigForm, type McpServerConfigFormValues } from "../mcp-server-config-form";
@@ -226,19 +227,6 @@ export interface InstallDetails {
   pageUrl?: string;
 }
 
-function getCredits(details: InstallDetails | undefined, updating: boolean): string[] {
-  const version = details?.version;
-  const installed = details?.installedVersion;
-  return [
-    details?.author ? `By ${details.author}` : undefined,
-    updating && version && installed && installed !== version
-      ? `Version ${installed} → ${version}`
-      : version
-        ? `Version ${version}`
-        : undefined,
-  ].filter((line) => line !== undefined);
-}
-
 function InstallHeader({
   name,
   details,
@@ -250,7 +238,11 @@ function InstallHeader({
   updating: boolean;
   summary: string;
 }) {
-  const credits = getCredits(details, updating);
+  const credits = getExtensionCredits({
+    author: details?.author,
+    version: details?.version,
+    previousVersion: updating ? details?.installedVersion : undefined,
+  });
   const links = [
     details?.websiteUrl ? { label: "Website", href: details.websiteUrl } : undefined,
     details?.pageUrl ? { label: "agent-one.dev", href: details.pageUrl } : undefined,
@@ -374,9 +366,9 @@ function InstallDialogBody({
   const selectTemplate = (id: string) => {
     const next = templates.find((item) => item.id === id);
     if (!next) return;
-    const defaults = getDefaults(next, formValues.name || name);
+    const defaults = getDefaults(next, name, initialValues);
     setTemplateId(next.id);
-    setFormValues(defaults.form);
+    setFormValues({ ...defaults.form, name: formValues.name || defaults.form.name });
     setFieldValues(defaults.fields);
   };
 

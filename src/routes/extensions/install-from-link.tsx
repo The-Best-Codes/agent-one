@@ -4,18 +4,22 @@ import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 
 import { setMcpOAuthClient } from "@/lib/ai/tools/mcp/oauth";
-import { AGENT_ONE_EXTENSIONS_URL } from "@/lib/constants";
+import { type ExtensionInstallTemplate, getInstalledValues } from "@/lib/extensions/install";
 import {
   createManifestMetadata,
   type ExtensionManifest,
   ExtensionNotFoundError,
   fetchExtensionManifest,
 } from "@/lib/extensions/manifest";
-import { getInstalledExtensionMetadata } from "@/lib/extensions/metadata";
+import {
+  getInstalledExtensionMetadata,
+  getValidPageUrl,
+  getValidWebsiteUrl,
+} from "@/lib/extensions/metadata";
 import { getLogger } from "@/lib/logger";
-import type { McpServerType } from "@/lib/settings/types";
+import type { McpServerConfig } from "@/lib/settings/types";
 
-import { InstallDialog, type InstallInitialValues } from "./components/install-dialog";
+import { InstallDialog } from "./components/install-dialog";
 import { openExtensionIdAtom } from "./model";
 import { useExtensionActions } from "./use-extension-actions";
 
@@ -26,9 +30,7 @@ export function InstallFromLink() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { servers, installServer, restartServer } = useExtensionActions();
   const [manifest, setManifest] = useState<ExtensionManifest>();
-  const [initialValues, setInitialValues] = useState<InstallInitialValues>();
-  const [installedVersion, setInstalledVersion] = useState<string>();
-  const [existingType, setExistingType] = useState<McpServerType>();
+  const [existing, setExisting] = useState<McpServerConfig>();
   const id = searchParams.get("install");
   const latest = useRef({ servers, openExtension, setSearchParams });
 
@@ -74,16 +76,7 @@ export function InstallFromLink() {
           return;
         }
         toast.dismiss(toastId);
-        setInitialValues(
-          existing && {
-            name: existing.name,
-            timeoutSec: existing.timeoutMs / 1000,
-            requiresApproval: existing.requiresApproval,
-            fieldValues: existing.installValues,
-          },
-        );
-        setExistingType(existing?.type);
-        setInstalledVersion(existing && getInstalledExtensionMetadata(existing)?.version);
+        setExisting(existing);
         setManifest(result);
         finish();
       })
@@ -113,12 +106,13 @@ export function InstallFromLink() {
       ].filter((note): note is string => Boolean(note))
     : [];
 
-  const updating = Boolean(initialValues);
-  const templates = existingType
-    ? [...(manifest?.templates ?? [])].sort(
-        (a, b) => Number(b.type === existingType) - Number(a.type === existingType),
-      )
-    : (manifest?.templates ?? []);
+  const updating = Boolean(existing);
+  const rankTemplate = (template: ExtensionInstallTemplate) =>
+    Number(template.id === existing?.installTemplate?.id) * 2 +
+    Number(template.type === existing?.type);
+  const templates = [...(manifest?.templates ?? [])].sort(
+    (a, b) => rankTemplate(b) - rankTemplate(a),
+  );
 
   return (
     <InstallDialog
@@ -130,20 +124,16 @@ export function InstallFromLink() {
           description: manifest.description,
           author: manifest.author,
           version: manifest.extensionVersion,
-          installedVersion,
-          websiteUrl: /^https?:\/\//i.test(manifest.websiteUrl ?? "")
-            ? manifest.websiteUrl
-            : undefined,
-          pageUrl: manifest.pageUrl.startsWith(`${AGENT_ONE_EXTENSIONS_URL}/`)
-            ? manifest.pageUrl
-            : undefined,
+          installedVersion: existing && getInstalledExtensionMetadata(existing)?.version,
+          websiteUrl: getValidWebsiteUrl(manifest.websiteUrl),
+          pageUrl: getValidPageUrl(manifest.pageUrl),
         }
       }
       templates={templates}
       notes={notes}
       signInAfterInstall={!updating && manifest?.signIn === "required"}
       updating={updating}
-      initialValues={initialValues}
+      initialValues={existing && getInstalledValues(existing, templates)}
       oauthClient={updating ? undefined : manifest?.oauthClient}
       open={Boolean(manifest)}
       onOpenChange={(open) => {
