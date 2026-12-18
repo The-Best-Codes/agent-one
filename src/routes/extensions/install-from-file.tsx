@@ -1,5 +1,6 @@
+import { useSetAtom } from "jotai";
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 
 import { stopMcpServer } from "@/lib/ai/tools/mcp";
@@ -13,23 +14,23 @@ import { getInstalledExtensionMetadata } from "@/lib/extensions/metadata";
 import { getLogger } from "@/lib/logger";
 
 import { InstallDialog, type InstallInitialValues } from "./components/install-dialog";
-import { getExtensionPath } from "./model";
+import { openExtensionIdAtom } from "./model";
 import { useExtensionActions } from "./use-extension-actions";
 
 const logger = getLogger(import.meta.url);
 
 export function InstallFromFile() {
-  const navigate = useNavigate();
+  const openExtension = useSetAtom(openExtensionIdAtom);
   const [searchParams, setSearchParams] = useSearchParams();
   const { servers, installServer, restartServer } = useExtensionActions();
   const [bundle, setBundle] = useState<McpBundle>();
   const path = searchParams.get("mcpb");
-  const latest = useRef({ servers, navigate, setSearchParams });
+  const latest = useRef({ servers, openExtension, setSearchParams });
   const [initialValues, setInitialValues] = useState<InstallInitialValues>();
 
   useEffect(() => {
-    latest.current = { servers, navigate, setSearchParams };
-  }, [servers, navigate, setSearchParams]);
+    latest.current = { servers, openExtension, setSearchParams };
+  }, [servers, openExtension, setSearchParams]);
 
   useEffect(() => {
     if (!path) return;
@@ -53,7 +54,7 @@ export function InstallFromFile() {
           getInstalledExtensionMetadata(existing)?.version === result.metadata.version
         ) {
           toast.info(`${existing.name || result.metadata.displayName} is already installed`);
-          void latest.current.navigate(getExtensionPath(existing.id));
+          latest.current.openExtension(existing.id);
           return;
         }
         setInitialValues(
@@ -106,7 +107,7 @@ export function InstallFromFile() {
               installValues: fieldValues,
             });
             if (existed) restartServer(server.id);
-            void navigate(getExtensionPath(server.id));
+            openExtension(server.id);
           })
           .catch((error) => {
             logger.error("Failed to install extension file", error);

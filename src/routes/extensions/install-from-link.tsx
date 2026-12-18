@@ -1,5 +1,6 @@
+import { useSetAtom } from "jotai";
 import { useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 
 import { setMcpOAuthClient } from "@/lib/ai/tools/mcp/oauth";
@@ -12,23 +13,22 @@ import {
 import { getLogger } from "@/lib/logger";
 
 import { InstallDialog } from "./components/install-dialog";
-import { getExtensionPath } from "./model";
+import { openExtensionIdAtom } from "./model";
 import { useExtensionActions } from "./use-extension-actions";
 
 const logger = getLogger(import.meta.url);
 
 export function InstallFromLink() {
-  const navigate = useNavigate();
+  const openExtension = useSetAtom(openExtensionIdAtom);
   const [searchParams, setSearchParams] = useSearchParams();
   const { servers, installServer } = useExtensionActions();
   const [manifest, setManifest] = useState<ExtensionManifest>();
   const id = searchParams.get("install");
-  const inPlace = Boolean(useLocation().state?.inPlace);
-  const latest = useRef({ servers, navigate, setSearchParams, inPlace });
+  const latest = useRef({ servers, openExtension, setSearchParams });
 
   useEffect(() => {
-    latest.current = { servers, navigate, setSearchParams, inPlace };
-  }, [servers, navigate, setSearchParams, inPlace]);
+    latest.current = { servers, openExtension, setSearchParams };
+  }, [servers, openExtension, setSearchParams]);
 
   useEffect(() => {
     if (!id) return;
@@ -51,11 +51,9 @@ export function InstallFromLink() {
         if (!active) return;
         const existing = latest.current.servers.find((server) => server.id === result.serverId);
         if (existing) {
-          const { inPlace, navigate } = latest.current;
-          loading = false;
           toast.info(`${existing.name || result.name} is already installed`, { id: toastId });
-          if (inPlace) finish();
-          void navigate(getExtensionPath(existing.id), { replace: !inPlace });
+          finish();
+          latest.current.openExtension(existing.id);
           return;
         }
         if (!result.templates.length) {
@@ -125,7 +123,7 @@ export function InstallFromLink() {
           id: manifest.serverId,
           metadata: createManifestMetadata(manifest, template),
         });
-        void navigate(getExtensionPath(server.id));
+        openExtension(server.id);
       }}
     />
   );

@@ -1,11 +1,11 @@
+import { atom } from "jotai";
+
 import type { McpAuthState, McpServerLoadState } from "@/lib/jotai/mcp-atoms";
 import type { McpServerType } from "@/lib/settings/types";
 
 export type AddCustomChoice = McpServerType | "import";
 
-export function getExtensionPath(serverId: string): string {
-  return `/extensions/view/${serverId.split("/").map(encodeURIComponent).join("/")}`;
-}
+export const openExtensionIdAtom = atom<string | null>(null);
 
 export type ServerStatusTone = "ok" | "warn" | "error" | "off" | "loading";
 

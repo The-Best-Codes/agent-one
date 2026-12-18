@@ -1,0 +1,258 @@
+import {
+  IconArrowUpRight,
+  IconDotsVertical,
+  IconLogout,
+  IconRefresh,
+  IconTrash,
+} from "@tabler/icons-react";
+import { useAtom } from "jotai";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@/components/ui/item";
+import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
+import { mcpLogout } from "@/lib/ai/tools/mcp/oauth";
+import { getExtensionPageUrl } from "@/lib/extensions/manifest";
+import { getExtensionSourceLabel, getInstalledExtensionMetadata } from "@/lib/extensions/metadata";
+import type { McpAuthState } from "@/lib/jotai/mcp-atoms";
+import type { McpServerConfig } from "@/lib/settings/types";
+
+import { ExtensionIcon } from "./components/extension-icon";
+import { ExtensionSettings, SignInButton } from "./components/extension-settings";
+import { ServerStatusDot } from "./components/server-status";
+import { getServerStatus, openExtensionIdAtom } from "./model";
+import { UninstallExtensionDialog } from "./uninstall-extension-dialog";
+import { useExtensionActions } from "./use-extension-actions";
+
+function OutLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <a
+      href={href}
+      className="hover:text-foreground inline-flex max-w-full items-center gap-0.5 underline underline-offset-4"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      <span className="truncate">{children}</span>
+      <IconArrowUpRight className="size-3.5 shrink-0" />
+    </a>
+  );
+}
+
+function getAccountDescription(authState: McpAuthState): string | undefined {
+  if (authState === "logged-in") return "You're signed in.";
+  if (authState === "logged-out") return "Sign in so AgentOne can use it.";
+  if (authState === "supports-oauth") return "Optional. Signing in may unlock more tools.";
+  return undefined;
+}
+
+function ExtensionDetails({ server, onClose }: { server: McpServerConfig; onClose: () => void }) {
+  const { loadStates, authStates, updateServer, removeServers, restartServer } =
+    useExtensionActions();
+  const [showUninstall, setShowUninstall] = useState(false);
+
+  const metadata = getInstalledExtensionMetadata(server);
+  const name = server.name || metadata?.displayName || "Custom extension";
+  const tagline = metadata?.description;
+  const pageUrl = getExtensionPageUrl(server);
+  const websiteUrl = /^https?:\/\//i.test(metadata?.websiteUrl ?? "")
+    ? metadata?.websiteUrl
+    : undefined;
+  const source = getExtensionSourceLabel(metadata);
+  const authState = authStates[server.id];
+  const status = getServerStatus(loadStates[server.id], authState, server.enabled);
+  const accountDescription =
+    server.type === "http" && server.enabled ? getAccountDescription(authState) : undefined;
+  const byline = metadata?.author || metadata?.version;
+  const showWebsite = websiteUrl && !metadata?.author;
+
+  return (
+    <>
+      <DialogHeader className="flex-row items-center gap-3">
+        {metadata?.iconUrl ? <ExtensionIcon name={name} src={metadata.iconUrl} size="lg" /> : null}
+        <div className="flex min-w-0 flex-1 flex-col gap-1 pr-8">
+          <div className="flex min-w-0 items-center gap-2">
+            <DialogTitle
+              className="min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap"
+              title={name}
+            >
+              {name}
+            </DialogTitle>
+            {source ? (
+              <Badge variant="outline" className="shrink-0">
+                {source}
+              </Badge>
+            ) : null}
+          </div>
+          <DialogDescription className="flex min-w-0 items-center gap-1">
+            <ServerStatusDot tone={status.tone} />
+            <span className="truncate">{status.label}</span>
+          </DialogDescription>
+        </div>
+      </DialogHeader>
+
+      <ExtensionSettings
+        server={server}
+        actions={
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon-sm" aria-label="More options">
+                <IconDotsVertical />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-auto min-w-max">
+              <DropdownMenuGroup>
+                {server.enabled ? (
+                  <DropdownMenuItem onSelect={() => restartServer(server.id)}>
+                    <IconRefresh />
+                    Restart
+                  </DropdownMenuItem>
+                ) : null}
+                <DropdownMenuItem variant="destructive" onSelect={() => setShowUninstall(true)}>
+                  <IconTrash />
+                  Uninstall
+                </DropdownMenuItem>
+              </DropdownMenuGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        }
+        overview={
+          <div className="flex flex-col gap-4">
+            <div className="rounded-lg border">
+              <Item size="xs">
+                <ItemContent>
+                  <ItemTitle>
+                    <label htmlFor={`enabled-${server.id}`}>Turned on</label>
+                  </ItemTitle>
+                </ItemContent>
+                <ItemActions>
+                  <Switch
+                    id={`enabled-${server.id}`}
+                    checked={server.enabled}
+                    onCheckedChange={(enabled) => updateServer(server.id, { enabled })}
+                  />
+                </ItemActions>
+              </Item>
+              {accountDescription && server.type === "http" ? (
+                <>
+                  <Separator />
+                  <Item size="xs">
+                    <ItemContent>
+                      <ItemTitle>Account</ItemTitle>
+                      <ItemDescription>{accountDescription}</ItemDescription>
+                    </ItemContent>
+                    <ItemActions>
+                      {authState === "logged-in" ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => void mcpLogout(server.id, server.name)}
+                        >
+                          <IconLogout data-icon="inline-start" />
+                          Sign out
+                        </Button>
+                      ) : (
+                        <SignInButton server={server} />
+                      )}
+                    </ItemActions>
+                  </Item>
+                </>
+              ) : null}
+            </div>
+            {tagline || byline || metadata?.badges.length || pageUrl || showWebsite ? (
+              <div className="flex flex-col gap-3">
+                {tagline ? <p className="wrap-anywhere">{tagline}</p> : null}
+                {byline ? (
+                  <p className="text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-1.5">
+                    {metadata?.author ? (
+                      <span className="inline-flex min-w-0 items-center gap-1">
+                        By{" "}
+                        {websiteUrl ? (
+                          <OutLink href={websiteUrl}>{metadata.author}</OutLink>
+                        ) : (
+                          metadata.author
+                        )}
+                      </span>
+                    ) : null}
+                    {metadata?.author && metadata?.version ? <span aria-hidden>·</span> : null}
+                    {metadata?.version ? <span>Version {metadata.version}</span> : null}
+                  </p>
+                ) : null}
+                {metadata?.badges.length ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {metadata.badges.map((badge) => (
+                      <Badge key={badge} variant="secondary" className="max-w-full">
+                        <span className="truncate">{badge}</span>
+                      </Badge>
+                    ))}
+                  </div>
+                ) : null}
+                {pageUrl || showWebsite ? (
+                  <p className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1">
+                    {pageUrl ? <OutLink href={pageUrl}>View on agent-one.dev</OutLink> : null}
+                    {showWebsite ? <OutLink href={websiteUrl}>Website</OutLink> : null}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        }
+      />
+
+      <UninstallExtensionDialog
+        serverName={name}
+        open={showUninstall}
+        onOpenChange={setShowUninstall}
+        onCancel={() => setShowUninstall(false)}
+        onConfirm={() => {
+          removeServers([server.id]);
+          toast.success(`${name} removed`);
+          setShowUninstall(false);
+          onClose();
+        }}
+      />
+    </>
+  );
+}
+
+export function ExtensionDetailsDialog() {
+  const [openId, setOpenId] = useAtom(openExtensionIdAtom);
+  const { servers } = useExtensionActions();
+  const current = servers.find((item) => item.id === openId);
+  const [shown, setShown] = useState(current);
+  if (current && current !== shown) setShown(current);
+  const server = current ?? shown;
+  const open = Boolean(current);
+
+  useEffect(() => {
+    if (openId && !servers.some((item) => item.id === openId)) setOpenId(null);
+  }, [openId, servers, setOpenId]);
+
+  useEffect(() => () => setOpenId(null), [setOpenId]);
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && setOpenId(null)}>
+      <DialogContent className="flex h-128 max-h-[90svh] flex-col gap-4">
+        {server ? (
+          <ExtensionDetails key={server.id} server={server} onClose={() => setOpenId(null)} />
+        ) : null}
+      </DialogContent>
+    </Dialog>
+  );
+}

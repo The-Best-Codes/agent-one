@@ -1,7 +1,8 @@
 import { IconArrowLeft } from "@tabler/icons-react";
 import { open as openFile } from "@tauri-apps/plugin-dialog";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Outlet, useLocation, useNavigate, useSearchParams } from "react-router";
+import { useSetAtom } from "jotai";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { Outlet, useSearchParams } from "react-router";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -10,22 +11,21 @@ import { setMcpOAuthClient } from "@/lib/ai/tools/mcp/oauth";
 import { type McpServerType } from "@/lib/settings/types";
 
 import { AddServerDialog } from "./add-server-dialog";
+import { ExtensionDetailsDialog } from "./extension-details-dialog";
 import { InstallFromFile } from "./install-from-file";
 import { InstallFromLink } from "./install-from-link";
-import { type AddCustomChoice, getExtensionPath } from "./model";
+import { type AddCustomChoice, openExtensionIdAtom } from "./model";
 import { useExtensionActions } from "./use-extension-actions";
 
 const PREFILL_KEYS = ["mcpName", "mcpType", "mcpCommand", "mcpUrl"];
 
 export default function ExtensionsLayout() {
-  const navigate = useNavigate();
-  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
+  const openExtension = useSetAtom(openExtensionIdAtom);
   const { installServer, restartServer } = useExtensionActions();
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [addType, setAddType] = useState<McpServerType>("stdio");
   const [addCount, setAddCount] = useState(0);
-  const scrollRef = useRef<HTMLDivElement>(null);
   const installedRef = useRef(false);
   const importFile = useCallback(async () => {
     const path = await openFile({ filters: [{ name: "Extension file", extensions: ["mcpb"] }] });
@@ -76,10 +76,6 @@ export default function ExtensionsLayout() {
       { replace: true },
     );
 
-  useEffect(() => {
-    scrollRef.current?.scrollTo({ top: 0 });
-  }, [location.pathname]);
-
   return (
     <main className="flex h-svh min-h-0 flex-col" role="main">
       <header className="bg-background z-10 flex items-center gap-3 border-b p-4">
@@ -90,7 +86,7 @@ export default function ExtensionsLayout() {
         <h1 className="text-base font-semibold">Extensions</h1>
       </header>
 
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
         <div className="mx-auto flex min-h-full w-full max-w-4xl flex-col gap-4 p-4 md:p-6">
           <Outlet context={addCustom} />
         </div>
@@ -118,15 +114,15 @@ export default function ExtensionsLayout() {
               .finally(() => restartServer(server.id));
           }
           installedRef.current = true;
-          const inPlace = Boolean(prefill && location.state?.inPlace);
-          if (inPlace) clearPrefill();
-          void navigate(getExtensionPath(server.id), { replace: Boolean(prefill) && !inPlace });
+          if (prefill) clearPrefill();
+          openExtension(server.id);
         }}
         initialValues={prefill}
       />
 
       <InstallFromLink />
       <InstallFromFile />
+      <ExtensionDetailsDialog />
     </main>
   );
 }
