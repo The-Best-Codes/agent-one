@@ -11,6 +11,7 @@ const logger = getLogger(import.meta.url);
 const MODEL_LIST_SOURCE_URL =
   "https://raw.githubusercontent.com/The-Best-Codes/ai-model-directory/main/data/all.min.json";
 const MODEL_LIST_FILENAME = "model-directory.json";
+const MODEL_LIST_FETCH_TIMEOUT_MS = 30_000;
 export const MODEL_LIST_SYNC_INTERVAL_MS = 24 * 60 * 60 * 1000;
 export const MODEL_LIST_SYNC_CHECK_INTERVAL_MS = 60 * 60 * 1000;
 
@@ -153,6 +154,7 @@ async function refreshModelList(): Promise<ModelListUpdateResult> {
   try {
     const response = await tauriFetch(MODEL_LIST_SOURCE_URL, {
       headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(MODEL_LIST_FETCH_TIMEOUT_MS),
     });
     if (!response.ok) {
       logger.error(`Failed to download model directory: status ${response.status}`);

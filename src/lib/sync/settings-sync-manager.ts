@@ -14,6 +14,7 @@ const TIMESTAMPS_LS_KEY = "agent-one-setting-timestamps";
 const DEBOUNCE_MS = 2000;
 const INITIAL_RETRY_MS = 2000;
 const MAX_RETRY_MS = 600_000;
+const REQUEST_TIMEOUT_MS = 30_000;
 
 type TimestampMap = Partial<Record<SettingKey, number>>;
 type SettingEntry = { value: unknown; updatedAt: number };
@@ -196,6 +197,7 @@ class SettingsSyncManager {
       const { error } = await authClient.$fetch(`${SERVER_URL}/api/sync/settings`, {
         method: "PUT",
         body: { settings: payload },
+        timeout: REQUEST_TIMEOUT_MS,
       });
 
       if (error) {
@@ -235,6 +237,7 @@ class SettingsSyncManager {
     try {
       const response = await authClient.$fetch(`${SERVER_URL}/api/sync/settings`, {
         method: "GET",
+        timeout: REQUEST_TIMEOUT_MS,
       });
 
       if (response.error) {
