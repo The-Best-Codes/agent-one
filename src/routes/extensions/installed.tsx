@@ -351,10 +351,13 @@ export default function InstalledRoute() {
                           size="sm"
                           aria-label={`Update ${row.name}`}
                           onClick={() => {
-                            setSearchParams((previous) => {
-                              previous.set("install", update.id);
-                              return previous;
-                            });
+                            setSearchParams(
+                              (previous) => {
+                                previous.set("install", update.id);
+                                return previous;
+                              },
+                              { replace: true },
+                            );
                           }}
                         >
                           Update

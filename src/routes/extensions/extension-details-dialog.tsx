@@ -164,10 +164,13 @@ function ExtensionDetails({ server, onClose }: { server: McpServerConfig; onClos
                         size="sm"
                         onClick={() => {
                           onClose();
-                          setSearchParams((previous) => {
-                            previous.set("install", update.id);
-                            return previous;
-                          });
+                          setSearchParams(
+                            (previous) => {
+                              previous.set("install", update.id);
+                              return previous;
+                            },
+                            { replace: true },
+                          );
                         }}
                       >
                         Update
