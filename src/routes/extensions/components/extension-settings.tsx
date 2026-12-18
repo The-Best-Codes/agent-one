@@ -314,10 +314,12 @@ const tabScroll = "-mx-4 min-h-0 overflow-y-auto px-4";
 export function ExtensionSettings({
   server,
   overview,
+  overviewFooter,
   actions,
 }: {
   server: McpServerConfig;
   overview: ReactNode;
+  overviewFooter?: ReactNode;
   actions: ReactNode;
 }) {
   const { loadStates, authStates, updateServer, restartServer } = useExtensionActions();
@@ -352,9 +354,12 @@ export function ExtensionSettings({
         {actions}
       </div>
 
-      <TabsContent value="overview" className={cn(tabScroll, "flex flex-col gap-4")}>
-        {notice}
-        {overview}
+      <TabsContent value="overview" className="flex min-h-0 flex-col gap-4">
+        <div className={cn(tabScroll, "flex flex-1 flex-col gap-4")}>
+          {notice}
+          {overview}
+        </div>
+        {overviewFooter}
       </TabsContent>
 
       <TabsContent value="tools" className={cn(tabScroll, "flex flex-col gap-4")}>
