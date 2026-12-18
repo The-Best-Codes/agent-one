@@ -27,6 +27,7 @@ export function InstallFromFile() {
   const path = searchParams.get("mcpb");
   const latest = useRef({ servers, openExtension, setSearchParams });
   const [initialValues, setInitialValues] = useState<InstallInitialValues>();
+  const [installedVersion, setInstalledVersion] = useState<string>();
 
   useEffect(() => {
     latest.current = { servers, openExtension, setSearchParams };
@@ -65,6 +66,7 @@ export function InstallFromFile() {
             fieldValues: existing.installValues,
           },
         );
+        setInstalledVersion(existing && getInstalledExtensionMetadata(existing)?.version);
         setBundle(result);
       })
       .catch((error) => {
@@ -86,6 +88,16 @@ export function InstallFromFile() {
     <InstallDialog
       installKey={bundle ? `${bundle.path}:${bundle.metadata.version}` : undefined}
       name={bundle?.metadata.displayName ?? ""}
+      details={
+        bundle && {
+          iconUrl: bundle.metadata.iconUrl,
+          description: bundle.metadata.description,
+          author: bundle.metadata.author,
+          version: bundle.metadata.version,
+          installedVersion,
+          websiteUrl: bundle.metadata.websiteUrl,
+        }
+      }
       templates={bundle ? [bundle.template] : []}
       untrusted
       updating={Boolean(initialValues)}

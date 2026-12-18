@@ -1,4 +1,9 @@
-import { IconAlertTriangle, IconFolderOpen, IconInfoCircle } from "@tabler/icons-react";
+import {
+  IconAlertTriangle,
+  IconArrowUpRight,
+  IconFolderOpen,
+  IconInfoCircle,
+} from "@tabler/icons-react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { platform } from "@tauri-apps/plugin-os";
 import { useEffect, useState } from "react";
@@ -30,6 +35,7 @@ import {
   InputGroupInput,
   InputGroupTextarea,
 } from "@/components/ui/input-group";
+import { Item, ItemContent, ItemDescription, ItemFooter } from "@/components/ui/item";
 import {
   Select,
   SelectContent,
@@ -51,6 +57,7 @@ import {
 import { isCommandAvailable } from "@/lib/run-command";
 
 import { McpServerConfigForm, type McpServerConfigFormValues } from "../mcp-server-config-form";
+import { ExtensionIcon } from "./extension-icon";
 
 const COMMAND_SHELL: CommandShell = platform() === "windows" ? "cmd" : "posix";
 
@@ -95,9 +102,13 @@ function InstallField({
 
   return (
     <Field data-invalid={error ? true : undefined}>
-      <FieldLabel htmlFor={field.id}>
+      <FieldLabel htmlFor={field.id} className="gap-1">
         {field.label}
-        {field.required ? <span className="text-muted-foreground">(required)</span> : null}
+        {field.required ? (
+          <span className="text-muted-foreground font-normal">(required)</span>
+        ) : options?.length ? null : (
+          <span className="text-muted-foreground font-normal">(optional)</span>
+        )}
       </FieldLabel>
       {options?.length ? (
         <Select value={value || options[0].value} onValueChange={onChange}>
@@ -205,6 +216,84 @@ export interface InstallOAuthClient {
   clientSecret: string;
 }
 
+export interface InstallDetails {
+  iconUrl?: string;
+  description?: string;
+  author?: string;
+  version?: string;
+  installedVersion?: string;
+  websiteUrl?: string;
+  pageUrl?: string;
+}
+
+function getCredits(details: InstallDetails | undefined, updating: boolean): string[] {
+  const version = details?.version;
+  const installed = details?.installedVersion;
+  return [
+    details?.author ? `By ${details.author}` : undefined,
+    updating && version && installed && installed !== version
+      ? `Version ${installed} → ${version}`
+      : version
+        ? `Version ${version}`
+        : undefined,
+  ].filter((line) => line !== undefined);
+}
+
+function InstallHeader({
+  name,
+  details,
+  updating,
+  summary,
+}: {
+  name: string;
+  details?: InstallDetails;
+  updating: boolean;
+  summary: string;
+}) {
+  const credits = getCredits(details, updating);
+  const links = [
+    details?.websiteUrl ? { label: "Website", href: details.websiteUrl } : undefined,
+    details?.pageUrl ? { label: "agent-one.dev", href: details.pageUrl } : undefined,
+  ].filter((link) => link !== undefined);
+
+  return (
+    <DialogHeader className="gap-3">
+      <div className="flex min-w-0 items-center gap-3 pr-8">
+        <ExtensionIcon name={name} src={details?.iconUrl} size="lg" />
+        <DialogTitle className="line-clamp-2 min-w-0 leading-5 wrap-anywhere" title={name}>
+          {updating ? `Update ${name}` : `Install ${name}`}
+        </DialogTitle>
+      </div>
+      <Item variant="outline" size="sm">
+        <ItemContent className="min-w-0">
+          <DialogDescription asChild>
+            <ItemDescription className="line-clamp-3 wrap-anywhere">
+              {details?.description || summary}
+            </ItemDescription>
+          </DialogDescription>
+          {credits.length ? (
+            <ItemDescription className="text-xs wrap-anywhere">
+              {credits.join(" · ")}
+            </ItemDescription>
+          ) : null}
+        </ItemContent>
+        {links.length ? (
+          <ItemFooter className="justify-start">
+            {links.map((link) => (
+              <Button key={link.label} variant="link" size="xs" className="px-0" asChild>
+                <a href={link.href} target="_blank" rel="noopener noreferrer">
+                  {link.label}
+                  <IconArrowUpRight data-icon="inline-end" />
+                </a>
+              </Button>
+            ))}
+          </ItemFooter>
+        ) : null}
+      </Item>
+    </DialogHeader>
+  );
+}
+
 export interface InstallInitialValues {
   name?: string;
   timeoutSec?: number;
@@ -240,6 +329,7 @@ function getDefaults(
 
 function InstallDialogBody({
   name,
+  details,
   templates,
   notes,
   signInAfterInstall,
@@ -251,6 +341,7 @@ function InstallDialogBody({
   onInstall,
 }: {
   name: string;
+  details?: InstallDetails;
   templates: ExtensionInstallTemplate[];
   notes: string[];
   signInAfterInstall: boolean;
@@ -352,18 +443,18 @@ function InstallDialogBody({
 
   return (
     <>
-      <DialogHeader>
-        <DialogTitle>{updating ? `Update ${name}` : `Install ${name}`}</DialogTitle>
-        <DialogDescription>
-          {template.type === "stdio"
+      <InstallHeader
+        name={name}
+        details={details}
+        updating={updating}
+        summary={
+          template.type === "stdio"
             ? "This extension runs on your device."
-            : signInAfterInstall
-              ? "This extension connects online. You'll be asked to sign in after it's installed."
-              : "This extension connects online."}
-        </DialogDescription>
-      </DialogHeader>
+            : "This extension connects online."
+        }
+      />
 
-      <div className="-mx-4 max-h-[60vh] overflow-y-auto px-4">
+      <div className="-mx-4 min-h-0 flex-1 overflow-y-auto px-4">
         <FieldGroup className="py-1">
           {notes.map((note) => (
             <Alert key={note}>
@@ -371,6 +462,13 @@ function InstallDialogBody({
               <AlertDescription>{note}</AlertDescription>
             </Alert>
           ))}
+
+          {signInAfterInstall && template.type === "http" ? (
+            <Alert>
+              <IconInfoCircle />
+              <AlertDescription>You'll be asked to sign in after it's installed.</AlertDescription>
+            </Alert>
+          ) : null}
 
           {templates.length > 1 ? (
             <Field>
@@ -439,9 +537,9 @@ function InstallDialogBody({
           {needsOAuthClient ? (
             <>
               <Field>
-                <FieldLabel htmlFor="install-oauth-client-id">
+                <FieldLabel htmlFor="install-oauth-client-id" className="gap-1">
                   Client ID
-                  <span className="text-muted-foreground">(required)</span>
+                  <span className="text-muted-foreground font-normal">(required)</span>
                 </FieldLabel>
                 <Input
                   id="install-oauth-client-id"
@@ -463,7 +561,10 @@ function InstallDialogBody({
                 </FieldDescription>
               </Field>
               <Field>
-                <FieldLabel htmlFor="install-oauth-client-secret">Client secret</FieldLabel>
+                <FieldLabel htmlFor="install-oauth-client-secret" className="gap-1">
+                  Client secret
+                  <span className="text-muted-foreground font-normal">(optional)</span>
+                </FieldLabel>
                 <SecretInput
                   id="install-oauth-client-secret"
                   value={clientSecret}
@@ -523,6 +624,7 @@ function InstallDialogBody({
 export function InstallDialog({
   installKey,
   name,
+  details,
   templates,
   notes = [],
   signInAfterInstall = false,
@@ -536,6 +638,7 @@ export function InstallDialog({
 }: {
   installKey?: string;
   name: string;
+  details?: InstallDetails;
   templates: ExtensionInstallTemplate[];
   notes?: string[];
   signInAfterInstall?: boolean;
@@ -554,11 +657,12 @@ export function InstallDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col">
         {open && templates.length ? (
           <InstallDialogBody
             key={installKey}
             name={name}
+            details={details}
             templates={templates}
             notes={notes}
             signInAfterInstall={signInAfterInstall}

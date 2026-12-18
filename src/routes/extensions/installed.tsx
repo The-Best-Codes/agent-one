@@ -209,7 +209,14 @@ export default function InstalledRoute() {
           </AlertTitle>
           <AlertDescription>Update to get the latest fixes and features.</AlertDescription>
           <AlertAction>
-            <Button variant="outline" size="sm" onClick={() => setFilter("updates")}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setQuery("");
+                setFilter("updates");
+              }}
+            >
               Review
             </Button>
           </AlertAction>

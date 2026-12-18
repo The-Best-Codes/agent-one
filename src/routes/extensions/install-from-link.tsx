@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 
 import { setMcpOAuthClient } from "@/lib/ai/tools/mcp/oauth";
+import { AGENT_ONE_EXTENSIONS_URL } from "@/lib/constants";
 import {
   createManifestMetadata,
   type ExtensionManifest,
@@ -26,6 +27,7 @@ export function InstallFromLink() {
   const { servers, installServer, restartServer } = useExtensionActions();
   const [manifest, setManifest] = useState<ExtensionManifest>();
   const [initialValues, setInitialValues] = useState<InstallInitialValues>();
+  const [installedVersion, setInstalledVersion] = useState<string>();
   const [existingType, setExistingType] = useState<McpServerType>();
   const id = searchParams.get("install");
   const latest = useRef({ servers, openExtension, setSearchParams });
@@ -81,6 +83,7 @@ export function InstallFromLink() {
           },
         );
         setExistingType(existing?.type);
+        setInstalledVersion(existing && getInstalledExtensionMetadata(existing)?.version);
         setManifest(result);
         finish();
       })
@@ -121,6 +124,21 @@ export function InstallFromLink() {
     <InstallDialog
       installKey={manifest ? `${manifest.id}:${manifest.extensionVersion}` : undefined}
       name={manifest?.name ?? ""}
+      details={
+        manifest && {
+          iconUrl: manifest.iconUrl,
+          description: manifest.description,
+          author: manifest.author,
+          version: manifest.extensionVersion,
+          installedVersion,
+          websiteUrl: /^https?:\/\//i.test(manifest.websiteUrl ?? "")
+            ? manifest.websiteUrl
+            : undefined,
+          pageUrl: manifest.pageUrl.startsWith(`${AGENT_ONE_EXTENSIONS_URL}/`)
+            ? manifest.pageUrl
+            : undefined,
+        }
+      }
       templates={templates}
       notes={notes}
       signInAfterInstall={!updating && manifest?.signIn === "required"}
