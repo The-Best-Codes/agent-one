@@ -354,16 +354,17 @@ export const ToolsProvider: React.FC<ToolsProviderProps> = ({ children }) => {
 
           await Promise.all(
             chunk.map(async (server) => {
+              let timeoutId: ReturnType<typeof setTimeout> | undefined;
               try {
                 await authResetPromisesRef.current.get(server.id);
                 const tools = await Promise.race([
                   getMcpToolsForServer(server),
-                  new Promise<ToolSet>((_, reject) =>
-                    setTimeout(
+                  new Promise<ToolSet>((_, reject) => {
+                    timeoutId = setTimeout(
                       () => reject(new Error(`Timeout after ${server.timeoutMs}ms`)),
                       server.timeoutMs,
-                    ),
-                  ),
+                    );
+                  }),
                 ]);
                 const toolEntries = Object.entries(tools).map(([name, tool]) => ({
                   name,
@@ -424,6 +425,8 @@ export const ToolsProvider: React.FC<ToolsProviderProps> = ({ children }) => {
                     },
                   };
                 });
+              } finally {
+                clearTimeout(timeoutId);
               }
             }),
           );

@@ -42,6 +42,9 @@ interface LoadingOperation {
   transport?: MCPTransport;
 }
 
+const MAX_HTTP_ERROR_BODY_LENGTH = 500;
+const HTTP_SESSION_CLOSE_TIMEOUT_MS = 5000;
+
 const serverCache = new Map<string, ManagedMCPServer>();
 const loadingOperations = new Map<string, LoadingOperation>();
 const appResourceCache = new Map<string, Map<string, Promise<MCPAppResource>>>();
@@ -136,6 +139,7 @@ class TauriHttpMCPTransport implements MCPTransport {
   private headers: Record<string, string>;
   private sessionId?: string;
   private closed = false;
+  private readonly abortController = new AbortController();
   private serverId: string;
   private token: string | null = null;
 
@@ -146,7 +150,6 @@ class TauriHttpMCPTransport implements MCPTransport {
   }
 
   async start(): Promise<void> {
-    this.closed = false;
     logger.verbose(`Starting HTTP MCP transport for ${this.url}`);
 
     try {
@@ -189,6 +192,9 @@ class TauriHttpMCPTransport implements MCPTransport {
 
       await this.handleHttpResponse(response);
     } catch (error) {
+      if (this.closed) {
+        throw error;
+      }
       logger.error(`HTTP MCP Error sending message:`, error);
       this.onerror?.(error as Error);
       throw error;
@@ -231,6 +237,7 @@ class TauriHttpMCPTransport implements MCPTransport {
       method: "POST",
       headers: requestHeaders,
       body: JSON.stringify(message),
+      signal: this.abortController.signal,
     });
 
     const newSessionId = response.headers.get("mcp-session-id");
@@ -248,7 +255,13 @@ class TauriHttpMCPTransport implements MCPTransport {
         throw new UnauthorizedError();
       }
       const errorText = await response.text();
-      throw new Error(`HTTP error ${response.status}: ${response.statusText} - ${errorText}`);
+      const truncatedErrorText =
+        errorText.length > MAX_HTTP_ERROR_BODY_LENGTH
+          ? `${errorText.slice(0, MAX_HTTP_ERROR_BODY_LENGTH)}…`
+          : errorText;
+      throw new Error(
+        `HTTP error ${response.status}: ${response.statusText} - ${truncatedErrorText}`,
+      );
     }
 
     const contentType = response.headers.get("content-type") || "";
@@ -284,7 +297,7 @@ class TauriHttpMCPTransport implements MCPTransport {
     try {
       while (true) {
         const { done, value } = await reader.read();
-        if (done) break;
+        if (done || this.closed) break;
 
         buffer += decoder.decode(value, { stream: true });
 
@@ -325,12 +338,17 @@ class TauriHttpMCPTransport implements MCPTransport {
         }
       }
     } finally {
+      if (this.closed) {
+        void reader.cancel().catch(() => {});
+      }
       reader.releaseLock();
     }
   }
 
   async close(): Promise<void> {
+    if (this.closed) return;
     this.closed = true;
+    this.abortController.abort();
 
     if (this.sessionId) {
       try {
@@ -341,6 +359,7 @@ class TauriHttpMCPTransport implements MCPTransport {
             Origin: "",
             ...this.headers,
           },
+          signal: AbortSignal.timeout(HTTP_SESSION_CLOSE_TIMEOUT_MS),
         });
         logger.verbose(`HTTP MCP Session closed: ${this.sessionId}`);
       } catch (error) {
