@@ -1,6 +1,8 @@
 import {
   IconChevronDown,
   IconFileImport,
+  IconFilter,
+  IconRefresh,
   IconPlus,
   IconPuzzle,
   IconSearch,
@@ -8,9 +10,9 @@ import {
   IconWorld,
 } from "@tabler/icons-react";
 import fuzzysort from "fuzzysort";
-import { useSetAtom } from "jotai";
+import { useAtomValue, useSetAtom } from "jotai";
 import { useMemo, useState } from "react";
-import { useOutletContext } from "react-router";
+import { useOutletContext, useSearchParams } from "react-router";
 
 import { SearchInput } from "@/components/common/search-input";
 import {
@@ -18,6 +20,7 @@ import {
   AdaptiveTooltipContent,
   AdaptiveTooltipTrigger,
 } from "@/components/ui/adaptive-tooltip";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,6 +36,9 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -48,17 +54,52 @@ import { Switch } from "@/components/ui/switch";
 import { mcpLogin } from "@/lib/ai/tools/mcp/oauth";
 import { AGENT_ONE_EXTENSIONS_URL } from "@/lib/constants";
 import { getExtensionSourceLabel, getInstalledExtensionMetadata } from "@/lib/extensions/metadata";
+import { extensionLatestVersionsAtom, getExtensionUpdate } from "@/lib/extensions/updates";
+import type { McpServerConfig } from "@/lib/settings/types";
 
 import { ExtensionIcon } from "./components/extension-icon";
 import { ServerStatusDot } from "./components/server-status";
-import { type AddCustomChoice, getServerStatus, openExtensionIdAtom } from "./model";
+import {
+  type AddCustomChoice,
+  getServerStatus,
+  openExtensionIdAtom,
+  type ServerStatusTone,
+} from "./model";
 import { useExtensionActions } from "./use-extension-actions";
+
+const FILTERS = [
+  { id: "all", label: "All extensions" },
+  { id: "updates", label: "Updates available" },
+  { id: "attention", label: "Needs attention" },
+  { id: "on", label: "Turned on" },
+  { id: "off", label: "Turned off" },
+  { id: "local", label: "Runs on this device" },
+  { id: "online", label: "Connects online" },
+] as const;
+
+type ExtensionFilter = (typeof FILTERS)[number]["id"];
+
+function matchesFilter(
+  filter: ExtensionFilter,
+  row: { server: McpServerConfig; update?: { id: string }; tone: ServerStatusTone },
+): boolean {
+  if (filter === "updates") return Boolean(row.update);
+  if (filter === "attention") return row.tone === "error" || row.tone === "warn";
+  if (filter === "on") return row.server.enabled;
+  if (filter === "off") return !row.server.enabled;
+  if (filter === "local") return row.server.type === "stdio";
+  if (filter === "online") return row.server.type === "http";
+  return true;
+}
 
 export default function InstalledRoute() {
   const { servers, loadStates, authStates, updateServer } = useExtensionActions();
   const openExtension = useSetAtom(openExtensionIdAtom);
+  const latestVersions = useAtomValue(extensionLatestVersionsAtom);
   const addCustom = useOutletContext<(choice: AddCustomChoice) => void>();
   const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<ExtensionFilter>("all");
+  const [, setSearchParams] = useSearchParams();
 
   const rows = useMemo(
     () =>
@@ -71,14 +112,20 @@ export default function InstalledRoute() {
             metadata?.description || (server.type === "stdio" ? server.command : server.url),
           iconUrl: metadata?.iconUrl,
           source: getExtensionSourceLabel(metadata),
+          update: getExtensionUpdate(server, latestVersions),
+          tone: getServerStatus(loadStates[server.id], authStates[server.id], server.enabled).tone,
         };
       }),
-    [servers],
+    [servers, latestVersions, loadStates, authStates],
   );
 
+  const updateCount = rows.filter((row) => row.update).length;
+  const filtered = rows.filter((row) => matchesFilter(filter, row));
+  const filterLabel = FILTERS.find((item) => item.id === filter)?.label;
   const text = query.trim();
+  const narrowed = Boolean(text) || filter !== "all";
   const visible = text
-    ? rows
+    ? filtered
         .map((row) => ({
           row,
           score:
@@ -87,7 +134,7 @@ export default function InstalledRoute() {
         .filter((item) => item.score > 0)
         .sort((a, b) => b.score - a.score)
         .map((item) => item.row)
-    : rows;
+    : filtered;
 
   return (
     <>
@@ -99,6 +146,32 @@ export default function InstalledRoute() {
           aria-label="Search installed extensions"
           containerClassName="flex-1"
         />
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant={filter === "all" ? "outline" : "default"}
+              size="icon"
+              aria-label={filter === "all" ? "Filter extensions" : `Filter: ${filterLabel}`}
+            >
+              <IconFilter />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-auto min-w-48">
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Show</DropdownMenuLabel>
+              <DropdownMenuRadioGroup
+                value={filter}
+                onValueChange={(value) => setFilter(value as ExtensionFilter)}
+              >
+                {FILTERS.map((item) => (
+                  <DropdownMenuRadioItem key={item.id} value={item.id}>
+                    {item.label}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button>
@@ -126,6 +199,30 @@ export default function InstalledRoute() {
         </DropdownMenu>
       </div>
 
+      {updateCount && filter !== "updates" ? (
+        <Alert>
+          <IconRefresh />
+          <AlertTitle>
+            {updateCount === 1
+              ? "1 extension has an update"
+              : `${updateCount} extensions have updates`}
+          </AlertTitle>
+          <AlertDescription>Update to get the latest fixes and features.</AlertDescription>
+          <AlertAction>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setQuery("");
+                setFilter("updates");
+              }}
+            >
+              Review
+            </Button>
+          </AlertAction>
+        </Alert>
+      ) : null}
+
       {rows.length === 0 ? (
         <Empty className="border">
           <EmptyHeader>
@@ -143,6 +240,21 @@ export default function InstalledRoute() {
                 <IconSearch data-icon="inline-start" />
                 Browse extensions
               </a>
+            </Button>
+          </EmptyContent>
+        </Empty>
+      ) : !text && visible.length === 0 ? (
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <IconFilter />
+            </EmptyMedia>
+            <EmptyTitle>Nothing to show</EmptyTitle>
+            <EmptyDescription>{`None of your extensions match "${filterLabel}".`}</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button variant="outline" onClick={() => setFilter("all")}>
+              Show all extensions
             </Button>
           </EmptyContent>
         </Empty>
@@ -172,7 +284,7 @@ export default function InstalledRoute() {
         </Empty>
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2">
-          {text ? null : (
+          {narrowed ? null : (
             <li className="min-w-0">
               <a
                 href={AGENT_ONE_EXTENSIONS_URL}
@@ -193,7 +305,7 @@ export default function InstalledRoute() {
             </li>
           )}
           {visible.map((row) => {
-            const { server } = row;
+            const { server, update } = row;
             const status = getServerStatus(
               loadStates[server.id],
               authStates[server.id],
@@ -225,14 +337,33 @@ export default function InstalledRoute() {
                     ) : null}
                   </CardHeader>
                   <CardFooter className="mt-auto gap-3">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      aria-label={`Details for ${row.name}`}
-                      onClick={() => openExtension(server.id)}
-                    >
-                      Details
-                    </Button>
+                    <div className="flex shrink-0 gap-1.5">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        aria-label={`Details for ${row.name}`}
+                        onClick={() => openExtension(server.id)}
+                      >
+                        Details
+                      </Button>
+                      {update ? (
+                        <Button
+                          size="sm"
+                          aria-label={`Update ${row.name}`}
+                          onClick={() => {
+                            setSearchParams(
+                              (previous) => {
+                                previous.set("install", update.id);
+                                return previous;
+                              },
+                              { replace: true },
+                            );
+                          }}
+                        >
+                          Update
+                        </Button>
+                      ) : null}
+                    </div>
                     <AdaptiveTooltip>
                       <AdaptiveTooltipTrigger asChild>
                         <span className="text-muted-foreground flex min-w-0 items-center gap-1 text-xs">

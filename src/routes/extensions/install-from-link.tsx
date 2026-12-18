@@ -4,13 +4,20 @@ import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 
 import { setMcpOAuthClient } from "@/lib/ai/tools/mcp/oauth";
+import { type ExtensionInstallTemplate, getInstalledValues } from "@/lib/extensions/install";
 import {
   createManifestMetadata,
   type ExtensionManifest,
   ExtensionNotFoundError,
   fetchExtensionManifest,
 } from "@/lib/extensions/manifest";
+import {
+  getInstalledExtensionMetadata,
+  getValidPageUrl,
+  getValidWebsiteUrl,
+} from "@/lib/extensions/metadata";
 import { getLogger } from "@/lib/logger";
+import type { McpServerConfig } from "@/lib/settings/types";
 
 import { InstallDialog } from "./components/install-dialog";
 import { openExtensionIdAtom } from "./model";
@@ -21,8 +28,9 @@ const logger = getLogger(import.meta.url);
 export function InstallFromLink() {
   const openExtension = useSetAtom(openExtensionIdAtom);
   const [searchParams, setSearchParams] = useSearchParams();
-  const { servers, installServer } = useExtensionActions();
+  const { servers, installServer, restartServer } = useExtensionActions();
   const [manifest, setManifest] = useState<ExtensionManifest>();
+  const [existing, setExisting] = useState<McpServerConfig>();
   const id = searchParams.get("install");
   const latest = useRef({ servers, openExtension, setSearchParams });
 
@@ -50,7 +58,11 @@ export function InstallFromLink() {
       .then((result) => {
         if (!active) return;
         const existing = latest.current.servers.find((server) => server.id === result.serverId);
-        if (existing) {
+        if (
+          existing &&
+          (!result.extensionVersion ||
+            getInstalledExtensionMetadata(existing)?.version === result.extensionVersion)
+        ) {
           toast.info(`${existing.name || result.name} is already installed`, { id: toastId });
           finish();
           latest.current.openExtension(existing.id);
@@ -64,6 +76,7 @@ export function InstallFromLink() {
           return;
         }
         toast.dismiss(toastId);
+        setExisting(existing);
         setManifest(result);
         finish();
       })
@@ -93,19 +106,40 @@ export function InstallFromLink() {
       ].filter((note): note is string => Boolean(note))
     : [];
 
+  const updating = Boolean(existing);
+  const rankTemplate = (template: ExtensionInstallTemplate) =>
+    Number(template.id === existing?.installTemplate?.id) * 2 +
+    Number(template.type === existing?.type);
+  const templates = [...(manifest?.templates ?? [])].sort(
+    (a, b) => rankTemplate(b) - rankTemplate(a),
+  );
+
   return (
     <InstallDialog
-      installKey={manifest?.id}
+      installKey={manifest ? `${manifest.id}:${manifest.extensionVersion}` : undefined}
       name={manifest?.name ?? ""}
-      templates={manifest?.templates ?? []}
+      details={
+        manifest && {
+          iconUrl: manifest.iconUrl,
+          description: manifest.description,
+          author: manifest.author,
+          version: manifest.extensionVersion,
+          installedVersion: existing && getInstalledExtensionMetadata(existing)?.version,
+          websiteUrl: getValidWebsiteUrl(manifest.websiteUrl),
+          pageUrl: getValidPageUrl(manifest.pageUrl),
+        }
+      }
+      templates={templates}
       notes={notes}
-      signInAfterInstall={manifest?.signIn === "required"}
-      oauthClient={manifest?.oauthClient}
+      signInAfterInstall={!updating && manifest?.signIn === "required"}
+      updating={updating}
+      initialValues={existing && getInstalledValues(existing, templates)}
+      oauthClient={updating ? undefined : manifest?.oauthClient}
       open={Boolean(manifest)}
       onOpenChange={(open) => {
         if (!open) setManifest(undefined);
       }}
-      onInstall={async (result, template, oauthClient) => {
+      onInstall={async (result, template, oauthClient, fieldValues) => {
         if (!manifest) return;
         if (oauthClient) {
           try {
@@ -122,7 +156,10 @@ export function InstallFromLink() {
         const server = installServer(result, {
           id: manifest.serverId,
           metadata: createManifestMetadata(manifest, template),
+          template,
+          installValues: fieldValues,
         });
+        if (updating) restartServer(server.id);
         openExtension(server.id);
       }}
     />

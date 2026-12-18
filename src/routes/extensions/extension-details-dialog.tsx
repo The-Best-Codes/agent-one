@@ -4,9 +4,11 @@ import {
   IconLogout,
   IconRefresh,
   IconTrash,
+  IconWorld,
 } from "@tabler/icons-react";
-import { useAtom } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -15,6 +17,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -30,30 +33,22 @@ import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { mcpLogout } from "@/lib/ai/tools/mcp/oauth";
 import { getExtensionPageUrl } from "@/lib/extensions/manifest";
-import { getExtensionSourceLabel, getInstalledExtensionMetadata } from "@/lib/extensions/metadata";
+import {
+  getExtensionSourceLabel,
+  getInstalledExtensionMetadata,
+  getValidWebsiteUrl,
+} from "@/lib/extensions/metadata";
+import { extensionLatestVersionsAtom, getExtensionUpdate } from "@/lib/extensions/updates";
 import type { McpAuthState } from "@/lib/jotai/mcp-atoms";
 import type { McpServerConfig } from "@/lib/settings/types";
 
+import { ExtensionCredits } from "./components/extension-credits";
 import { ExtensionIcon } from "./components/extension-icon";
 import { ExtensionSettings, SignInButton } from "./components/extension-settings";
 import { ServerStatusDot } from "./components/server-status";
 import { getServerStatus, openExtensionIdAtom } from "./model";
 import { UninstallExtensionDialog } from "./uninstall-extension-dialog";
 import { useExtensionActions } from "./use-extension-actions";
-
-function OutLink({ href, children }: { href: string; children: React.ReactNode }) {
-  return (
-    <a
-      href={href}
-      className="hover:text-foreground inline-flex max-w-full items-center gap-0.5 underline underline-offset-4"
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      <span className="truncate">{children}</span>
-      <IconArrowUpRight className="size-3.5 shrink-0" />
-    </a>
-  );
-}
 
 function getAccountDescription(authState: McpAuthState): string | undefined {
   if (authState === "logged-in") return "You're signed in.";
@@ -66,21 +61,19 @@ function ExtensionDetails({ server, onClose }: { server: McpServerConfig; onClos
   const { loadStates, authStates, updateServer, removeServers, restartServer } =
     useExtensionActions();
   const [showUninstall, setShowUninstall] = useState(false);
+  const [, setSearchParams] = useSearchParams();
+  const update = getExtensionUpdate(server, useAtomValue(extensionLatestVersionsAtom));
 
   const metadata = getInstalledExtensionMetadata(server);
   const name = server.name || metadata?.displayName || "Custom extension";
   const tagline = metadata?.description;
   const pageUrl = getExtensionPageUrl(server);
-  const websiteUrl = /^https?:\/\//i.test(metadata?.websiteUrl ?? "")
-    ? metadata?.websiteUrl
-    : undefined;
+  const websiteUrl = getValidWebsiteUrl(metadata?.websiteUrl);
   const source = getExtensionSourceLabel(metadata);
   const authState = authStates[server.id];
   const status = getServerStatus(loadStates[server.id], authState, server.enabled);
   const accountDescription =
     server.type === "http" && server.enabled ? getAccountDescription(authState) : undefined;
-  const byline = metadata?.author || metadata?.version;
-  const showWebsite = websiteUrl && !metadata?.author;
 
   return (
     <>
@@ -132,9 +125,61 @@ function ExtensionDetails({ server, onClose }: { server: McpServerConfig; onClos
             </DropdownMenuContent>
           </DropdownMenu>
         }
+        overviewFooter={
+          websiteUrl || pageUrl ? (
+            <DialogFooter className="flex-row justify-end">
+              <div className="flex gap-2">
+                {websiteUrl ? (
+                  <Button variant="outline" size="sm" asChild>
+                    <a href={websiteUrl} target="_blank" rel="noopener noreferrer">
+                      <IconWorld data-icon="inline-start" />
+                      Website
+                    </a>
+                  </Button>
+                ) : null}
+                {pageUrl ? (
+                  <Button variant="outline" size="sm" asChild>
+                    <a href={pageUrl} target="_blank" rel="noopener noreferrer">
+                      agent-one.dev
+                      <IconArrowUpRight data-icon="inline-end" />
+                    </a>
+                  </Button>
+                ) : null}
+              </div>
+            </DialogFooter>
+          ) : null
+        }
         overview={
           <div className="flex flex-col gap-4">
             <div className="rounded-lg border">
+              {update ? (
+                <>
+                  <Item size="xs">
+                    <ItemContent>
+                      <ItemTitle>Update available</ItemTitle>
+                      <ItemDescription>{`Version ${update.version} is ready to install.`}</ItemDescription>
+                    </ItemContent>
+                    <ItemActions>
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          onClose();
+                          setSearchParams(
+                            (previous) => {
+                              previous.set("install", update.id);
+                              return previous;
+                            },
+                            { replace: true },
+                          );
+                        }}
+                      >
+                        Update
+                      </Button>
+                    </ItemActions>
+                  </Item>
+                  <Separator />
+                </>
+              ) : null}
               <Item size="xs">
                 <ItemContent>
                   <ItemTitle>
@@ -174,43 +219,16 @@ function ExtensionDetails({ server, onClose }: { server: McpServerConfig; onClos
                   </Item>
                 </>
               ) : null}
-            </div>
-            {tagline || byline || metadata?.badges.length || pageUrl || showWebsite ? (
-              <div className="flex flex-col gap-3">
-                {tagline ? <p className="wrap-anywhere">{tagline}</p> : null}
-                {byline ? (
-                  <p className="text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-1.5">
-                    {metadata?.author ? (
-                      <span className="inline-flex min-w-0 items-center gap-1">
-                        By{" "}
-                        {websiteUrl ? (
-                          <OutLink href={websiteUrl}>{metadata.author}</OutLink>
-                        ) : (
-                          metadata.author
-                        )}
-                      </span>
-                    ) : null}
-                    {metadata?.author && metadata?.version ? <span aria-hidden>·</span> : null}
-                    {metadata?.version ? <span>Version {metadata.version}</span> : null}
-                  </p>
-                ) : null}
-                {metadata?.badges.length ? (
-                  <div className="flex flex-wrap gap-1.5">
-                    {metadata.badges.map((badge) => (
-                      <Badge key={badge} variant="secondary" className="max-w-full">
-                        <span className="truncate">{badge}</span>
-                      </Badge>
-                    ))}
+              {tagline || metadata?.author || metadata?.version ? (
+                <>
+                  <Separator />
+                  <div className="flex flex-col gap-1 p-3">
+                    {tagline ? <p className="text-sm wrap-anywhere">{tagline}</p> : null}
+                    <ExtensionCredits author={metadata?.author} version={metadata?.version} />
                   </div>
-                ) : null}
-                {pageUrl || showWebsite ? (
-                  <p className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1">
-                    {pageUrl ? <OutLink href={pageUrl}>View on agent-one.dev</OutLink> : null}
-                    {showWebsite ? <OutLink href={websiteUrl}>Website</OutLink> : null}
-                  </p>
-                ) : null}
-              </div>
-            ) : null}
+                </>
+              ) : null}
+            </div>
           </div>
         }
       />

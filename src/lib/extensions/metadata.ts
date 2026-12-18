@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { AGENT_ONE_EXTENSIONS_URL } from "@/lib/constants";
 import type { McpRegistryMetadata, McpServerConfig } from "@/lib/settings/types";
 
 const metadataSchema = z.object({
@@ -29,4 +30,12 @@ export function getExtensionSourceLabel(
 ): string | undefined {
   if (!metadata) return "Custom";
   return metadata.reviewed ? undefined : "Community";
+}
+
+export function getValidWebsiteUrl(url: string | undefined): string | undefined {
+  return url && /^https?:\/\//i.test(url) ? url : undefined;
+}
+
+export function getValidPageUrl(url: string | undefined): string | undefined {
+  return url?.startsWith(`${AGENT_ONE_EXTENSIONS_URL}/`) ? url : undefined;
 }

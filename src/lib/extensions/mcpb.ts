@@ -6,6 +6,7 @@ import { z } from "zod";
 import type { McpRegistryMetadata } from "@/lib/settings/types";
 
 import type { CommandShell, ExtensionInstallField, ExtensionInstallTemplate } from "./install";
+import { getValidWebsiteUrl } from "./metadata";
 
 const BUNDLE_ID_PREFIX = "mcpb:";
 const PLACEHOLDER_KEY = /^[a-zA-Z_][a-zA-Z0-9_-]*$/;
@@ -250,7 +251,6 @@ export async function readMcpBundle(path: string): Promise<McpBundle> {
   }));
 
   const displayName = manifest.display_name || manifest.name;
-  const websiteUrl = /^https?:\/\//i.test(manifest.homepage ?? "") ? manifest.homepage : undefined;
 
   return {
     id: info.id,
@@ -269,7 +269,7 @@ export async function readMcpBundle(path: string): Promise<McpBundle> {
       displayName,
       description: manifest.description,
       version: manifest.version,
-      websiteUrl,
+      websiteUrl: getValidWebsiteUrl(manifest.homepage),
       iconUrl: await getIconUrl(info.dir, manifest.icon ?? manifest.icons?.[0]?.src),
       badges: [],
       searchText: [displayName, manifest.author?.name, manifest.description]

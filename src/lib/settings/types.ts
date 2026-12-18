@@ -119,6 +119,7 @@ export interface McpServerConfigBase {
   toolApprovalOverrides?: Record<string, boolean>;
   registryMetadata?: McpRegistryMetadata;
   installValues?: Record<string, string>;
+  installTemplate?: { id: string; keys: string[] };
 }
 
 export interface McpStdioServerConfig extends McpServerConfigBase {
