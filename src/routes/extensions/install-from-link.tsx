@@ -51,7 +51,6 @@ export function InstallFromLink() {
         if (!active) return;
         const existing = latest.current.servers.find((server) => server.id === result.serverId);
         if (existing) {
-          loading = false;
           toast.info(`${existing.name || result.name} is already installed`, { id: toastId });
           finish();
           latest.current.openExtension(existing.id);

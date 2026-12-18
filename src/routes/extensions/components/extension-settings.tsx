@@ -172,10 +172,12 @@ function getConnectionValues(server: McpServerConfig): McpServerConfigFormValues
 
 function ConnectionSettings({
   server,
+  notice,
   onSave,
   onOAuthClientSaved,
 }: {
   server: McpServerConfig;
+  notice: ReactNode;
   onSave: (updates: Partial<McpServerConfig>) => void;
   onOAuthClientSaved: () => void;
 }) {
@@ -248,6 +250,7 @@ function ConnectionSettings({
   return (
     <>
       <div className={cn(tabScroll, "flex flex-1 flex-col gap-4")}>
+        {notice}
         <p className="text-muted-foreground text-sm">
           Connection details. Most people never need to change these.
         </p>
@@ -280,7 +283,7 @@ function ConnectionSettings({
           />
         </form>
       </div>
-      <DialogFooter>
+      <DialogFooter className="flex-row justify-end">
         <Button
           type="button"
           variant="outline"
@@ -328,76 +331,77 @@ export function ExtensionSettings({
     if (url && server.enabled && authState === undefined) void mcpCheckAuth(server.id, url);
   }, [server.id, url, server.enabled, authState]);
 
+  const notice = server.enabled ? (
+    <StatusNotice server={server} status={status} onRetry={() => restartServer(server.id)} />
+  ) : null;
+
   return (
-    <>
-      {server.enabled ? (
-        <StatusNotice server={server} status={status} onRetry={() => restartServer(server.id)} />
-      ) : null}
+    <Tabs defaultValue="overview" className="min-h-0 flex-1 gap-4">
+      <div className="flex items-center gap-2 border-b">
+        <TabsList variant="line" className="flex-1 justify-start">
+          <TabsTrigger value="overview" className="flex-none px-2">
+            Overview
+          </TabsTrigger>
+          <TabsTrigger value="tools" className="flex-none px-2">
+            {status.tone === "ok" ? `Tools (${tools.length})` : "Tools"}
+          </TabsTrigger>
+          <TabsTrigger value="advanced" className="flex-none px-2">
+            Advanced
+          </TabsTrigger>
+        </TabsList>
+        {actions}
+      </div>
 
-      <Tabs defaultValue="overview" className="min-h-0 flex-1 gap-4">
-        <div className="flex items-center gap-2 border-b">
-          <TabsList variant="line" className="flex-1 justify-start">
-            <TabsTrigger value="overview" className="flex-none px-2">
-              Overview
-            </TabsTrigger>
-            <TabsTrigger value="tools" className="flex-none px-2">
-              {status.tone === "ok" ? `Tools (${tools.length})` : "Tools"}
-            </TabsTrigger>
-            <TabsTrigger value="advanced" className="flex-none px-2">
-              Advanced
-            </TabsTrigger>
-          </TabsList>
-          {actions}
-        </div>
+      <TabsContent value="overview" className={cn(tabScroll, "flex flex-col gap-4")}>
+        {notice}
+        {overview}
+      </TabsContent>
 
-        <TabsContent value="overview" className={tabScroll}>
-          {overview}
-        </TabsContent>
-
-        <TabsContent value="tools" className={cn(tabScroll, "flex flex-col gap-4")}>
-          <SettingsRow
-            layout="row"
-            htmlFor={`approval-${server.id}`}
-            label="Ask before using tools"
-            description="AgentOne checks with you first each time, except in Auto mode."
-          >
-            <Switch
-              id={`approval-${server.id}`}
-              checked={server.requiresApproval}
-              onCheckedChange={(requiresApproval) => updateServer(server.id, { requiresApproval })}
-            />
-          </SettingsRow>
-          <Separator />
-          {tools.length ? (
-            <div className="flex flex-col gap-1">
-              <p className="text-muted-foreground text-sm">Or choose for each tool:</p>
-              <ToolApprovals
-                server={server}
-                tools={tools}
-                onChange={(toolApprovalOverrides) =>
-                  updateServer(server.id, { toolApprovalOverrides })
-                }
-              />
-            </div>
-          ) : (
-            <p className="text-muted-foreground text-sm">
-              {status.tone === "ok"
-                ? "This extension doesn't have any tools right now."
-                : status.tone === "off"
-                  ? "Turn this extension on in the Overview tab to see its tools."
-                  : "Tools will show up here once this extension is connected."}
-            </p>
-          )}
-        </TabsContent>
-
-        <TabsContent value="advanced" className="flex min-h-0 flex-col gap-4">
-          <ConnectionSettings
-            server={server}
-            onSave={(updates) => updateServer(server.id, updates)}
-            onOAuthClientSaved={() => restartServer(server.id)}
+      <TabsContent value="tools" className={cn(tabScroll, "flex flex-col gap-4")}>
+        {notice}
+        <SettingsRow
+          layout="row"
+          htmlFor={`approval-${server.id}`}
+          label="Ask before using tools"
+          description="AgentOne checks with you first each time, except in Auto mode."
+        >
+          <Switch
+            id={`approval-${server.id}`}
+            checked={server.requiresApproval}
+            onCheckedChange={(requiresApproval) => updateServer(server.id, { requiresApproval })}
           />
-        </TabsContent>
-      </Tabs>
-    </>
+        </SettingsRow>
+        <Separator />
+        {tools.length ? (
+          <div className="flex flex-col gap-1">
+            <p className="text-muted-foreground text-sm">Or choose for each tool:</p>
+            <ToolApprovals
+              server={server}
+              tools={tools}
+              onChange={(toolApprovalOverrides) =>
+                updateServer(server.id, { toolApprovalOverrides })
+              }
+            />
+          </div>
+        ) : (
+          <p className="text-muted-foreground text-sm">
+            {status.tone === "ok"
+              ? "This extension doesn't have any tools right now."
+              : status.tone === "off"
+                ? "Turn this extension on in the Overview tab to see its tools."
+                : "Tools will show up here once this extension is connected."}
+          </p>
+        )}
+      </TabsContent>
+
+      <TabsContent value="advanced" className="flex min-h-0 flex-col gap-4">
+        <ConnectionSettings
+          server={server}
+          notice={notice}
+          onSave={(updates) => updateServer(server.id, updates)}
+          onOAuthClientSaved={() => restartServer(server.id)}
+        />
+      </TabsContent>
+    </Tabs>
   );
 }

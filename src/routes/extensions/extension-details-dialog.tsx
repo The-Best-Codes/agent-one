@@ -25,14 +25,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemTitle,
-} from "@/components/ui/item";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@/components/ui/item";
+import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { mcpLogout } from "@/lib/ai/tools/mcp/oauth";
 import { getExtensionPageUrl } from "@/lib/extensions/manifest";
@@ -93,9 +87,18 @@ function ExtensionDetails({ server, onClose }: { server: McpServerConfig; onClos
       <DialogHeader className="flex-row items-center gap-3">
         {metadata?.iconUrl ? <ExtensionIcon name={name} src={metadata.iconUrl} size="lg" /> : null}
         <div className="flex min-w-0 flex-1 flex-col gap-1 pr-8">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <DialogTitle className="min-w-0 wrap-anywhere">{name}</DialogTitle>
-            {source ? <Badge variant="outline">{source}</Badge> : null}
+          <div className="flex min-w-0 items-center gap-2">
+            <DialogTitle
+              className="min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap"
+              title={name}
+            >
+              {name}
+            </DialogTitle>
+            {source ? (
+              <Badge variant="outline" className="shrink-0">
+                {source}
+              </Badge>
+            ) : null}
           </div>
           <DialogDescription className="flex min-w-0 items-center gap-1">
             <ServerStatusDot tone={status.tone} />
@@ -131,6 +134,47 @@ function ExtensionDetails({ server, onClose }: { server: McpServerConfig; onClos
         }
         overview={
           <div className="flex flex-col gap-4">
+            <div className="rounded-lg border">
+              <Item size="xs">
+                <ItemContent>
+                  <ItemTitle>
+                    <label htmlFor={`enabled-${server.id}`}>Turned on</label>
+                  </ItemTitle>
+                </ItemContent>
+                <ItemActions>
+                  <Switch
+                    id={`enabled-${server.id}`}
+                    checked={server.enabled}
+                    onCheckedChange={(enabled) => updateServer(server.id, { enabled })}
+                  />
+                </ItemActions>
+              </Item>
+              {accountDescription && server.type === "http" ? (
+                <>
+                  <Separator />
+                  <Item size="xs">
+                    <ItemContent>
+                      <ItemTitle>Account</ItemTitle>
+                      <ItemDescription>{accountDescription}</ItemDescription>
+                    </ItemContent>
+                    <ItemActions>
+                      {authState === "logged-in" ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => void mcpLogout(server.id, server.name)}
+                        >
+                          <IconLogout data-icon="inline-start" />
+                          Sign out
+                        </Button>
+                      ) : (
+                        <SignInButton server={server} />
+                      )}
+                    </ItemActions>
+                  </Item>
+                </>
+              ) : null}
+            </div>
             {tagline || byline || metadata?.badges.length || pageUrl || showWebsite ? (
               <div className="flex flex-col gap-3">
                 {tagline ? <p className="wrap-anywhere">{tagline}</p> : null}
@@ -167,46 +211,6 @@ function ExtensionDetails({ server, onClose }: { server: McpServerConfig; onClos
                 ) : null}
               </div>
             ) : null}
-
-            <ItemGroup>
-              <Item variant="outline" size="sm">
-                <ItemContent>
-                  <ItemTitle>
-                    <label htmlFor={`enabled-${server.id}`}>Turned on</label>
-                  </ItemTitle>
-                  <ItemDescription>Let AgentOne use this extension in chats.</ItemDescription>
-                </ItemContent>
-                <ItemActions>
-                  <Switch
-                    id={`enabled-${server.id}`}
-                    checked={server.enabled}
-                    onCheckedChange={(enabled) => updateServer(server.id, { enabled })}
-                  />
-                </ItemActions>
-              </Item>
-              {accountDescription && server.type === "http" ? (
-                <Item variant="outline" size="sm">
-                  <ItemContent>
-                    <ItemTitle>Account</ItemTitle>
-                    <ItemDescription>{accountDescription}</ItemDescription>
-                  </ItemContent>
-                  <ItemActions>
-                    {authState === "logged-in" ? (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => void mcpLogout(server.id, server.name)}
-                      >
-                        <IconLogout data-icon="inline-start" />
-                        Sign out
-                      </Button>
-                    ) : (
-                      <SignInButton server={server} />
-                    )}
-                  </ItemActions>
-                </Item>
-              ) : null}
-            </ItemGroup>
           </div>
         }
       />
@@ -229,11 +233,12 @@ function ExtensionDetails({ server, onClose }: { server: McpServerConfig; onClos
 
 export function ExtensionDetailsDialog() {
   const [openId, setOpenId] = useAtom(openExtensionIdAtom);
-  const [shownId, setShownId] = useState(openId);
   const { servers } = useExtensionActions();
-  if (openId && openId !== shownId) setShownId(openId);
-  const server = servers.find((item) => item.id === shownId);
-  const open = Boolean(openId && server);
+  const current = servers.find((item) => item.id === openId);
+  const [shown, setShown] = useState(current);
+  if (current && current !== shown) setShown(current);
+  const server = current ?? shown;
+  const open = Boolean(current);
 
   useEffect(() => {
     if (openId && !servers.some((item) => item.id === openId)) setOpenId(null);

@@ -10,7 +10,6 @@ import { StarReminder } from "@/components/app/star-reminder";
 import { AttachmentPreviewDialog } from "@/components/chat/attachment-preview-dialog";
 import { Spinner } from "@/components/ui/spinner";
 import { MultiChatProvider } from "@/contexts/chat/chat-provider";
-import { useTrackHistory } from "@/hooks/use-back";
 import ChatRoute from "@/routes/chat";
 import InstalledExtensionsRoute from "@/routes/extensions/installed";
 import ExtensionsLayout from "@/routes/extensions/layout";
@@ -32,7 +31,6 @@ import { NotificationClickHandler } from "./components/app/notification-click-ha
 import { UpdateToast } from "./components/app/update-toast";
 
 function AppLayout() {
-  useTrackHistory();
   return (
     <MultiChatProvider>
       <DeepLinkHandler />
