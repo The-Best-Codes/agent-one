@@ -88,12 +88,13 @@ export function InstallFromFile() {
       name={bundle?.metadata.displayName ?? ""}
       templates={bundle ? [bundle.template] : []}
       untrusted
+      updating={Boolean(initialValues)}
       initialValues={initialValues}
       open={Boolean(bundle)}
       onOpenChange={(open) => {
         if (!open) setBundle(undefined);
       }}
-      onInstall={(result, _template, _oauthClient, fieldValues) => {
+      onInstall={(result, template, _oauthClient, fieldValues) => {
         if (!bundle) return;
         const existed = servers.some((server) => server.id === bundle.id);
         const toastId = toast.loading(`Installing ${result.name}...`);
@@ -104,6 +105,7 @@ export function InstallFromFile() {
             const server = installServer(result, {
               id: bundle.id,
               metadata: bundle.metadata,
+              template,
               installValues: fieldValues,
             });
             if (existed) restartServer(server.id);

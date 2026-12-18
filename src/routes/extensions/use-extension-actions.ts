@@ -5,7 +5,11 @@ import { toast } from "sonner";
 import { useTools } from "@/contexts/tools/tools-hooks";
 import { stopMcpServer } from "@/lib/ai/tools/mcp";
 import { setMcpOAuthClient } from "@/lib/ai/tools/mcp/oauth";
-import type { ExtensionInstallResult } from "@/lib/extensions/install";
+import {
+  type ExtensionInstallResult,
+  type ExtensionInstallTemplate,
+  keepCustomValues,
+} from "@/lib/extensions/install";
 import { isMcpBundleServerId, removeMcpBundle } from "@/lib/extensions/mcpb";
 import { mcpAuthStatesAtom, mcpServerLoadStatesAtom, mcpServersAtom } from "@/lib/jotai/mcp-atoms";
 import { getLogger } from "@/lib/logger";
@@ -43,6 +47,7 @@ export function useExtensionActions() {
       source?: {
         id: string;
         metadata: McpRegistryMetadata;
+        template: ExtensionInstallTemplate;
         installValues?: Record<string, string>;
       },
     ) => {
@@ -63,11 +68,17 @@ export function useExtensionActions() {
       setServers((previous) => {
         const existing = previous.find((item) => item.id === server.id);
         const next: McpServerConfig = existing
-          ? {
+          ? ({
               ...server,
+              ...(source && existing.type === "stdio" && server.type === "stdio"
+                ? { env: keepCustomValues(source.template, existing.env, server.env) }
+                : {}),
+              ...(source && existing.type === "http" && server.type === "http"
+                ? { headers: keepCustomValues(source.template, existing.headers, server.headers) }
+                : {}),
               enabled: existing.enabled,
               toolApprovalOverrides: existing.toolApprovalOverrides ?? {},
-            }
+            } as McpServerConfig)
           : server;
         return [next, ...previous.filter((item) => item.id !== server.id)];
       });

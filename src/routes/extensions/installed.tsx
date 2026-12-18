@@ -8,7 +8,7 @@ import {
   IconWorld,
 } from "@tabler/icons-react";
 import fuzzysort from "fuzzysort";
-import { useSetAtom } from "jotai";
+import { useAtomValue, useSetAtom } from "jotai";
 import { useMemo, useState } from "react";
 import { useOutletContext } from "react-router";
 
@@ -48,6 +48,7 @@ import { Switch } from "@/components/ui/switch";
 import { mcpLogin } from "@/lib/ai/tools/mcp/oauth";
 import { AGENT_ONE_EXTENSIONS_URL } from "@/lib/constants";
 import { getExtensionSourceLabel, getInstalledExtensionMetadata } from "@/lib/extensions/metadata";
+import { extensionLatestVersionsAtom, getExtensionUpdate } from "@/lib/extensions/updates";
 
 import { ExtensionIcon } from "./components/extension-icon";
 import { ServerStatusDot } from "./components/server-status";
@@ -57,6 +58,7 @@ import { useExtensionActions } from "./use-extension-actions";
 export default function InstalledRoute() {
   const { servers, loadStates, authStates, updateServer } = useExtensionActions();
   const openExtension = useSetAtom(openExtensionIdAtom);
+  const latestVersions = useAtomValue(extensionLatestVersionsAtom);
   const addCustom = useOutletContext<(choice: AddCustomChoice) => void>();
   const [query, setQuery] = useState("");
 
@@ -71,9 +73,10 @@ export default function InstalledRoute() {
             metadata?.description || (server.type === "stdio" ? server.command : server.url),
           iconUrl: metadata?.iconUrl,
           source: getExtensionSourceLabel(metadata),
+          hasUpdate: Boolean(getExtensionUpdate(server, latestVersions)),
         };
       }),
-    [servers],
+    [servers, latestVersions],
   );
 
   const text = query.trim();
@@ -218,9 +221,10 @@ export default function InstalledRoute() {
                     <CardDescription className="line-clamp-2 wrap-anywhere">
                       {row.description}
                     </CardDescription>
-                    {row.source ? (
-                      <CardAction>
-                        <Badge variant="outline">{row.source}</Badge>
+                    {row.source || row.hasUpdate ? (
+                      <CardAction className="flex gap-1.5">
+                        {row.hasUpdate ? <Badge>Update available</Badge> : null}
+                        {row.source ? <Badge variant="outline">{row.source}</Badge> : null}
                       </CardAction>
                     ) : null}
                   </CardHeader>

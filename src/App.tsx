@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { BrowserRouter, Outlet, Route, Routes } from "react-router";
 
 import { AppToaster } from "@/components/app/app-toaster";
+import { ExtensionUpdateCheck } from "@/components/app/extension-update-check";
 import { FileDropGuard } from "@/components/app/file-drop-guard";
 import { LocalProviderStartupSync } from "@/components/app/local-provider-startup-sync";
 import { ModelListStartupSync } from "@/components/app/model-list-startup-sync";
@@ -47,6 +48,7 @@ function App() {
     <BrowserRouter>
       <ModelListStartupSync />
       <LocalProviderStartupSync />
+      <ExtensionUpdateCheck />
       <KeyboardShortcutHandler />
       <FileDropGuard />
       <UpdateToast />

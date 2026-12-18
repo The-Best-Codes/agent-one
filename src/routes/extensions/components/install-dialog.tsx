@@ -244,6 +244,7 @@ function InstallDialogBody({
   notes,
   signInAfterInstall,
   untrusted,
+  updating,
   initialValues,
   oauthClient,
   onClose,
@@ -254,6 +255,7 @@ function InstallDialogBody({
   notes: string[];
   signInAfterInstall: boolean;
   untrusted: boolean;
+  updating: boolean;
   initialValues?: InstallInitialValues;
   oauthClient?: { helpUrl?: string };
   onClose: () => void;
@@ -351,7 +353,7 @@ function InstallDialogBody({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{`Install ${name}`}</DialogTitle>
+        <DialogTitle>{updating ? `Update ${name}` : `Install ${name}`}</DialogTitle>
         <DialogDescription>
           {template.type === "stdio"
             ? "This extension runs on your device."
@@ -511,7 +513,7 @@ function InstallDialogBody({
           Cancel
         </Button>
         <Button onClick={install} disabled={!isValid}>
-          Install
+          {updating ? "Update" : "Install"}
         </Button>
       </DialogFooter>
     </>
@@ -525,6 +527,7 @@ export function InstallDialog({
   notes = [],
   signInAfterInstall = false,
   untrusted = false,
+  updating = false,
   initialValues,
   oauthClient,
   open,
@@ -537,6 +540,7 @@ export function InstallDialog({
   notes?: string[];
   signInAfterInstall?: boolean;
   untrusted?: boolean;
+  updating?: boolean;
   initialValues?: InstallInitialValues;
   oauthClient?: { helpUrl?: string };
   open: boolean;
@@ -559,6 +563,7 @@ export function InstallDialog({
             notes={notes}
             signInAfterInstall={signInAfterInstall}
             untrusted={untrusted}
+            updating={updating}
             initialValues={initialValues}
             oauthClient={oauthClient}
             onClose={() => onOpenChange(false)}

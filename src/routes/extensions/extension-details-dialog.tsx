@@ -5,8 +5,9 @@ import {
   IconRefresh,
   IconTrash,
 } from "@tabler/icons-react";
-import { useAtom } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -31,6 +32,7 @@ import { Switch } from "@/components/ui/switch";
 import { mcpLogout } from "@/lib/ai/tools/mcp/oauth";
 import { getExtensionPageUrl } from "@/lib/extensions/manifest";
 import { getExtensionSourceLabel, getInstalledExtensionMetadata } from "@/lib/extensions/metadata";
+import { extensionLatestVersionsAtom, getExtensionUpdate } from "@/lib/extensions/updates";
 import type { McpAuthState } from "@/lib/jotai/mcp-atoms";
 import type { McpServerConfig } from "@/lib/settings/types";
 
@@ -66,6 +68,8 @@ function ExtensionDetails({ server, onClose }: { server: McpServerConfig; onClos
   const { loadStates, authStates, updateServer, removeServers, restartServer } =
     useExtensionActions();
   const [showUninstall, setShowUninstall] = useState(false);
+  const [, setSearchParams] = useSearchParams();
+  const update = getExtensionUpdate(server, useAtomValue(extensionLatestVersionsAtom));
 
   const metadata = getInstalledExtensionMetadata(server);
   const name = server.name || metadata?.displayName || "Custom extension";
@@ -135,6 +139,31 @@ function ExtensionDetails({ server, onClose }: { server: McpServerConfig; onClos
         overview={
           <div className="flex flex-col gap-4">
             <div className="rounded-lg border">
+              {update ? (
+                <>
+                  <Item size="xs">
+                    <ItemContent>
+                      <ItemTitle>Update available</ItemTitle>
+                      <ItemDescription>{`Version ${update.version} is ready to install.`}</ItemDescription>
+                    </ItemContent>
+                    <ItemActions>
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          onClose();
+                          setSearchParams((previous) => {
+                            previous.set("install", update.id);
+                            return previous;
+                          });
+                        }}
+                      >
+                        Update
+                      </Button>
+                    </ItemActions>
+                  </Item>
+                  <Separator />
+                </>
+              ) : null}
               <Item size="xs">
                 <ItemContent>
                   <ItemTitle>

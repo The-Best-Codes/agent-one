@@ -10,9 +10,11 @@ import {
   ExtensionNotFoundError,
   fetchExtensionManifest,
 } from "@/lib/extensions/manifest";
+import { getInstalledExtensionMetadata } from "@/lib/extensions/metadata";
 import { getLogger } from "@/lib/logger";
+import type { McpServerType } from "@/lib/settings/types";
 
-import { InstallDialog } from "./components/install-dialog";
+import { InstallDialog, type InstallInitialValues } from "./components/install-dialog";
 import { openExtensionIdAtom } from "./model";
 import { useExtensionActions } from "./use-extension-actions";
 
@@ -21,8 +23,10 @@ const logger = getLogger(import.meta.url);
 export function InstallFromLink() {
   const openExtension = useSetAtom(openExtensionIdAtom);
   const [searchParams, setSearchParams] = useSearchParams();
-  const { servers, installServer } = useExtensionActions();
+  const { servers, installServer, restartServer } = useExtensionActions();
   const [manifest, setManifest] = useState<ExtensionManifest>();
+  const [initialValues, setInitialValues] = useState<InstallInitialValues>();
+  const [existingType, setExistingType] = useState<McpServerType>();
   const id = searchParams.get("install");
   const latest = useRef({ servers, openExtension, setSearchParams });
 
@@ -50,7 +54,11 @@ export function InstallFromLink() {
       .then((result) => {
         if (!active) return;
         const existing = latest.current.servers.find((server) => server.id === result.serverId);
-        if (existing) {
+        if (
+          existing &&
+          (!result.extensionVersion ||
+            getInstalledExtensionMetadata(existing)?.version === result.extensionVersion)
+        ) {
           toast.info(`${existing.name || result.name} is already installed`, { id: toastId });
           finish();
           latest.current.openExtension(existing.id);
@@ -64,6 +72,15 @@ export function InstallFromLink() {
           return;
         }
         toast.dismiss(toastId);
+        setInitialValues(
+          existing && {
+            name: existing.name,
+            timeoutSec: existing.timeoutMs / 1000,
+            requiresApproval: existing.requiresApproval,
+            fieldValues: existing.installValues,
+          },
+        );
+        setExistingType(existing?.type);
         setManifest(result);
         finish();
       })
@@ -93,19 +110,28 @@ export function InstallFromLink() {
       ].filter((note): note is string => Boolean(note))
     : [];
 
+  const updating = Boolean(initialValues);
+  const templates = existingType
+    ? [...(manifest?.templates ?? [])].sort(
+        (a, b) => Number(b.type === existingType) - Number(a.type === existingType),
+      )
+    : (manifest?.templates ?? []);
+
   return (
     <InstallDialog
-      installKey={manifest?.id}
+      installKey={manifest ? `${manifest.id}:${manifest.extensionVersion}` : undefined}
       name={manifest?.name ?? ""}
-      templates={manifest?.templates ?? []}
+      templates={templates}
       notes={notes}
-      signInAfterInstall={manifest?.signIn === "required"}
-      oauthClient={manifest?.oauthClient}
+      signInAfterInstall={!updating && manifest?.signIn === "required"}
+      updating={updating}
+      initialValues={initialValues}
+      oauthClient={updating ? undefined : manifest?.oauthClient}
       open={Boolean(manifest)}
       onOpenChange={(open) => {
         if (!open) setManifest(undefined);
       }}
-      onInstall={async (result, template, oauthClient) => {
+      onInstall={async (result, template, oauthClient, fieldValues) => {
         if (!manifest) return;
         if (oauthClient) {
           try {
@@ -122,7 +148,10 @@ export function InstallFromLink() {
         const server = installServer(result, {
           id: manifest.serverId,
           metadata: createManifestMetadata(manifest, template),
+          template,
+          installValues: fieldValues,
         });
+        if (updating) restartServer(server.id);
         openExtension(server.id);
       }}
     />

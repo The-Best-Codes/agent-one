@@ -227,6 +227,23 @@ function expandMultipleValues(
   return result;
 }
 
+export function keepCustomValues(
+  template: ExtensionInstallTemplate,
+  previous: Record<string, string>,
+  next: Record<string, string>,
+): Record<string, string> {
+  const owned = new Set([
+    ...Object.keys(template.type === "stdio" ? template.envDefaults : template.headerDefaults),
+    ...template.fields
+      .filter((field) => field.kind === (template.type === "stdio" ? "env" : "header"))
+      .map((field) => field.key),
+  ]);
+  return {
+    ...Object.fromEntries(Object.entries(previous).filter(([key]) => !owned.has(key))),
+    ...next,
+  };
+}
+
 export function createServerFromInstall(
   template: ExtensionInstallTemplate,
   submission: ExtensionInstallSubmission,
