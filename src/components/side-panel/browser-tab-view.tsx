@@ -1,4 +1,5 @@
 import {
+  IconAlertTriangle,
   IconArrowLeft,
   IconArrowRight,
   IconExternalLink,
@@ -556,21 +557,28 @@ export function BrowserTabView({ tab }: { tab: SidePanelTab }) {
       <div ref={hostRef} className="relative min-h-0 flex-1">
         {isBlank ? (
           <Empty className="h-full">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <IconWorld />
-              </EmptyMedia>
-              <EmptyTitle>New tab</EmptyTitle>
-              <EmptyDescription>
-                Search or enter a web address above. Sites you sign in to stay signed in.
-              </EmptyDescription>
-              {atTabLimit && (
+            {atTabLimit ? (
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <IconAlertTriangle />
+                </EmptyMedia>
+                <EmptyTitle>{MAX_LIVE_BROWSER_TABS} pages are already loaded</EmptyTitle>
                 <EmptyDescription>
-                  {MAX_LIVE_BROWSER_TABS} pages are already loaded. Opening another snoozes the tab
-                  you used least recently to save memory. Snoozed tabs reload when you open them.
+                  To save memory, opening another page may snooze a tab you aren't looking at.
+                  Snoozed tabs reload when you open them.
                 </EmptyDescription>
-              )}
-            </EmptyHeader>
+              </EmptyHeader>
+            ) : (
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <IconWorld />
+                </EmptyMedia>
+                <EmptyTitle>New tab</EmptyTitle>
+                <EmptyDescription>
+                  Search or enter a web address above. Sites you sign in to stay signed in.
+                </EmptyDescription>
+              </EmptyHeader>
+            )}
           </Empty>
         ) : error ? (
           <Empty className="h-full">

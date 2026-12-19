@@ -263,7 +263,7 @@ export function setBrowserTabMounted(tabId: string, mounted: boolean) {
   const count = (mountedTabs.get(tabId) ?? 0) + (mounted ? 1 : -1);
   if (count > 0) mountedTabs.set(tabId, count);
   else mountedTabs.delete(tabId);
-  touchBrowserTab(tabId);
+  if (createdWebviews.has(tabId)) touchBrowserTab(tabId);
 }
 
 function canSnooze(tabId: string, now: number) {
