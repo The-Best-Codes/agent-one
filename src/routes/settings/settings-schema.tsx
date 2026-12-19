@@ -615,11 +615,13 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
       },
       {
         id: "local-providers",
-        title: "Local",
+        title: "Self-hosted",
         description:
-          "Configure built-in local providers that can automatically discover models on startup.",
+          "Use providers running on your device or your own network. Their models are found automatically on startup.",
         keywords: [
           "providers",
+          "local",
+          "self-hosted",
           "offline",
           "aperture",
           "tailscale",

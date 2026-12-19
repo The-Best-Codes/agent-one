@@ -22,8 +22,8 @@ const PROVIDER_CARDS = [
     Content: BuiltInProviders,
   },
   {
-    title: "Local",
-    description: "Use models running on your device, like Ollama or LM Studio.",
+    title: "Self-hosted",
+    description: "Use models running on your device or network, like Ollama or LM Studio.",
     Content: LocalProviders,
   },
   {

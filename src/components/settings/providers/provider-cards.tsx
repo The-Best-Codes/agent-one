@@ -157,7 +157,7 @@ export function LocalProviders() {
   return (
     <>
       <SearchInput
-        placeholder="Search local providers..."
+        placeholder="Search self-hosted providers..."
         value={searchQuery}
         onChange={(event) => {
           setSearchQuery(event.target.value);
@@ -168,12 +168,14 @@ export function LocalProviders() {
         <VirtualizedProviderList
           items={filteredLocalProviderIds}
           getKey={(providerId) => providerId}
-          label="Local providers"
+          label="Self-hosted providers"
           searchQuery={normalizedLocalQuery}
           renderItem={(providerId) => <LocalProviderListItem providerId={providerId} />}
         />
       ) : (
-        <p className="text-muted-foreground py-4 text-center text-sm">No local providers found.</p>
+        <p className="text-muted-foreground py-4 text-center text-sm">
+          No self-hosted providers found.
+        </p>
       )}
     </>
   );
