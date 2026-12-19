@@ -285,19 +285,25 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
         ],
       },
       {
-        title: "Chat Layout",
+        title: "Chat",
         items: [
           { id: "input-style", key: "INPUT_STYLE" },
+          { id: "markdown-highlighting", key: "MARKDOWN_HIGHLIGHTING" },
+          { id: "markdown-rendering", key: "MARKDOWN_RENDERING" },
+          { id: "remend", key: "REMEND_ENABLED" },
           { id: "message-action-row", key: "SHOW_MESSAGE_ACTION_ROW" },
           { id: "show-message-preview-rail", key: "SHOW_MESSAGE_PREVIEW_RAIL" },
           { id: "show-scroll-to-bottom-button", key: "SHOW_CHAT_TO_BOTTOM_BUTTON" },
         ],
       },
       {
-        title: "Sidebar Layout",
+        title: "Sidebar",
         items: [
-          { id: "collapsed-sidebar-layout", key: "COLLAPSED_SIDEBAR_LAYOUT" },
+          { id: "chat-sort-order", key: "CHAT_SORT" },
+          { id: "sidebar-chat-time-grouping", key: "SIDEBAR_CHAT_TIME_GROUPING" },
+          { id: "sidebar-project-chat-preview-count", key: "SIDEBAR_PROJECT_CHAT_PREVIEW_COUNT" },
           { id: "chat-status-indicators", key: "SHOW_CHAT_STATUS_INDICATOR" },
+          { id: "collapsed-sidebar-layout", key: "COLLAPSED_SIDEBAR_LAYOUT" },
         ],
       },
     ],
@@ -309,26 +315,13 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
       {
         title: "Composer",
         items: [
-          { id: "markdown-highlighting", key: "MARKDOWN_HIGHLIGHTING" },
           { id: "file-mention-completions", key: "FILE_MENTION_COMPLETIONS" },
           { id: "skill-completions", key: "SKILL_COMPLETIONS" },
         ],
       },
       {
         title: "Messages",
-        items: [
-          { id: "markdown-rendering", key: "MARKDOWN_RENDERING" },
-          { id: "remend", key: "REMEND_ENABLED" },
-          { id: "regenerate-on-save", key: "REGENERATE_ON_SAVE" },
-        ],
-      },
-      {
-        title: "Sidebar",
-        items: [
-          { id: "chat-sort-order", key: "CHAT_SORT" },
-          { id: "sidebar-chat-time-grouping", key: "SIDEBAR_CHAT_TIME_GROUPING" },
-          { id: "sidebar-project-chat-preview-count", key: "SIDEBAR_PROJECT_CHAT_PREVIEW_COUNT" },
-        ],
+        items: [{ id: "regenerate-on-save", key: "REGENERATE_ON_SAVE" }],
       },
       {
         title: "Notifications",
