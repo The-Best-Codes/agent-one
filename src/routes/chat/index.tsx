@@ -145,6 +145,7 @@ const ChatContent = ({ chatId }: { chatId: string | undefined }) => {
             backgroundSize: "cover",
             filter: `blur(${chatBackgroundBlur}px) brightness(${100 - chatBackgroundDim}%) opacity(${100 - chatBackgroundTint}%)`,
             transform: `scale(${chatBackgroundZoom / 100})`,
+            transformOrigin: `${chatBackgroundX}% ${chatBackgroundY}%`,
           }}
         />
       )}
