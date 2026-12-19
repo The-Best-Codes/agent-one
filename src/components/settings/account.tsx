@@ -1,4 +1,5 @@
 import {
+  IconBrain,
   IconCreditCard,
   IconExternalLink,
   IconInfoCircle,
@@ -22,6 +23,13 @@ import {
 } from "@/components/ui/adaptive-tooltip";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
@@ -58,11 +66,7 @@ import {
   AGENT_ONE_DASHBOARD_URL,
   AGENT_ONE_UPGRADE_URL,
 } from "@/lib/constants";
-import {
-  globalAgentsFilesAtom,
-  globalSkillsFoldersAtom,
-  hideAgentOneModelsAtom,
-} from "@/lib/jotai/device-atoms";
+import { globalAgentsFilesAtom, globalSkillsFoldersAtom } from "@/lib/jotai/device-atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 import {
   type ChatSyncMode,
@@ -77,6 +81,8 @@ import { encryptedSyncManager } from "@/lib/sync/encrypted-sync-manager";
 import { settingsSyncManager } from "@/lib/sync/settings-sync-manager";
 
 import { SettingsTarget } from "./settings-target";
+import { ToolSettingControl } from "./tools/tool-controls";
+import { TOOL_SETS } from "./tools/tools-metadata";
 
 function formatNumber(value: number) {
   return new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(value);
@@ -285,7 +291,7 @@ function AccountSwitch({
   return (
     <AdaptiveTooltip>
       <AdaptiveTooltipTrigger asChild>
-        <span>
+        <span className="flex">
           <Switch
             checked={checked}
             onCheckedChange={onCheckedChange}
@@ -414,19 +420,6 @@ export function DeviceNameControl() {
   );
 }
 
-export function HideAgentOneModelsControl() {
-  const [hideAgentOneModels, setHideAgentOneModels] = useAtom(hideAgentOneModelsAtom);
-
-  return (
-    <AccountSwitch
-      label="Hide AgentOne models"
-      checked={hideAgentOneModels}
-      onCheckedChange={setHideAgentOneModels}
-      signedOutHint="You won't see AgentOne models unless signed-in"
-    />
-  );
-}
-
 export function GlobalAgentsFilesControl() {
   const [files, setFiles] = useAtom(globalAgentsFilesAtom);
   return <PathListEditor files={files} setFiles={setFiles} />;
@@ -439,7 +432,32 @@ export function GlobalSkillsFoldersControl() {
 
 export function MemoryControl() {
   const [memory, setMemory] = useAtom(settingAtoms.MEMORY);
-  return <MemoryEditor memory={memory} setMemory={setMemory} inputId="memory-control" />;
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+        <IconBrain data-icon="inline-start" />
+        Memory
+      </Button>
+      <ToolSettingControl
+        tool={{ access: TOOL_SETS.memory }}
+        label="Allow AgentOne to store memories"
+      />
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Memory</DialogTitle>
+            <DialogDescription>
+              Things AgentOne remembers about you across chats, like your preferences, goals, or
+              ongoing projects.
+            </DialogDescription>
+          </DialogHeader>
+          <MemoryEditor memory={memory} setMemory={setMemory} inputId="memory-control" />
+        </DialogContent>
+      </Dialog>
+    </>
+  );
 }
 
 export function MemoryEditor({

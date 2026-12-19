@@ -507,9 +507,8 @@ export const SETTINGS = {
       "persona",
       "rules",
     ],
-    label: "AI Instructions",
-    description:
-      "Add custom instructions that will be appended to the system prompt. These will guide how AgentOne responds to you.",
+    label: "Custom Instructions",
+    description: "Tell AgentOne how you'd like it to respond. Applies to every chat.",
     default: "",
     placeholder: "e.g., Always use British English. Be concise and technical.",
     maxLength: 2000,

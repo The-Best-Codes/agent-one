@@ -307,8 +307,7 @@ const availableModelListsAtom = atom((get): ModelLists => {
   };
 });
 
-const availableEnabledChatModelsAtom = atom((get) => {
-  const hideAgentOneModels = get(hideAgentOneModelsAtom);
+const providerAvailableChatModelsAtom = atom((get) => {
   const availableChatModels = get(availableModelListsAtom).chatModels;
   const providerIsAvailable = get(providerIsAvailableAtom);
   const providerIdByLabel = Object.fromEntries(
@@ -320,13 +319,19 @@ const availableEnabledChatModelsAtom = atom((get) => {
       return true;
     }
 
-    if (hideAgentOneModels && model.id.startsWith("agent-one-")) {
-      return false;
-    }
-
     const providerId = providerIdByLabel[model.provider];
     return providerId ? providerIsAvailable[providerId] : false;
   });
+});
+
+export const hasNonAgentOneChatModelsAtom = atom((get) =>
+  get(providerAvailableChatModelsAtom).some((model) => !model.id.startsWith("agent-one-")),
+);
+
+const availableEnabledChatModelsAtom = atom((get) => {
+  const models = get(providerAvailableChatModelsAtom);
+  if (!get(hideAgentOneModelsAtom) || !get(hasNonAgentOneChatModelsAtom)) return models;
+  return models.filter((model) => !model.id.startsWith("agent-one-"));
 });
 
 export function useModelCatalog() {

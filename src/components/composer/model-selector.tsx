@@ -11,7 +11,7 @@ import {
 } from "@tabler/icons-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import fuzzysort from "fuzzysort";
-import { useAtomValue } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
 import { type FC, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
 import { ProviderLogo } from "@/components/common/provider-logo";
@@ -35,15 +35,24 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuGroup,
+  DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { InputGroupButton } from "@/components/ui/input-group";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
 import { useModel } from "@/contexts/model/model-hooks";
-import { type ModelData, useModelCatalog } from "@/hooks/ai/use-model-catalog";
+import { useWebAuth } from "@/contexts/web-auth/web-auth-hooks";
+import {
+  hasNonAgentOneChatModelsAtom,
+  type ModelData,
+  useModelCatalog,
+} from "@/hooks/ai/use-model-catalog";
 import { modelListStatusAtom } from "@/lib/ai/models/model-list";
 import { CHAT_LOADING_DELAY_MS } from "@/lib/constants";
+import { hideAgentOneModelsAtom } from "@/lib/jotai/device-atoms";
 import { hasEnabledProviderAtom } from "@/lib/jotai/provider-atoms";
 import { cn } from "@/lib/utils";
 
@@ -117,6 +126,9 @@ const ModelList: FC<ModelListProps> = ({
   setCapabilityFilters,
   showDirectoryLink,
 }) => {
+  const { user } = useWebAuth();
+  const [hideAgentOneModels, setHideAgentOneModels] = useAtom(hideAgentOneModelsAtom);
+  const hasNonAgentOneChatModels = useAtomValue(hasNonAgentOneChatModelsAtom);
   const parentRef = useRef<HTMLDivElement>(null);
   const [stickyState, setStickyState] = useState<{
     provider: string;
@@ -268,6 +280,30 @@ const ModelList: FC<ModelListProps> = ({
                   );
                 })}
               </DropdownMenuGroup>
+              {user && hasNonAgentOneChatModels && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
+                    <DropdownMenuItem
+                      role="menuitemcheckbox"
+                      aria-checked={!hideAgentOneModels}
+                      onSelect={(event) => {
+                        event.preventDefault();
+                        setHideAgentOneModels(!hideAgentOneModels);
+                      }}
+                    >
+                      Show AgentOne models
+                      <Switch
+                        size="sm"
+                        checked={!hideAgentOneModels}
+                        tabIndex={-1}
+                        aria-hidden
+                        className="pointer-events-none ml-auto"
+                      />
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         }

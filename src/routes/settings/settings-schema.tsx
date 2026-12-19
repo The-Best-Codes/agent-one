@@ -6,7 +6,6 @@ import {
   AccountStatus,
   GlobalAgentsFilesControl,
   GlobalSkillsFoldersControl,
-  HideAgentOneModelsControl,
   MemoryControl,
   SyncControl,
   EncryptedSyncControl,
@@ -154,7 +153,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     label: "Account",
     cards: [
       {
-        title: "Account & Access",
         items: [
           {
             id: "account",
@@ -188,115 +186,26 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             control: DeviceNameControl,
             visible: chatSyncAvailableAtom,
           },
-          {
-            id: "hide-agentone-models",
-            label: "Hide AgentOne models",
-            description: "Remove AgentOne models from the model selector.",
-            layout: "row",
-            control: HideAgentOneModelsControl,
-          },
-          {
-            id: "allow-settings-changes",
-            label: "Allow AgentOne to change settings",
-            description: "AgentOne can look up and change your AgentOne settings when you ask.",
-            keywords: ["settings", "tool", "configure", "preferences"],
-            tool: { access: TOOL_SETS.settings },
-          },
-          {
-            id: "ask-before-settings-changes",
-            label: "Ask before changing settings",
-            description:
-              "Confirm each change AgentOne wants to make to your settings, unless in Auto mode.",
-            keywords: ["settings", "approval", "confirm", "tool"],
-            visible: toolsEnabledAtom(TOOL_SETS.settings),
-            tool: { approval: TOOL_SETS.settingsChanges },
-          },
         ],
       },
       {
-        title: "Profile & Instructions",
-        items: [
-          { id: "your-name", key: "USER_NAME" },
-          {
-            id: "ai-instructions",
-            key: "SYSTEM_PROMPT_APPENDIX",
-          },
-          {
-            id: "global-agents-files",
-            label: "Instruction files",
-            description:
-              "AgentOne follows the instructions in these files in every chat, like AGENTS.md or CLAUDE.md. Projects can use a different list.",
-            keywords: ["agents.md", "claude.md", "instructions", "rules", "system prompt", "file"],
-            layout: "stacked",
-            control: GlobalAgentsFilesControl,
-          },
-          {
-            id: "global-skills-folders",
-            label: "Skills",
-            description:
-              "AgentOne can use the skills in these folders when they help with a task. Projects can use a different list.",
-            keywords: ["skills", "skill.md", "agent skills", "folder", "instructions", "scripts"],
-            layout: "stacked",
-            control: GlobalSkillsFoldersControl,
-          },
-          { id: "memory", key: "MEMORY", layout: "stacked", control: MemoryControl },
-          {
-            id: "allow-memory-edits",
-            label: "Allow AgentOne to edit memories",
-            description: "AgentOne can add, change, and remove memories on its own as you chat.",
-            keywords: ["memory", "remember", "tool", "personalize"],
-            tool: { access: TOOL_SETS.memory },
-          },
-          {
-            id: "allow-chat-history",
-            label: "Allow AgentOne to read past chats",
-            description: "AgentOne can search and read your earlier conversations for context.",
-            keywords: ["chat history", "recall", "search chats", "read chat", "tool", "past"],
-            tool: {
-              access: TOOL_SETS.chatHistory,
-              options: {
-                title: "Past chats",
-                description: "How much AgentOne reads when it looks through your past chats.",
-              },
-            },
-          },
-        ],
-      },
-    ],
-  },
-  {
-    id: "sync",
-    label: "Sync",
-    cards: [
-      {
-        title: "Settings & Keys",
+        id: "sync",
+        title: "Sync",
+        keywords: ["sync", "devices", "cloud", "backup"],
         items: [
           {
             id: "synchronize-my-settings",
-            label: "Synchronize my settings",
-            description: "Keep your settings in sync across devices using your AgentOne account.",
-            keywords: ["sync", "devices", "cloud", "backup"],
+            label: "Settings",
+            description: "Keep your settings the same across devices.",
+            keywords: ["sync", "devices", "cloud", "backup", "synchronize"],
             layout: "row",
             control: SyncControl,
           },
           {
-            id: "sync-api-keys",
-            label: "Sync keys and providers",
-            description: "Encrypted with a passphrase only you know.",
-            keywords: ["sync", "api key", "provider", "encrypted", "passphrase", "recovery key"],
-            layout: "row",
-            control: EncryptedSyncControl,
-          },
-        ],
-      },
-      {
-        title: "Chats",
-        items: [
-          {
             id: "sync-chats",
-            label: "Sync chats",
+            label: "Chats",
             description:
-              "Back up your chats and keep them in sync across devices. Sync all chats, or only the ones you turn on from a chat's menu. Requires a Pro plan or higher. Chats in projects aren't synced.",
+              "Back up your chats and keep them in sync. Sync all chats, or only the ones you turn on from a chat's menu. Requires a Pro plan or higher. Chats in projects aren't synced.",
             keywords: [
               "sync",
               "chats",
@@ -317,6 +226,32 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             keywords: ["sync", "chats", "upload", "download", "pending", "status"],
             render: ChatSyncStatus,
             visible: chatSyncAvailableAtom,
+          },
+          {
+            id: "sync-api-keys",
+            label: "API keys and providers",
+            description: "Encrypted with a passphrase only you know.",
+            keywords: ["sync", "api key", "provider", "encrypted", "passphrase", "recovery key"],
+            layout: "row",
+            control: EncryptedSyncControl,
+          },
+        ],
+      },
+      {
+        id: "personalization",
+        title: "Personalization",
+        keywords: ["profile", "personalize", "about me"],
+        items: [
+          { id: "your-name", key: "USER_NAME" },
+          { id: "ai-instructions", key: "SYSTEM_PROMPT_APPENDIX" },
+          {
+            id: "memory",
+            label: "Allow AgentOne to store memories",
+            description:
+              "AgentOne can remember things about you across chats, like your preferences, goals, or ongoing projects.",
+            keywords: ["memory", "remember", "tool", "personalize", "edit memory"],
+            layout: "row",
+            control: MemoryControl,
           },
         ],
       },
@@ -467,13 +402,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             visible: toolsEnabledAtom(TOOL_SETS.scheduledAgents),
             tool: { approval: TOOL_SETS.scheduledAgentChanges },
           },
-        ],
-      },
-      {
-        title: "Streaming",
-        items: [
-          { id: "extract-reasoning", key: "EXTRACT_REASONING_ENABLED" },
-          { id: "throttle-value", key: "THROTTLE_VALUE" },
         ],
       },
       {
@@ -824,6 +752,22 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
           },
           { id: "tools-other", render: ToolGroupSeparator },
           {
+            id: "allow-settings-changes",
+            label: "Allow AgentOne to change settings",
+            description: "AgentOne can look up and change your AgentOne settings when you ask.",
+            keywords: ["settings", "tool", "configure", "preferences"],
+            tool: { access: TOOL_SETS.settings },
+          },
+          {
+            id: "ask-before-settings-changes",
+            label: "Ask before changing settings",
+            description:
+              "Confirm each change AgentOne wants to make to your settings, unless in Auto mode.",
+            keywords: ["settings", "approval", "confirm", "tool"],
+            visible: toolsEnabledAtom(TOOL_SETS.settings),
+            tool: { approval: TOOL_SETS.settingsChanges },
+          },
+          {
             id: "allow-feedback",
             label: "Allow AgentOne to report problems",
             description:
@@ -861,6 +805,43 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             control: AutoModeModelControl,
           },
           { id: "auto-mode-rules", key: "AUTO_MODE_RULES" },
+        ],
+      },
+    ],
+  },
+  {
+    id: "developer",
+    label: "Developer",
+    cards: [
+      {
+        id: "agent-instructions",
+        title: "Instructions & Skills",
+        description: "Projects can use their own lists instead.",
+        items: [
+          {
+            id: "global-agents-files",
+            label: "Instruction files",
+            description:
+              "AgentOne follows the instructions in these files in every chat, like AGENTS.md or CLAUDE.md.",
+            keywords: ["agents.md", "claude.md", "instructions", "rules", "system prompt", "file"],
+            layout: "stacked",
+            control: GlobalAgentsFilesControl,
+          },
+          {
+            id: "global-skills-folders",
+            label: "Skills",
+            description: "AgentOne can use the skills in these folders when they help with a task.",
+            keywords: ["skills", "skill.md", "agent skills", "folder", "instructions", "scripts"],
+            layout: "stacked",
+            control: GlobalSkillsFoldersControl,
+          },
+        ],
+      },
+      {
+        title: "Streaming",
+        items: [
+          { id: "extract-reasoning", key: "EXTRACT_REASONING_ENABLED" },
+          { id: "throttle-value", key: "THROTTLE_VALUE" },
         ],
       },
     ],
