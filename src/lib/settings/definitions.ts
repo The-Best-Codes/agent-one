@@ -283,6 +283,15 @@ export const SETTINGS = {
     description: "Organize chats into time sections such as Recent, Last Week, and monthly groups.",
     default: false,
   }),
+  SIDEBAR_PROJECT_CHAT_PREVIEW_COUNT: number({
+    keywords: ["projects", "show more", "limit", "chats", "preview", "collapse"],
+    ai: "write",
+    label: "Chats shown per project",
+    description: 'How many chats each sidebar project shows before "Show more".',
+    default: 15,
+    min: 1,
+    max: 1000,
+  }),
   MARKDOWN_RENDERING: select({
     keywords: ["formatting", "rich text", "plain text", "raw", "display"],
     ai: "write",

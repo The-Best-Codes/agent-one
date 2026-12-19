@@ -414,6 +414,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
         items: [
           { id: "chat-sort-order", key: "CHAT_SORT" },
           { id: "sidebar-chat-time-grouping", key: "SIDEBAR_CHAT_TIME_GROUPING" },
+          { id: "sidebar-project-chat-preview-count", key: "SIDEBAR_PROJECT_CHAT_PREVIEW_COUNT" },
           { id: "chat-status-indicators", key: "SHOW_CHAT_STATUS_INDICATOR" },
           { id: "collapsed-sidebar-layout", key: "COLLAPSED_SIDEBAR_LAYOUT" },
         ],

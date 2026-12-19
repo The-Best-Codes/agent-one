@@ -72,7 +72,6 @@ type ChatListRow =
   | { type: "chat"; chat: ChatListItem; nested?: boolean; showProject?: boolean };
 
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
-const PROJECT_CHAT_PREVIEW_COUNT = 5;
 
 function getRowKey(row: ChatListRow): string {
   if (row.type === "header") return `header-${row.id}`;
@@ -170,6 +169,7 @@ export const VirtualizedChatList = ({
   const chatIds = useAtomValueRawSync(chatIdsAtom);
   const [chatSort] = useAtom(settingAtoms.CHAT_SORT);
   const [sidebarChatTimeGrouping] = useAtom(settingAtoms.SIDEBAR_CHAT_TIME_GROUPING);
+  const projectChatPreviewCount = useAtomValue(settingAtoms.SIDEBAR_PROJECT_CHAT_PREVIEW_COUNT);
 
   useKeyboardShortcut("focusChatSearch", () => {
     searchInputRef.current?.focus();
@@ -410,7 +410,7 @@ export const VirtualizedChatList = ({
         const expanded = expandedProjectIds.has(project.id);
         const visibleChats = expanded
           ? projectChats
-          : projectChats.slice(0, PROJECT_CHAT_PREVIEW_COUNT);
+          : projectChats.slice(0, projectChatPreviewCount);
         if (!visibleChats.some((chat) => chat.id === activeChatId)) {
           const activeChat = projectChats.find((chat) => chat.id === activeChatId);
           if (activeChat) visibleChats.push(activeChat);
@@ -418,12 +418,12 @@ export const VirtualizedChatList = ({
         for (const chat of visibleChats) {
           rows.push({ type: "chat", chat, nested: true });
         }
-        if (projectChats.length > PROJECT_CHAT_PREVIEW_COUNT) {
+        if (projectChats.length > projectChatPreviewCount) {
           rows.push({
             type: "show-more",
             projectId: project.id,
             hiddenCount:
-              projectChats.length - (expanded ? PROJECT_CHAT_PREVIEW_COUNT : visibleChats.length),
+              projectChats.length - (expanded ? projectChatPreviewCount : visibleChats.length),
             expanded,
           });
         }
@@ -467,6 +467,7 @@ export const VirtualizedChatList = ({
     searchQuery,
     showProjects,
     sidebarChatTimeGrouping,
+    projectChatPreviewCount,
   ]);
 
   const getItemKey = useCallback((index: number) => getRowKey(listRows[index]), [listRows]);
