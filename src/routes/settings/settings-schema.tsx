@@ -621,6 +621,8 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
         keywords: [
           "providers",
           "offline",
+          "aperture",
+          "tailscale",
           "lemonade",
           "llama",
           "llama.app",

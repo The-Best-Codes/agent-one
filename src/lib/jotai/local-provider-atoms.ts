@@ -15,6 +15,7 @@ export interface LocalProvider {
   models: ProviderModelMetadata[];
 }
 
+export const APERTURE_PROVIDER_ID = "aperture";
 export const LEMONADE_PROVIDER_ID = "lemonade";
 export const LLAMA_APP_PROVIDER_ID = "llama-app";
 export const LM_STUDIO_PROVIDER_ID = "lm-studio";
@@ -23,6 +24,14 @@ export const OLLAMA_PROVIDER_ID = "ollama";
 const STORAGE_KEY = "agent-one-local-providers";
 
 const DEFAULT_LOCAL_PROVIDERS: LocalProvider[] = [
+  {
+    id: APERTURE_PROVIDER_ID,
+    name: "Tailscale Aperture",
+    baseUrl: "http://ai/v1",
+    headers: {},
+    enabled: true,
+    models: [],
+  },
   {
     id: LEMONADE_PROVIDER_ID,
     name: "Lemonade",
