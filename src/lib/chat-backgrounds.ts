@@ -89,3 +89,16 @@ export function getChatBackgroundUrl(settings: ChatBackgroundSettings) {
 
   return chatBackgroundPresets[settings.preset]?.url ?? "";
 }
+
+export function getChatBackgroundThumbnailUrl(settings: ChatBackgroundSettings) {
+  if (settings.preset === "custom") {
+    const url = settings.customUrl.trim();
+    return resolveChatBackgroundAssetUrl(settings.customThumbnails?.[url] ?? url);
+  }
+
+  if (settings.preset === "none") {
+    return "";
+  }
+
+  return chatBackgroundPresets[settings.preset]?.thumbnailUrl ?? "";
+}

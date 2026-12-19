@@ -1,9 +1,17 @@
-import { IconCheck, IconChevronDown, IconTrash, IconUpload, IconX } from "@tabler/icons-react";
+import {
+  IconBan,
+  IconCheck,
+  IconChevronDown,
+  IconTextSize,
+  IconTrash,
+  IconUpload,
+  IconX,
+} from "@tabler/icons-react";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useState } from "react";
+import { useNavigate } from "react-router";
 import { toast } from "sonner";
 
-import { ColorPicker } from "@/components/common/color-picker";
 import ThemeToggle from "@/components/theme/toggle-menu";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
@@ -16,10 +24,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Slider } from "@/components/ui/slider";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { cssImageUrl, getChatBackgroundThumbnailUrl } from "@/lib/chat-backgrounds";
 import {
-  activeCustomFontAtom,
-  activeCustomFontIdAtom,
   FONT_CLASSES,
   type CustomFont,
   customFontsAtom,
@@ -27,7 +35,12 @@ import {
   importCustomFonts,
   resolveFontSetting,
 } from "@/lib/custom-fonts";
-import { settingAtoms } from "@/lib/jotai/settings-atoms";
+import {
+  activeCustomFontAtom,
+  appearanceAtoms,
+  removeCustomFontAtom,
+  startAppearanceCustomizerAtom,
+} from "@/lib/jotai/appearance-atoms";
 import { SETTINGS, type SettingValue } from "@/lib/settings/definitions";
 import { cn } from "@/lib/utils";
 
@@ -62,12 +75,6 @@ const COLOR_CLASSES: Record<SettingValue<"COLOR_THEME">, string> = {
     "bg-[oklch(0.852_0.199_91.936)] dark:bg-[oklch(0.795_0.184_86.047)] hover:bg-[oklch(0.852_0.199_91.936)] dark:hover:bg-[oklch(0.795_0.184_86.047)] text-black",
 };
 
-const COLOR_PICKER_OPTIONS = Object.entries(SETTINGS.COLOR_THEME.options).map(([value, label]) => ({
-  value,
-  label,
-  className: COLOR_CLASSES[value as SettingValue<"COLOR_THEME">],
-}));
-
 const ROUNDNESS_CLASSES: Record<SettingValue<"ROUNDNESS">, string> = {
   none: "rounded-none",
   sm: "rounded-[0.3125rem]",
@@ -75,41 +82,102 @@ const ROUNDNESS_CLASSES: Record<SettingValue<"ROUNDNESS">, string> = {
   lg: "rounded-[1.25rem]",
 };
 
+const TEXT_SCALES = Object.keys(SETTINGS.TEXT_SCALE.options) as SettingValue<"TEXT_SCALE">[];
+
 export function ThemeControl() {
-  return <ThemeToggle className="md:justify-end" />;
+  return <ThemeToggle className="grid grid-cols-3" />;
+}
+
+function ColorSwatches({ settingKey }: { settingKey: "COLOR_THEME" | "UI_TINT" }) {
+  const [value, setValue] = useAtom(appearanceAtoms[settingKey]);
+  const options = SETTINGS[settingKey].options;
+  const isTint = settingKey === "UI_TINT";
+
+  return (
+    <div
+      role="radiogroup"
+      aria-label={SETTINGS[settingKey].label}
+      className="grid grid-cols-9 gap-1"
+    >
+      {Object.entries(options).map(([option, label]) => {
+        const selected = option === value;
+        const isNone = isTint && option === "default";
+
+        return (
+          <button
+            key={option}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            aria-label={isNone ? "None" : label}
+            title={isNone ? "None" : label}
+            onClick={() => setValue(option as typeof value)}
+            className={cn(
+              "flex aspect-square items-center justify-center rounded-md outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50",
+              isNone
+                ? cn("border", selected ? "bg-muted text-foreground" : "text-muted-foreground")
+                : COLOR_CLASSES[option as SettingValue<"COLOR_THEME">],
+            )}
+          >
+            {selected ? <IconCheck className="size-4" /> : isNone && <IconBan className="size-4" />}
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 export function ColorThemeControl() {
-  const [colorTheme, setColorTheme] = useAtom(settingAtoms.COLOR_THEME);
+  return <ColorSwatches settingKey="COLOR_THEME" />;
+}
+
+export function TintControl() {
+  return <ColorSwatches settingKey="UI_TINT" />;
+}
+
+export function TintStrengthControl() {
+  const [strength, setStrength] = useAtom(appearanceAtoms.UI_TINT_STRENGTH);
+  const { min, max, step } = SETTINGS.UI_TINT_STRENGTH;
 
   return (
-    <ColorPicker
-      label="Primary color"
-      value={colorTheme}
-      onValueChange={(value) => setColorTheme(value as typeof colorTheme)}
-      options={COLOR_PICKER_OPTIONS}
+    <Slider
+      value={[strength]}
+      onValueChange={([next]) => setStrength(next)}
+      min={min}
+      max={max}
+      step={step}
+      aria-label="Tint strength"
     />
   );
 }
 
-export function TintControl() {
-  const [uiTint, setUiTint] = useAtom(settingAtoms.UI_TINT);
+export function TextScaleControl() {
+  const [textScale, setTextScale] = useAtom(appearanceAtoms.TEXT_SCALE);
+  const index = Math.max(0, TEXT_SCALES.indexOf(textScale));
 
   return (
-    <ColorPicker
-      label="Tint"
-      value={uiTint}
-      onValueChange={(value) => setUiTint(value as typeof uiTint)}
-      options={COLOR_PICKER_OPTIONS}
-    />
+    <div className="flex items-center gap-3">
+      <IconTextSize className="text-muted-foreground size-3.5 shrink-0" />
+      <Slider
+        value={[index]}
+        onValueChange={([next]) => setTextScale(TEXT_SCALES[next] ?? "md")}
+        min={0}
+        max={TEXT_SCALES.length - 1}
+        step={1}
+        aria-label="Text scale"
+        aria-valuetext={SETTINGS.TEXT_SCALE.options[TEXT_SCALES[index] ?? "md"]}
+      />
+      <IconTextSize className="text-muted-foreground size-5 shrink-0" />
+    </div>
   );
 }
 
 export function FontControl() {
-  const [font, setFont] = useAtom(settingAtoms.FONT);
+  const [font, setFont] = useAtom(appearanceAtoms.FONT);
   const [customFonts, setCustomFonts] = useAtom(customFontsAtom);
   const activeCustomFont = useAtomValue(activeCustomFontAtom);
-  const setActiveCustomFontId = useSetAtom(activeCustomFontIdAtom);
+  const setActiveCustomFontId = useSetAtom(appearanceAtoms.CUSTOM_FONT_ID);
+  const removeCustomFont = useSetAtom(removeCustomFontAtom);
   const [pendingRemoveId, setPendingRemoveId] = useState<string | null>(null);
 
   const resolvedFont = resolveFontSetting(font);
@@ -138,25 +206,20 @@ export function FontControl() {
 
   const removeFont = (customFont: CustomFont) => {
     void deleteCustomFontFile(customFont);
-    setCustomFonts(fonts.filter((f) => f.id !== customFont.id));
-    if (activeCustomFont?.id === customFont.id) setActiveCustomFontId(null);
+    removeCustomFont(customFont.id);
   };
 
   return (
     <DropdownMenu onOpenChange={() => setPendingRemoveId(null)}>
       <DropdownMenuTrigger asChild>
-        <Button
-          variant="outline"
-          aria-label="Select font"
-          className="w-full justify-between md:w-48"
-        >
+        <Button variant="outline" aria-label="Select font" className="w-full justify-between">
           <span className="truncate">
             {activeCustomFont?.name ?? SETTINGS.FONT.options[resolvedFont]}
           </span>
           <IconChevronDown data-icon="inline-end" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="md:min-w-64">
+      <DropdownMenuContent align="end" className="min-w-(--radix-dropdown-menu-trigger-width)">
         <DropdownMenuRadioGroup
           value={activeCustomFont?.id ?? resolvedFont}
           onValueChange={selectFont}
@@ -216,7 +279,7 @@ export function FontControl() {
 }
 
 export function RoundnessControl() {
-  const [roundness, setRoundness] = useAtom(settingAtoms.ROUNDNESS);
+  const [roundness, setRoundness] = useAtom(appearanceAtoms.ROUNDNESS);
 
   return (
     <ToggleGroup
@@ -227,21 +290,66 @@ export function RoundnessControl() {
         if (value) setRoundness(value as typeof roundness);
       }}
       aria-label="Select roundness"
-      className="w-full md:w-fit"
+      className="grid w-full grid-cols-4"
       size="lg"
     >
       {Object.entries(SETTINGS.ROUNDNESS.options).map(([value, label]) => (
-        <ToggleGroupItem
-          key={value}
-          value={value}
-          aria-label={label}
-          title={label}
-          size="lg"
-          className="size-16"
-        >
-          <div className={cn("bg-primary size-10", ROUNDNESS_CLASSES[value as typeof roundness])} />
+        <ToggleGroupItem key={value} value={value} aria-label={label} title={label} size="lg">
+          <div className={cn("bg-primary size-6", ROUNDNESS_CLASSES[value as typeof roundness])} />
         </ToggleGroupItem>
       ))}
     </ToggleGroup>
+  );
+}
+
+function AppearancePreview() {
+  const chatBackground = useAtomValue(appearanceAtoms.CHAT_BACKGROUND);
+  const thumbnailUrl = getChatBackgroundThumbnailUrl(chatBackground);
+
+  return (
+    <div
+      aria-hidden="true"
+      className="bg-background relative flex aspect-video w-full shrink-0 overflow-hidden rounded-lg border bg-cover bg-center sm:w-44"
+      style={thumbnailUrl ? { backgroundImage: cssImageUrl(thumbnailUrl) } : undefined}
+    >
+      <div className="bg-sidebar flex w-1/4 flex-col gap-1.5 border-r p-2">
+        <div className="bg-primary h-2 rounded-sm" />
+        <div className="bg-muted-foreground/30 h-1.5 rounded-sm" />
+        <div className="bg-muted-foreground/30 h-1.5 w-3/4 rounded-sm" />
+        <div className="bg-muted-foreground/30 h-1.5 rounded-sm" />
+      </div>
+      <div className="flex flex-1 flex-col justify-end gap-2 p-3">
+        <div className="bg-muted ml-auto h-3 w-1/2 rounded-md" />
+        <div className="bg-background/90 flex h-6 items-center justify-end rounded-md border px-1">
+          <div className="bg-primary size-4 rounded-sm" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function CustomizeAppearance() {
+  const navigate = useNavigate();
+  const startCustomizer = useSetAtom(startAppearanceCustomizerAtom);
+
+  const handleCustomize = () => {
+    startCustomizer("/settings#section-appearance");
+    void navigate("/chat");
+  };
+
+  return (
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+      <AppearancePreview />
+      <div className="flex flex-1 flex-col items-start gap-3">
+        <div className="flex flex-col gap-1">
+          <p className="text-sm font-medium">Customize how AgentOne looks</p>
+          <p className="text-muted-foreground text-sm">
+            Try out colors, fonts, background images, and more on a live preview before you save
+            them.
+          </p>
+        </div>
+        <Button onClick={handleCustomize}>Customize</Button>
+      </div>
+    </div>
   );
 }

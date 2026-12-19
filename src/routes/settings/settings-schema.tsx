@@ -12,18 +12,7 @@ import {
   ChatSyncControl,
   DeviceNameControl,
 } from "@/components/settings/account";
-import {
-  ColorThemeControl,
-  FontControl,
-  RoundnessControl,
-  ThemeControl,
-  TintControl,
-} from "@/components/settings/appearance";
-import {
-  ChatBackgroundEffects,
-  ChatBackgroundPicker,
-  ChatBackgroundShade,
-} from "@/components/settings/chat-background";
+import { CustomizeAppearance } from "@/components/settings/appearance";
 import {
   TitleCharacterLimitControl,
   TitleCustomPhrase,
@@ -69,7 +58,7 @@ import { debugModeEnabledAtom } from "@/lib/jotai/device-atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 import { chatSyncAvailableAtom } from "@/lib/jotai/sync-atoms";
 import { keyboardShortcutDefinitions } from "@/lib/keyboard-shortcuts";
-import type { SettingKey } from "@/lib/settings/definitions";
+import { SETTINGS, type SettingKey } from "@/lib/settings/definitions";
 
 const computerUseSupportedAtom = atom(() => isComputerUseSupported());
 
@@ -262,57 +251,35 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     label: "Appearance",
     cards: [
       {
-        title: "General",
         items: [
           {
-            id: "theme",
-            key: "THEME",
-            control: ThemeControl,
-          },
-          {
-            id: "primary-color",
-            key: "COLOR_THEME",
-            control: ColorThemeControl,
-          },
-          { id: "tint", key: "UI_TINT", control: TintControl },
-          {
-            id: "tint-strength",
-            key: "UI_TINT_STRENGTH",
-            disabled: atom((get) => get(settingAtoms.UI_TINT) === "default"),
-          },
-          { id: "font", key: "FONT", control: FontControl },
-          {
-            id: "roundness",
-            key: "ROUNDNESS",
-            control: RoundnessControl,
-          },
-          { id: "text-scale", key: "TEXT_SCALE" },
-        ],
-      },
-      {
-        title: "Background",
-        items: [
-          {
-            id: "chat-background",
-            label: "Background Image",
-            description: "Pick a preset or add your own image behind the main chat area.",
-            keywords: ["wallpaper", "picture", "photo"],
-            render: ChatBackgroundPicker,
-          },
-          {
-            id: "chat-background-effects",
-            label: "Background Effects",
-            keywords: ["opacity", "blur", "dim", "position", "zoom", "wallpaper"],
-            render: ChatBackgroundEffects,
-          },
-          {
-            id: "chat-background-overlay",
-            label: "Chat Background Shade",
-            description:
-              "Places a shade over the background image on chat pages to improve text readability when a chat is open.",
-            keywords: ["overlay", "readability", "wallpaper"],
-            layout: "stacked",
-            control: ChatBackgroundShade,
+            id: "customize-appearance",
+            label: "Customize how AgentOne looks",
+            keywords: ["appearance", "customize", "preview", "look", "style", "personalize"],
+            render: CustomizeAppearance,
+            searchEntries: (
+              [
+                "THEME",
+                "COLOR_THEME",
+                "UI_TINT",
+                "UI_TINT_STRENGTH",
+                "FONT",
+                "TEXT_SCALE",
+                "ROUNDNESS",
+              ] as const
+            )
+              .map((key) => ({
+                id: "customize-appearance",
+                label: SETTINGS[key].label ?? "",
+                description: SETTINGS[key].description,
+                keywords: SETTINGS[key].keywords,
+              }))
+              .concat({
+                id: "customize-appearance",
+                label: "Background Image",
+                description: "Pick a preset or add your own image behind the main chat area.",
+                keywords: ["wallpaper", "picture", "photo", "opacity", "blur", "dim", "shade"],
+              }),
           },
         ],
       },

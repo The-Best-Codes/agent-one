@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { BrowserRouter, Outlet, Route, Routes } from "react-router";
 
 import { AppToaster } from "@/components/app/app-toaster";
+import { AppearanceCustomizer } from "@/components/app/appearance-customizer";
 import { ExtensionUpdateCheck } from "@/components/app/extension-update-check";
 import { FileDropGuard } from "@/components/app/file-drop-guard";
 import { LocalProviderStartupSync } from "@/components/app/local-provider-startup-sync";
@@ -55,6 +56,7 @@ function App() {
       <AttachmentPreviewDialog />
       <OnboardingReminder />
       <AppToaster />
+      <AppearanceCustomizer />
       <Routes>
         <Route element={<AppLayout />}>
           <Route path="/" element={<IndexRoute />} />
