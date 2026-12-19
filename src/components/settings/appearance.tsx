@@ -27,7 +27,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Slider } from "@/components/ui/slider";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { cssImageUrl, getChatBackgroundThumbnailUrl } from "@/lib/chat-backgrounds";
 import {
   FONT_CLASSES,
   type CustomFont,
@@ -303,26 +302,6 @@ export function RoundnessControl() {
   );
 }
 
-function AppearancePreview() {
-  const chatBackground = useAtomValue(appearanceAtoms.CHAT_BACKGROUND);
-  const thumbnailUrl = getChatBackgroundThumbnailUrl(chatBackground);
-
-  return (
-    <div
-      aria-hidden="true"
-      className="bg-background flex min-h-16 w-28 shrink-0 self-stretch overflow-hidden rounded-md border bg-cover bg-center"
-      style={thumbnailUrl ? { backgroundImage: cssImageUrl(thumbnailUrl) } : undefined}
-    >
-      <div className="bg-sidebar w-1/4 border-r" />
-      <div className="flex flex-1 flex-col justify-end p-1.5">
-        <div className="bg-secondary flex h-4 items-center justify-end rounded-sm border px-0.5">
-          <div className="bg-primary size-2.5 rounded-xs" />
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export function CustomizeAppearance() {
   const navigate = useNavigate();
   const startCustomizer = useSetAtom(startAppearanceCustomizerAtom);
@@ -334,7 +313,6 @@ export function CustomizeAppearance() {
 
   return (
     <div className="flex flex-wrap items-center gap-4">
-      <AppearancePreview />
       <div className="flex min-w-48 flex-1 flex-col gap-1">
         <p className="text-sm font-medium">Make AgentOne yours</p>
         <p className="text-muted-foreground text-sm">
