@@ -26,7 +26,7 @@ const STORAGE_KEY = "agent-one-local-providers";
 const DEFAULT_LOCAL_PROVIDERS: LocalProvider[] = [
   {
     id: APERTURE_PROVIDER_ID,
-    name: "Tailscale Aperture",
+    name: "Aperture",
     baseUrl: "http://ai/v1",
     headers: {},
     enabled: true,
@@ -93,19 +93,18 @@ export const localProvidersAtom = atomWithStorage<LocalProvider[]>(
   },
 );
 
+const DEFAULT_LOCAL_PROVIDER_IDS = new Set(DEFAULT_LOCAL_PROVIDERS.map((provider) => provider.id));
+
 export const normalizedLocalProvidersAtom = atom((get) => {
   const providers = get(localProvidersAtom);
   const byId = new Map(
     providers.map((provider) => [provider.id, normalizeLocalProvider(provider)]),
   );
 
-  for (const provider of DEFAULT_LOCAL_PROVIDERS) {
-    if (!byId.has(provider.id)) {
-      byId.set(provider.id, provider);
-    }
-  }
-
-  return Array.from(byId.values());
+  return [
+    ...DEFAULT_LOCAL_PROVIDERS.map((provider) => byId.get(provider.id) ?? provider),
+    ...Array.from(byId.values()).filter((provider) => !DEFAULT_LOCAL_PROVIDER_IDS.has(provider.id)),
+  ];
 });
 
 export const localProviderIdsAtom = atom((get) =>

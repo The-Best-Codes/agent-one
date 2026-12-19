@@ -32,7 +32,18 @@ export function LocalProviderStartupSync() {
           }
 
           const existingModels = new Map(provider.models.map((model) => [model.id, model]));
-          const fetchedModels = response.map((model) => existingModels.get(model.id) ?? model);
+          const fetchedModels = response.map((model) => {
+            const existing = existingModels.get(model.id);
+            if (!existing) {
+              return model;
+            }
+
+            return {
+              ...existing,
+              contextWindow: existing.contextWindow ?? model.contextWindow,
+              maxOutputTokens: existing.maxOutputTokens ?? model.maxOutputTokens,
+            };
+          });
 
           const extraModels = provider.models.filter(
             (model) => !fetchedModels.some((item) => item.id === model.id),
