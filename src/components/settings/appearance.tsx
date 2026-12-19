@@ -329,7 +329,7 @@ export function CustomizeAppearance() {
 
   const handleCustomize = () => {
     startCustomizer("/settings#section-appearance");
-    void navigate("/chat");
+    void navigate("/chat", { replace: true });
   };
 
   return (

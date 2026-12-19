@@ -118,7 +118,7 @@ function CustomizerPanel() {
 
   const close = (save: boolean) => {
     const returnTo = finish(save);
-    if (returnTo) void navigate(returnTo);
+    if (returnTo) void navigate(returnTo, { replace: true });
   };
 
   return (
