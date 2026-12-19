@@ -7,6 +7,12 @@ use tokio::sync::oneshot;
 
 type SnapshotSender = oneshot::Sender<Option<Vec<u8>>>;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SnapshotSize {
+    Logical,
+    Full,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LoadError {
@@ -75,9 +81,13 @@ pub fn track<R: Runtime>(webview: &Webview<R>) {
     }
 }
 
-pub fn snapshot<R: Runtime>(webview: &Webview<R>) -> oneshot::Receiver<Option<Vec<u8>>> {
+pub fn snapshot<R: Runtime>(
+    webview: &Webview<R>,
+    size: SnapshotSize,
+) -> oneshot::Receiver<Option<Vec<u8>>> {
     let (sender, receiver) = oneshot::channel();
-    if let Err(error) = webview.with_webview(move |platform| platform::snapshot(&platform, sender))
+    if let Err(error) =
+        webview.with_webview(move |platform| platform::snapshot(&platform, size, sender))
     {
         log::error!("Failed to snapshot browser tab: {error}");
     }
@@ -117,13 +127,17 @@ pub fn forget<R: Runtime>(webview: &Webview<R>) {
 
 #[cfg(target_os = "macos")]
 mod platform {
-    use super::{HistoryAction, LoadError, NativeState, SnapshotSender};
+    use super::{HistoryAction, LoadError, NativeState, SnapshotSender, SnapshotSize};
     use block2::RcBlock;
+    use objc2::AnyThread;
     use objc2::rc::Retained;
     use objc2::runtime::{AnyClass, AnyObject, Imp, Sel};
     use objc2::{MainThreadMarker, ffi, msg_send, sel};
-    use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSImage};
-    use objc2_foundation::{NSDictionary, NSError, NSString, NSURL};
+    use objc2_app_kit::{
+        NSBitmapImageFileType, NSBitmapImageRep, NSDeviceRGBColorSpace, NSGraphicsContext, NSImage,
+        NSImageInterpolation,
+    };
+    use objc2_foundation::{NSDictionary, NSError, NSPoint, NSRect, NSString, NSURL};
     use objc2_web_kit::{WKContentWorld, WKWebView};
     use std::cell::Cell;
     use std::collections::HashMap;
@@ -253,18 +267,51 @@ mod platform {
         }
     }
 
-    fn encode_png(image: &NSImage) -> Option<Vec<u8>> {
-        let rep = NSBitmapImageRep::imageRepWithData(&*image.TIFFRepresentation()?)?;
+    fn encode_png(image: &NSImage, size: SnapshotSize) -> Option<Vec<u8>> {
+        let points = image.size();
+        if points.width <= 0.0 || points.height <= 0.0 {
+            return None;
+        }
+        let scale = match size {
+            SnapshotSize::Logical => 1.0,
+            SnapshotSize::Full => image
+                .representations()
+                .iter()
+                .map(|rep| rep.pixelsWide() as f64 / points.width)
+                .fold(1.0, f64::max),
+        };
+        let rep = unsafe {
+            NSBitmapImageRep::initWithBitmapDataPlanes_pixelsWide_pixelsHigh_bitsPerSample_samplesPerPixel_hasAlpha_isPlanar_colorSpaceName_bytesPerRow_bitsPerPixel(
+                NSBitmapImageRep::alloc(),
+                std::ptr::null_mut(),
+                (points.width * scale).round() as isize,
+                (points.height * scale).round() as isize,
+                8,
+                4,
+                true,
+                false,
+                NSDeviceRGBColorSpace,
+                0,
+                0,
+            )
+        }?;
+        rep.setSize(points);
+        let context = NSGraphicsContext::graphicsContextWithBitmapImageRep(&rep)?;
+        NSGraphicsContext::saveGraphicsState_class();
+        NSGraphicsContext::setCurrentContext(Some(&context));
+        context.setImageInterpolation(NSImageInterpolation::High);
+        image.drawInRect(NSRect::new(NSPoint::ZERO, points));
+        NSGraphicsContext::restoreGraphicsState_class();
         let data = unsafe {
             rep.representationUsingType_properties(NSBitmapImageFileType::PNG, &NSDictionary::new())
         }?;
         Some(data.to_vec())
     }
 
-    pub fn snapshot(platform: &PlatformWebview, sender: SnapshotSender) {
+    pub fn snapshot(platform: &PlatformWebview, size: SnapshotSize, sender: SnapshotSender) {
         let sender = Cell::new(Some(sender));
         let handler = RcBlock::new(move |image: *mut NSImage, _error: *mut NSError| {
-            let bytes = unsafe { image.as_ref() }.and_then(encode_png);
+            let bytes = unsafe { image.as_ref() }.and_then(|image| encode_png(image, size));
             if let Some(sender) = sender.take() {
                 let _ = sender.send(bytes);
             }
@@ -332,7 +379,7 @@ mod platform {
 
 #[cfg(target_os = "linux")]
 mod platform {
-    use super::{HistoryAction, NativeState, SnapshotSender};
+    use super::{HistoryAction, NativeState, SnapshotSender, SnapshotSize};
     use tauri::webview::PlatformWebview;
     use webkit2gtk::{SettingsExt, SnapshotOptions, SnapshotRegion, WebViewExt, gio};
 
@@ -358,7 +405,23 @@ mod platform {
         }
     }
 
-    pub fn snapshot(platform: &PlatformWebview, sender: SnapshotSender) {
+    fn to_logical(image: cairo::ImageSurface) -> Option<cairo::ImageSurface> {
+        let (scale_x, scale_y) = image.device_scale();
+        if scale_x <= 1.0 && scale_y <= 1.0 {
+            return Some(image);
+        }
+        let width = (f64::from(image.width()) / scale_x).round() as i32;
+        let height = (f64::from(image.height()) / scale_y).round() as i32;
+        let target = cairo::ImageSurface::create(cairo::Format::ARgb32, width, height).ok()?;
+        let context = cairo::Context::new(&target).ok()?;
+        context.set_source_surface(&image, 0.0, 0.0).ok()?;
+        context.source().set_filter(cairo::Filter::Good);
+        context.paint().ok()?;
+        drop(context);
+        Some(target)
+    }
+
+    pub fn snapshot(platform: &PlatformWebview, size: SnapshotSize, sender: SnapshotSender) {
         platform.inner().snapshot(
             SnapshotRegion::Visible,
             SnapshotOptions::NONE,
@@ -366,7 +429,11 @@ mod platform {
             move |surface| {
                 let image = surface
                     .ok()
-                    .and_then(|surface| cairo::ImageSurface::try_from(surface).ok());
+                    .and_then(|surface| cairo::ImageSurface::try_from(surface).ok())
+                    .and_then(|image| match size {
+                        SnapshotSize::Logical => to_logical(image),
+                        SnapshotSize::Full => Some(image),
+                    });
                 let mut bytes = Vec::new();
                 let encoded = image.is_some_and(|image| image.write_to_png(&mut bytes).is_ok());
                 let _ = sender.send(encoded.then_some(bytes));
@@ -393,7 +460,7 @@ mod platform {
 
 #[cfg(windows)]
 mod platform {
-    use super::{HistoryAction, NativeState, SnapshotSender};
+    use super::{HistoryAction, NativeState, SnapshotSender, SnapshotSize};
     use std::collections::{HashMap, HashSet};
     use std::sync::{LazyLock, Mutex};
     use tauri::webview::PlatformWebview;
@@ -480,7 +547,7 @@ mod platform {
         }
     }
 
-    pub fn snapshot(platform: &PlatformWebview, sender: SnapshotSender) {
+    pub fn snapshot(platform: &PlatformWebview, _size: SnapshotSize, sender: SnapshotSender) {
         let (Some(core), Some(stream)) = (core(platform), unsafe { SHCreateMemStream(None) })
         else {
             return;

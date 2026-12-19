@@ -158,6 +158,7 @@ function SidePanelTabButton({
           tabIndex={isActive ? 0 : -1}
           title={title}
           data-tab-id={tab.id}
+          data-agentone-browser-snapshot-trigger
           style={{ transform: CSS.Translate.toString(transform), transition }}
           onClick={() => activateSidePanelTab(chatId, tab.id)}
           onAuxClick={(event) => {
@@ -335,7 +336,12 @@ export function SidePanel({ chatId }: { chatId: string }) {
         </AdaptiveTooltip>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" aria-label="Side panel options">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Side panel options"
+              data-agentone-browser-snapshot-trigger
+            >
               <IconDots />
             </Button>
           </DropdownMenuTrigger>

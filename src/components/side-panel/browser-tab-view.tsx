@@ -59,10 +59,13 @@ import {
 } from "@/lib/browser";
 import { getLogger } from "@/lib/logger";
 import {
+  type BrowserTabSnapshot,
   type SidePanelTab,
   browserTabStatesAtom,
   ensureBrowserWebview,
+  getBrowserTabSnapshot,
   hasBrowserWebview,
+  setBrowserTabSnapshot,
   setBrowserTabUrl,
 } from "@/lib/side-panel";
 
@@ -127,8 +130,6 @@ function useOverlayOcclusion(hostRef: RefObject<HTMLDivElement | null>) {
   return occluded;
 }
 
-type BrowserSnapshot = { src: string; width: number; height: number; background: string };
-
 async function loadSnapshot(src: string, width: number, height: number) {
   const image = new Image();
   image.src = src;
@@ -143,7 +144,30 @@ async function loadSnapshot(src: string, width: number, height: number) {
     const [red, green, blue] = context.getImageData(0, 0, 1, 1).data;
     background = `rgb(${red} ${green} ${blue})`;
   }
-  return { src, width, height, background } satisfies BrowserSnapshot;
+  return { src, width, height, background, capturedAt: Date.now() } satisfies BrowserTabSnapshot;
+}
+
+async function captureSnapshot(tabId: string, bounds: BrowserTabBounds | null) {
+  if (!bounds || !hasBrowserWebview(tabId)) return null;
+  const image = await captureBrowserTab(tabId).catch((e: unknown) => {
+    logger.error("Failed to snapshot browser tab:", e);
+    return null;
+  });
+  if (!image) return null;
+  const snapshot = await loadSnapshot(image, bounds.width, bounds.height).catch(() => null);
+  if (snapshot) setBrowserTabSnapshot(tabId, snapshot);
+  return snapshot;
+}
+
+const SNAPSHOT_FRESH_MS = 1500;
+
+function isFreshSnapshot(snapshot: BrowserTabSnapshot | null, bounds: BrowserTabBounds) {
+  return (
+    !!snapshot &&
+    Date.now() - snapshot.capturedAt < SNAPSHOT_FRESH_MS &&
+    snapshot.width === bounds.width &&
+    snapshot.height === bounds.height
+  );
 }
 
 function nextPaint() {
@@ -158,7 +182,7 @@ function useNativeBrowserView(
   hidden: boolean,
 ) {
   const [error, setError] = useState<string | null>(null);
-  const [snapshot, setSnapshot] = useState<BrowserSnapshot | null>(null);
+  const [snapshot, setSnapshot] = useState(() => getBrowserTabSnapshot(tab.id));
   const hiddenRef = useRef(hidden);
   const syncRef = useRef<(() => void) | null>(null);
   const isBlank = tab.url === BLANK_PAGE_URL;
@@ -183,6 +207,16 @@ function useNativeBrowserView(
     let shown = false;
     let applied: BrowserTabBounds | null = null;
     let queue = Promise.resolve();
+    let pending: Promise<BrowserTabSnapshot | null> | null = null;
+
+    const capture = (bounds: BrowserTabBounds | null) => {
+      const cached = getBrowserTabSnapshot(tab.id);
+      if (bounds && isFreshSnapshot(cached, bounds)) return Promise.resolve(cached);
+      pending ??= captureSnapshot(tab.id, bounds).finally(() => {
+        pending = null;
+      });
+      return pending;
+    };
 
     const enqueue = (task: () => Promise<void>) => {
       queue = queue
@@ -193,16 +227,10 @@ function useNativeBrowserView(
     const hide = (bounds: BrowserTabBounds | null) =>
       enqueue(async () => {
         if (!shown) return;
-        const image = await captureBrowserTab(tab.id).catch((e: unknown) => {
-          logger.error("Failed to snapshot browser tab:", e);
-          return null;
-        });
-        if (image && bounds && !disposed) {
-          const next = await loadSnapshot(image, bounds.width, bounds.height).catch(() => null);
-          if (next && !disposed) {
-            setSnapshot(next);
-            await nextPaint();
-          }
+        const next = await capture(bounds);
+        if (next && !disposed) {
+          setSnapshot(next);
+          await nextPaint();
         }
         if (visible && !disposed) return;
         await setBrowserTabVisible(tab.id, false);
@@ -264,9 +292,17 @@ function useNativeBrowserView(
         if (!disposed) setError(e instanceof Error ? e.message : String(e));
       });
 
+    const prepare = (event: PointerEvent) => {
+      if (!shown || !visible || disposed || !applied) return;
+      if (!(event.target instanceof Element)) return;
+      if (!event.target.closest("[data-agentone-browser-snapshot-trigger]")) return;
+      void capture(applied);
+    };
+
     const observer = new ResizeObserver(schedule);
     observer.observe(host);
     window.addEventListener("resize", schedule);
+    document.addEventListener("pointerover", prepare);
 
     return () => {
       disposed = true;
@@ -275,9 +311,12 @@ function useNativeBrowserView(
       cancelAnimationFrame(frame);
       observer.disconnect();
       window.removeEventListener("resize", schedule);
+      document.removeEventListener("pointerover", prepare);
       if (created) {
+        const bounds = applied;
         enqueue(async () => {
           if (!shown) return;
+          await capture(bounds);
           await setBrowserTabVisible(tab.id, false);
           shown = false;
         });

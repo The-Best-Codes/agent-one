@@ -198,9 +198,28 @@ export function moveSidePanelTab(chatId: string, tabId: string, index: number) {
   });
 }
 
+export type BrowserTabSnapshot = {
+  src: string;
+  width: number;
+  height: number;
+  background: string;
+  capturedAt: number;
+};
+
+const tabSnapshots = new Map<string, BrowserTabSnapshot>();
+
+export function getBrowserTabSnapshot(tabId: string) {
+  return tabSnapshots.get(tabId) ?? null;
+}
+
+export function setBrowserTabSnapshot(tabId: string, snapshot: BrowserTabSnapshot) {
+  if (createdWebviews.has(tabId)) tabSnapshots.set(tabId, snapshot);
+}
+
 function destroyWebview(tabId: string) {
   const created = createdWebviews.get(tabId);
   createdWebviews.delete(tabId);
+  tabSnapshots.delete(tabId);
   setTabState(tabId, null);
   resolveLoadWaiters(tabId);
   if (created) {

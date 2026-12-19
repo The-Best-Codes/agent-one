@@ -507,11 +507,14 @@ pub async fn browser_tab_capture<R: Runtime>(
     use base64::Engine;
 
     let webview = get_tab(&app, &tab_id)?;
-    let bytes = timeout(SNAPSHOT_TIMEOUT, native::snapshot(&webview))
-        .await
-        .ok()
-        .and_then(Result::ok)
-        .flatten();
+    let bytes = timeout(
+        SNAPSHOT_TIMEOUT,
+        native::snapshot(&webview, native::SnapshotSize::Logical),
+    )
+    .await
+    .ok()
+    .and_then(Result::ok)
+    .flatten();
     Ok(bytes.map(|bytes| {
         format!(
             "data:image/png;base64,{}",
@@ -526,12 +529,15 @@ pub async fn browser_tab_screenshot<R: Runtime>(
     tab_id: String,
 ) -> Result<String, String> {
     let webview = get_tab(&app, &tab_id)?;
-    let bytes = timeout(SCREENSHOT_TIMEOUT, native::snapshot(&webview))
-        .await
-        .map_err(|_| "Taking the screenshot timed out.".to_string())?
-        .ok()
-        .flatten()
-        .ok_or_else(|| "Couldn't take a screenshot of the tab.".to_string())?;
+    let bytes = timeout(
+        SCREENSHOT_TIMEOUT,
+        native::snapshot(&webview, native::SnapshotSize::Full),
+    )
+    .await
+    .map_err(|_| "Taking the screenshot timed out.".to_string())?
+    .ok()
+    .flatten()
+    .ok_or_else(|| "Couldn't take a screenshot of the tab.".to_string())?;
     let dir = app
         .path()
         .app_cache_dir()

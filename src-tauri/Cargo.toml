@@ -102,6 +102,8 @@ zbus-secret-service-keyring-store = { version = "1.0.1", features = ["rt-async-i
 block2 = "0.6.2"
 objc2 = "0.6.5"
 objc2-app-kit = { version = "0.3.2", features = [
+  "NSGraphics",
+  "NSGraphicsContext",
   "NSImage",
   "NSImageRep",
   "NSBitmapImageRep",

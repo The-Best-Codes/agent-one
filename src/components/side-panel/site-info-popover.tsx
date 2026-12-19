@@ -74,7 +74,11 @@ export function SiteInfoPopover({ url, disabled }: { url: string; disabled: bool
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <InputGroupButton size="icon-xs" aria-label="Site information">
+        <InputGroupButton
+          size="icon-xs"
+          aria-label="Site information"
+          data-agentone-browser-snapshot-trigger
+        >
           {secure ? <IconLock /> : <IconLockOpen />}
         </InputGroupButton>
       </PopoverTrigger>
