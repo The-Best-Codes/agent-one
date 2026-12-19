@@ -520,9 +520,7 @@ function InstallDialogBody({
           {needsOAuthClient ? (
             <>
               <Field>
-                <FieldLabel htmlFor="install-oauth-client-id">
-                  Client ID (required)
-                </FieldLabel>
+                <FieldLabel htmlFor="install-oauth-client-id">Client ID (required)</FieldLabel>
                 <Input
                   id="install-oauth-client-id"
                   value={clientId}
