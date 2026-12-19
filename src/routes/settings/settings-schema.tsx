@@ -29,7 +29,7 @@ import {
   HelpLinks,
   ModelListUpdates,
 } from "@/components/settings/help-and-updates";
-import { OtherShortcutsAlert, ShortcutList } from "@/components/settings/keyboard-shortcuts";
+import { ShortcutList } from "@/components/settings/keyboard-shortcuts";
 import { LongChatsControl } from "@/components/settings/long-chats";
 import {
   BuiltInProviders,
@@ -57,7 +57,7 @@ import { updatesManagedExternallyAtom } from "@/lib/jotai/atoms";
 import { debugModeEnabledAtom } from "@/lib/jotai/device-atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 import { chatSyncAvailableAtom } from "@/lib/jotai/sync-atoms";
-import { keyboardShortcutDefinitions } from "@/lib/keyboard-shortcuts";
+import { composerShortcutSettings, keyboardShortcutDefinitions } from "@/lib/keyboard-shortcuts";
 import { SETTINGS, type SettingKey } from "@/lib/settings/definitions";
 
 const computerUseSupportedAtom = atom(() => isComputerUseSupported());
@@ -120,6 +120,7 @@ export interface SettingsCard {
   keywords?: string[];
   searchDescription?: string;
   size?: "default" | "sm";
+  plain?: boolean;
   resetKey?: SettingKey;
   visible?: Atom<boolean>;
   items?: SettingsItem[];
@@ -308,8 +309,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
       {
         title: "Composer",
         items: [
-          { id: "submit-key", key: "SUBMIT_KEY" },
-          { id: "interrupt-key", key: "INTERRUPT_KEY" },
           { id: "markdown-highlighting", key: "MARKDOWN_HIGHLIGHTING" },
           { id: "file-mention-completions", key: "FILE_MENTION_COMPLETIONS" },
           { id: "skill-completions", key: "SKILL_COMPLETIONS" },
@@ -442,22 +441,25 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     searchPriority: 0.9,
     cards: [
       {
+        plain: true,
         items: [
-          {
-            id: "activate-shortcuts-in-input-fields",
-            key: "KEYBOARD_SHORTCUTS_ENABLED_IN_INPUTS",
-            layout: "responsive",
-          },
-          { id: "other-shortcuts", render: OtherShortcutsAlert },
           {
             id: "shortcuts",
             render: ShortcutList,
-            searchEntries: keyboardShortcutDefinitions.map((definition) => ({
-              id: `shortcut-${definition.id}`,
-              label: definition.label,
-              description: definition.description,
-              keywords: ["keyboard shortcut", "hotkey"],
-            })),
+            searchEntries: [
+              ...composerShortcutSettings.map(({ id, key }) => ({
+                id,
+                label: SETTINGS[key].label ?? "",
+                description: SETTINGS[key].description,
+                keywords: SETTINGS[key].keywords,
+              })),
+              ...keyboardShortcutDefinitions.map((definition) => ({
+                id: `shortcut-${definition.id}`,
+                label: definition.label,
+                description: definition.description,
+                keywords: ["keyboard shortcut", "hotkey"],
+              })),
+            ],
           },
         ],
       },

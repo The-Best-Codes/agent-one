@@ -1,3 +1,5 @@
+import type { SettingKey } from "@/lib/settings/definitions";
+
 export const keyboardShortcutDefinitions = [
   {
     id: "focusMainChatInput",
@@ -54,6 +56,11 @@ export const keyboardShortcutDefinitions = [
     defaultShortcut: "shift+esc",
   },
 ] as const;
+
+export const composerShortcutSettings = [
+  { id: "submit-key", key: "SUBMIT_KEY" },
+  { id: "interrupt-key", key: "INTERRUPT_KEY" },
+] as const satisfies { id: string; key: SettingKey }[];
 
 export type KeyboardShortcutId = (typeof keyboardShortcutDefinitions)[number]["id"];
 

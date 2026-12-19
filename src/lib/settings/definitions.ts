@@ -336,7 +336,7 @@ export const SETTINGS = {
   SUBMIT_KEY: select({
     keywords: ["send", "keyboard shortcut", "enter", "newline", "hotkey"],
     ai: "write",
-    label: "Submit Key",
+    label: "Send a message",
     description: "Choose which key combination submits your message.",
     default: "enter",
     options: { enter: "Enter", "ctrl-enter": "Ctrl/CMD + Enter" },
@@ -344,7 +344,7 @@ export const SETTINGS = {
   INTERRUPT_KEY: select({
     keywords: ["stop", "keyboard shortcut", "cancel", "abort", "hotkey"],
     ai: "write",
-    label: "Interrupt Key",
+    label: "Interrupt and send",
     description: "Choose which key combination stops the response and sends your message.",
     default: "ctrl-enter",
     options: {

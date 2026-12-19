@@ -92,7 +92,15 @@ function SettingsCardView({ card, anchorId }: { card: SettingsCard; anchorId: st
 
   if (!visible) return null;
 
-  const content = (
+  const body = card.render ? (
+    <card.render />
+  ) : (
+    card.items?.map((item) => <SettingsItemView key={item.id} item={item} />)
+  );
+
+  const content = card.plain ? (
+    <div className="flex flex-col gap-6">{body}</div>
+  ) : (
     <Card size={card.size}>
       {card.title && (
         <CardHeader>
@@ -106,11 +114,7 @@ function SettingsCardView({ card, anchorId }: { card: SettingsCard; anchorId: st
         </CardHeader>
       )}
       <CardContent className={cn("flex flex-col", card.render ? "gap-4" : "gap-6")}>
-        {card.render ? (
-          <card.render />
-        ) : (
-          card.items?.map((item) => <SettingsItemView key={item.id} item={item} />)
-        )}
+        {body}
       </CardContent>
     </Card>
   );
