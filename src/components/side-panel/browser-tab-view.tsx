@@ -562,7 +562,7 @@ export function BrowserTabView({ tab }: { tab: SidePanelTab }) {
                 <EmptyMedia variant="icon">
                   <IconAlertTriangle />
                 </EmptyMedia>
-                <EmptyTitle>{MAX_LIVE_BROWSER_TABS} pages are already loaded</EmptyTitle>
+                <EmptyTitle>{MAX_LIVE_BROWSER_TABS} or more pages are already loaded</EmptyTitle>
                 <EmptyDescription>
                   To save memory, opening another page may snooze a tab you aren't looking at.
                   Snoozed tabs reload when you open them.
