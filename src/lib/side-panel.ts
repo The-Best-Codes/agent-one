@@ -32,6 +32,7 @@ export interface SidePanelTab {
   url: string;
   title: string;
   favicon?: string;
+  openedByAgent?: boolean;
 }
 
 interface BrowserTabState {
@@ -76,6 +77,7 @@ function normalizeTab(value: unknown): SidePanelTab | null {
     url: tab.url,
     title: typeof tab.title === "string" ? tab.title : "",
     favicon: typeof tab.favicon === "string" ? tab.favicon : undefined,
+    openedByAgent: tab.openedByAgent === true ? true : undefined,
   };
 }
 
@@ -159,13 +161,19 @@ export function setSidePanelSize(chatId: string, size: number) {
 export function openSidePanelTab(
   chatId: string,
   url: string,
-  options: { activate?: boolean; afterTabId?: string; openPanel?: boolean } = {},
+  options: {
+    activate?: boolean;
+    afterTabId?: string;
+    openPanel?: boolean;
+    openedByAgent?: boolean;
+  } = {},
 ): SidePanelTab {
-  const { activate = true, afterTabId, openPanel = true } = options;
+  const { activate = true, afterTabId, openPanel = true, openedByAgent } = options;
   const tab: SidePanelTab = {
     id: createSidePanelTabId(),
     url: normalizeBrowserUrl(url),
     title: "",
+    openedByAgent: openedByAgent ? true : undefined,
   };
   updateChatSidePanel(chatId, (panel) => {
     const afterIndex = afterTabId ? panel.tabs.findIndex((t) => t.id === afterTabId) : -1;
@@ -213,20 +221,96 @@ export function getBrowserTabSnapshot(tabId: string) {
 }
 
 export function setBrowserTabSnapshot(tabId: string, snapshot: BrowserTabSnapshot) {
-  if (createdWebviews.has(tabId)) tabSnapshots.set(tabId, snapshot);
+  if (createdWebviews.has(tabId) || isBrowserTabSnoozed(tabId)) tabSnapshots.set(tabId, snapshot);
+}
+
+export const MAX_LIVE_BROWSER_TABS = 8;
+const IDLE_SNOOZE_MS = 2 * 60 * 60 * 1000;
+const RECENT_USE_MS = 60 * 1000;
+const SNOOZE_CHECK_MS = 5 * 60 * 1000;
+
+export const snoozedBrowserTabsAtom = atom<ReadonlySet<string>>(new Set<string>());
+export const liveBrowserTabCountAtom = atom(0);
+
+const tabLastUsed = new Map<string, number>();
+const mountedTabs = new Map<string, number>();
+const closingWebviews = new Map<string, Promise<void>>();
+let snoozeTimer: ReturnType<typeof setInterval> | null = null;
+
+function setSnoozed(tabId: string, snoozed: boolean) {
+  store.set(snoozedBrowserTabsAtom, (prev) => {
+    if (prev.has(tabId) === snoozed) return prev;
+    const next = new Set(prev);
+    if (snoozed) next.add(tabId);
+    else next.delete(tabId);
+    return next;
+  });
+}
+
+function syncLiveCount() {
+  store.set(liveBrowserTabCountAtom, createdWebviews.size);
+}
+
+export function isBrowserTabSnoozed(tabId: string) {
+  return store.get(snoozedBrowserTabsAtom).has(tabId);
+}
+
+export function touchBrowserTab(tabId: string) {
+  tabLastUsed.set(tabId, Date.now());
+}
+
+export function setBrowserTabMounted(tabId: string, mounted: boolean) {
+  const count = (mountedTabs.get(tabId) ?? 0) + (mounted ? 1 : -1);
+  if (count > 0) mountedTabs.set(tabId, count);
+  else mountedTabs.delete(tabId);
+  touchBrowserTab(tabId);
+}
+
+function canSnooze(tabId: string, now: number) {
+  return (
+    !mountedTabs.has(tabId) &&
+    now - (tabLastUsed.get(tabId) ?? 0) >= RECENT_USE_MS &&
+    !downloads.some((download) => download.tabId === tabId && download.status === "downloading")
+  );
+}
+
+function snoozeOrder(a: string, b: string) {
+  const agentA = findBrowserTab(a)?.tab.openedByAgent ? 0 : 1;
+  const agentB = findBrowserTab(b)?.tab.openedByAgent ? 0 : 1;
+  return agentA - agentB || (tabLastUsed.get(a) ?? 0) - (tabLastUsed.get(b) ?? 0);
+}
+
+export function enforceBrowserTabLimit() {
+  const now = Date.now();
+  const candidates = [...createdWebviews.keys()]
+    .filter((tabId) => canSnooze(tabId, now))
+    .sort(snoozeOrder);
+  const overCap = candidates.slice(0, Math.max(0, createdWebviews.size - MAX_LIVE_BROWSER_TABS));
+  const idle = candidates.filter((tabId) => now - (tabLastUsed.get(tabId) ?? 0) >= IDLE_SNOOZE_MS);
+  for (const tabId of new Set([...overCap, ...idle])) unloadWebview(tabId, true);
+}
+
+function unloadWebview(tabId: string, snooze: boolean) {
+  const created = createdWebviews.get(tabId);
+  createdWebviews.delete(tabId);
+  syncLiveCount();
+  setTabState(tabId, null);
+  resolveLoadWaiters(tabId);
+  setSnoozed(tabId, snooze && !!created);
+  if (!created) return;
+  const closing = created
+    .then(() => closeBrowserTab(tabId))
+    .catch((error) => logger.error("Failed to close browser tab:", error))
+    .finally(() => {
+      if (closingWebviews.get(tabId) === closing) closingWebviews.delete(tabId);
+    });
+  closingWebviews.set(tabId, closing);
 }
 
 function destroyWebview(tabId: string) {
-  const created = createdWebviews.get(tabId);
-  createdWebviews.delete(tabId);
   tabSnapshots.delete(tabId);
-  setTabState(tabId, null);
-  resolveLoadWaiters(tabId);
-  if (created) {
-    void created
-      .then(() => closeBrowserTab(tabId))
-      .catch((error) => logger.error("Failed to close browser tab:", error));
-  }
+  tabLastUsed.delete(tabId);
+  unloadWebview(tabId, false);
 }
 
 const MAX_CLOSED_TABS = 25;
@@ -668,14 +752,22 @@ export function ensureBrowserWebview(
   let created = createdWebviews.get(tab.id);
   if (!created) {
     setTabState(tab.id, { ...IDLE_TAB_STATE, loading: true });
-    created = Promise.all([startTabEvents(), waitForAdBlock()])
+    setSnoozed(tab.id, false);
+    touchBrowserTab(tab.id);
+    created = Promise.all([startTabEvents(), waitForAdBlock(), closingWebviews.get(tab.id)])
       .then(() => createBrowserTab(tab.id, tab.url, bounds, visible, mobileMode))
       .catch((error: unknown) => {
-        createdWebviews.delete(tab.id);
-        setTabState(tab.id, null);
+        if (createdWebviews.get(tab.id) === created) {
+          createdWebviews.delete(tab.id);
+          syncLiveCount();
+          setTabState(tab.id, null);
+        }
         throw error;
       });
     createdWebviews.set(tab.id, created);
+    syncLiveCount();
+    snoozeTimer ??= setInterval(enforceBrowserTabLimit, SNOOZE_CHECK_MS);
+    enforceBrowserTabLimit();
   }
   return created;
 }

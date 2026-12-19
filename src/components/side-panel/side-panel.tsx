@@ -88,6 +88,7 @@ import {
   setSidePanelOpen,
   sidePanelWidthAtom,
   type SidePanelTab,
+  snoozedBrowserTabsAtom,
 } from "@/lib/side-panel";
 import { cn } from "@/lib/utils";
 
@@ -141,6 +142,7 @@ function SidePanelTabButton({
   isOnly: boolean;
 }) {
   const title = getSidePanelTabTitle(tab);
+  const isSnoozed = useAtomValue(snoozedBrowserTabsAtom).has(tab.id);
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: tab.id,
   });
@@ -156,8 +158,9 @@ function SidePanelTabButton({
           role="tab"
           aria-selected={isActive}
           tabIndex={isActive ? 0 : -1}
-          title={title}
+          title={isSnoozed ? `${title}\nSnoozed to save memory` : title}
           data-tab-id={tab.id}
+          data-snoozed={isSnoozed || undefined}
           data-agentone-browser-snapshot-trigger
           style={{ transform: CSS.Translate.toString(transform), transition }}
           onClick={() => activateSidePanelTab(chatId, tab.id)}
@@ -173,7 +176,9 @@ function SidePanelTabButton({
             isDragging && "z-10 shadow-sm",
           )}
         >
-          <SidePanelTabIcon tab={tab} />
+          <span className={cn("flex shrink-0", isSnoozed && "opacity-50 grayscale")}>
+            <SidePanelTabIcon tab={tab} />
+          </span>
           <span className="min-w-0 flex-1 truncate">{title}</span>
           <Button
             variant="ghost"

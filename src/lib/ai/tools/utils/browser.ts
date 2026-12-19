@@ -14,7 +14,9 @@ import {
   isAdBlockingSite,
   getBrowserTabLoadError,
   isBrowserTabLoading,
+  isBrowserTabSnoozed,
   type SidePanelTab,
+  touchBrowserTab,
   waitForBrowserTabLoad,
 } from "@/lib/side-panel";
 
@@ -31,6 +33,8 @@ To see how a page looks (images, charts, layout, or anything the snapshot misses
 
 Files downloaded by the page are saved to the user's Downloads folder. Results list downloads with their status and path, so you can read a downloaded file with your file tools once it finishes.
 
+Only a few tabs stay loaded at once. Tabs marked snoozed were unloaded to save memory; reading or acting on one reloads its page, so anything typed into it is gone.
+
 Ads and trackers are blocked by default. If a page looks broken or says to turn off an ad blocker, you can turn blocking off for that site with browserAct setAdBlocking.`;
 
 export interface BrowserTabInfo {
@@ -42,6 +46,7 @@ export interface BrowserTabInfo {
   loading: boolean;
   loadError?: string;
   adBlocking?: boolean;
+  snoozed?: boolean;
 }
 
 export interface SidePanelInfo {
@@ -99,6 +104,7 @@ export function listChatBrowserTabs(chatId: string): BrowserTabInfo[] {
     loading: isBrowserTabLoading(tab.id),
     loadError: getBrowserTabLoadError(tab.id)?.kind,
     adBlocking: isWebUrl(tab.url) ? isAdBlockingSite(tab.url) : undefined,
+    snoozed: isBrowserTabSnoozed(tab.id) || undefined,
   }));
 }
 
@@ -121,12 +127,14 @@ export function resolveBrowserTab(chatId: string, tabId: string | undefined): Si
 }
 
 export async function prepareBrowserTab(tab: SidePanelTab) {
+  touchBrowserTab(tab.id);
   const loaded = waitForBrowserTabLoad(tab.id, BROWSER_PAGE_LOAD_TIMEOUT_MS);
   await ensureBrowserWebview(tab);
   if (isBrowserTabLoading(tab.id)) await loaded;
 }
 
 export async function runAndSettle<T>(tabId: string, action: () => Promise<T>): Promise<T> {
+  touchBrowserTab(tabId);
   const loaded = waitForBrowserTabLoad(tabId, BROWSER_PAGE_LOAD_TIMEOUT_MS);
   const result = await action();
   await new Promise((resolve) => setTimeout(resolve, ACTION_SETTLE_MS));

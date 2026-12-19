@@ -65,6 +65,9 @@ import {
   ensureBrowserWebview,
   getBrowserTabSnapshot,
   hasBrowserWebview,
+  liveBrowserTabCountAtom,
+  MAX_LIVE_BROWSER_TABS,
+  setBrowserTabMounted,
   setBrowserTabSnapshot,
   setBrowserTabUrl,
 } from "@/lib/side-panel";
@@ -198,6 +201,7 @@ function useNativeBrowserView(
   useLayoutEffect(() => {
     const host = hostRef.current;
     if (!host || isBlank) return;
+    setBrowserTabMounted(tab.id, true);
 
     let disposed = false;
     let created = false;
@@ -312,13 +316,14 @@ function useNativeBrowserView(
       observer.disconnect();
       window.removeEventListener("resize", schedule);
       document.removeEventListener("pointerover", prepare);
+      setBrowserTabMounted(tab.id, false);
       if (created) {
         const bounds = applied;
         enqueue(async () => {
           if (!shown) return;
-          await capture(bounds);
           await setBrowserTabVisible(tab.id, false);
           shown = false;
+          await capture(bounds);
         });
       }
     };
@@ -498,6 +503,7 @@ export function BrowserTabView({ tab }: { tab: SidePanelTab }) {
   const isBlank = tab.url === BLANK_PAGE_URL;
   const isLoading = state?.loading === true && !isBlank;
   const loadError = isBlank ? null : (state?.loadError ?? null);
+  const atTabLimit = useAtomValue(liveBrowserTabCountAtom) >= MAX_LIVE_BROWSER_TABS;
   const isResizing = useIsResizing();
   const isOccluded = useOverlayOcclusion(hostRef);
   const { error, snapshot } = useNativeBrowserView(
@@ -558,6 +564,12 @@ export function BrowserTabView({ tab }: { tab: SidePanelTab }) {
               <EmptyDescription>
                 Search or enter a web address above. Sites you sign in to stay signed in.
               </EmptyDescription>
+              {atTabLimit && (
+                <EmptyDescription>
+                  {MAX_LIVE_BROWSER_TABS} pages are already loaded. Opening another snoozes the tab
+                  you used least recently to save memory. Snoozed tabs reload when you open them.
+                </EmptyDescription>
+              )}
             </EmptyHeader>
           </Empty>
         ) : error ? (

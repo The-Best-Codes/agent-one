@@ -217,7 +217,10 @@ function openableUrl(input: string) {
 }
 
 async function openTab(chatId: string, url: string, background: boolean) {
-  const tab = openSidePanelTab(chatId, openableUrl(url), { activate: !background });
+  const tab = openSidePanelTab(chatId, openableUrl(url), {
+    activate: !background,
+    openedByAgent: true,
+  });
   await prepareBrowserTab(tab);
   return tab;
 }
