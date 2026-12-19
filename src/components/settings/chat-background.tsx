@@ -283,7 +283,7 @@ export function ChatBackgroundPicker() {
               <Button
                 variant="ghost"
                 size="icon-sm"
-                className="bg-background/80 hover:bg-background absolute top-1 right-1"
+                className="bg-background/80 hover:bg-background absolute top-1 left-1"
                 aria-label="Remove custom background"
                 onMouseDown={(event) => event.stopPropagation()}
                 onClick={(event) => event.stopPropagation()}
@@ -329,7 +329,7 @@ export function ChatBackgroundPicker() {
           {chatBackground.preset === "custom" && chatBackground.customUrl === url && (
             <SelectedImageOverlay />
           )}
-          <span className="absolute bottom-1.5 left-1.5 text-[0.625rem] leading-none font-medium text-white drop-shadow-sm">
+          <span className="absolute right-1.5 bottom-1.5 text-[0.625rem] leading-none font-medium text-white drop-shadow-sm">
             Custom
           </span>
         </Button>
@@ -346,7 +346,7 @@ export function ChatBackgroundPicker() {
           title={preset.label}
         >
           {chatBackground.preset === value && <SelectedImageOverlay />}
-          <span className="absolute bottom-1.5 left-1.5 text-[0.625rem] leading-none font-medium text-white drop-shadow-sm">
+          <span className="absolute right-1.5 bottom-1.5 text-[0.625rem] leading-none font-medium text-white drop-shadow-sm">
             {preset.label}
           </span>
         </Button>
@@ -448,7 +448,7 @@ function SelectedImageOverlay() {
           <Button
             variant="ghost"
             size="icon-xs"
-            className="bg-background/80 hover:bg-background absolute right-1 bottom-1"
+            className="bg-background/80 hover:bg-background absolute top-1 right-1"
             aria-label="Adjust image"
             title="Adjust image"
             onMouseDown={(event) => event.stopPropagation()}
