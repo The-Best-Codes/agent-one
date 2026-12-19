@@ -564,8 +564,8 @@ export function BrowserTabView({ tab }: { tab: SidePanelTab }) {
                 </EmptyMedia>
                 <EmptyTitle>{MAX_LIVE_BROWSER_TABS} or more pages are already loaded</EmptyTitle>
                 <EmptyDescription>
-                  To save memory, opening another page may snooze a tab you aren't looking at.
-                  Snoozed tabs reload when you open them.
+                  To save memory, opening another page may snooze a tab you aren't looking at. This
+                  includes tabs in other chats. Snoozed tabs reload when you open them.
                 </EmptyDescription>
               </EmptyHeader>
             ) : (
