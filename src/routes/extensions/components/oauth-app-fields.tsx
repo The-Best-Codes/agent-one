@@ -75,8 +75,7 @@ export function OAuthAppFields({
             </Field>
             <Field>
               <FieldLabel htmlFor={`${idPrefix}-oauth-client-secret`}>
-                Client secret
-                <span className="text-muted-foreground">(optional)</span>
+                Client secret (optional)
               </FieldLabel>
               <SecretInput
                 id={`${idPrefix}-oauth-client-secret`}

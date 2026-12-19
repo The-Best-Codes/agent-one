@@ -105,11 +105,7 @@ function InstallField({
     <Field data-invalid={error ? true : undefined}>
       <FieldLabel htmlFor={field.id} className="gap-1">
         {field.label}
-        {field.required ? (
-          <span className="text-muted-foreground font-normal">(required)</span>
-        ) : options?.length ? null : (
-          <span className="text-muted-foreground font-normal">(optional)</span>
-        )}
+        {field.required ? "(required)" : options?.length ? null : "(optional)"}
       </FieldLabel>
       {options?.length ? (
         <Select value={value || options[0].value} onValueChange={onChange}>
@@ -524,9 +520,8 @@ function InstallDialogBody({
           {needsOAuthClient ? (
             <>
               <Field>
-                <FieldLabel htmlFor="install-oauth-client-id" className="gap-1">
-                  Client ID
-                  <span className="text-muted-foreground font-normal">(required)</span>
+                <FieldLabel htmlFor="install-oauth-client-id">
+                  Client ID (required)
                 </FieldLabel>
                 <Input
                   id="install-oauth-client-id"
@@ -548,9 +543,8 @@ function InstallDialogBody({
                 </FieldDescription>
               </Field>
               <Field>
-                <FieldLabel htmlFor="install-oauth-client-secret" className="gap-1">
-                  Client secret
-                  <span className="text-muted-foreground font-normal">(optional)</span>
+                <FieldLabel htmlFor="install-oauth-client-secret">
+                  Client secret (optional)
                 </FieldLabel>
                 <SecretInput
                   id="install-oauth-client-secret"

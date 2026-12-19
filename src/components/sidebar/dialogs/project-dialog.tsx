@@ -138,9 +138,7 @@ const ProjectForm = ({ project, onClose }: { project?: Project; onClose: () => v
           />
         </Field>
         <Field>
-          <FieldLabel>
-            Folder <span className="text-muted-foreground font-normal">(optional)</span>
-          </FieldLabel>
+          <FieldLabel>Folder (optional)</FieldLabel>
           <div className="flex items-center gap-2">
             <Button
               type="button"
