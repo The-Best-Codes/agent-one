@@ -2,6 +2,7 @@ import {
   IconBan,
   IconCheck,
   IconChevronDown,
+  IconPalette,
   IconTextSize,
   IconTrash,
   IconUpload,
@@ -309,19 +310,13 @@ function AppearancePreview() {
   return (
     <div
       aria-hidden="true"
-      className="bg-background relative flex aspect-video w-full shrink-0 overflow-hidden rounded-lg border bg-cover bg-center sm:w-44"
+      className="bg-background flex min-h-16 w-28 shrink-0 self-stretch overflow-hidden rounded-md border bg-cover bg-center"
       style={thumbnailUrl ? { backgroundImage: cssImageUrl(thumbnailUrl) } : undefined}
     >
-      <div className="bg-sidebar flex w-1/4 flex-col gap-1.5 border-r p-2">
-        <div className="bg-primary h-2 rounded-sm" />
-        <div className="bg-muted-foreground/30 h-1.5 rounded-sm" />
-        <div className="bg-muted-foreground/30 h-1.5 w-3/4 rounded-sm" />
-        <div className="bg-muted-foreground/30 h-1.5 rounded-sm" />
-      </div>
-      <div className="flex flex-1 flex-col justify-end gap-2 p-3">
-        <div className="bg-muted ml-auto h-3 w-1/2 rounded-md" />
-        <div className="bg-background/90 flex h-6 items-center justify-end rounded-md border px-1">
-          <div className="bg-primary size-4 rounded-sm" />
+      <div className="bg-sidebar w-1/4 border-r" />
+      <div className="flex flex-1 flex-col justify-end p-1.5">
+        <div className="bg-secondary flex h-4 items-center justify-end rounded-sm border px-0.5">
+          <div className="bg-primary size-2.5 rounded-xs" />
         </div>
       </div>
     </div>
@@ -338,18 +333,19 @@ export function CustomizeAppearance() {
   };
 
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+    <div className="flex flex-wrap items-center gap-4">
       <AppearancePreview />
-      <div className="flex flex-1 flex-col items-start gap-3">
-        <div className="flex flex-col gap-1">
-          <p className="text-sm font-medium">Customize how AgentOne looks</p>
-          <p className="text-muted-foreground text-sm">
-            Try out colors, fonts, background images, and more on a live preview before you save
-            them.
-          </p>
-        </div>
-        <Button onClick={handleCustomize}>Customize</Button>
+      <div className="flex min-w-48 flex-1 flex-col gap-1">
+        <p className="text-sm font-medium">Make AgentOne yours</p>
+        <p className="text-muted-foreground text-sm">
+          Switch between light and dark mode, pick an accent color, choose a font that's easy to
+          read, and add a background you love.
+        </p>
       </div>
+      <Button onClick={handleCustomize}>
+        <IconPalette data-icon="inline-start" />
+        Customize
+      </Button>
     </div>
   );
 }

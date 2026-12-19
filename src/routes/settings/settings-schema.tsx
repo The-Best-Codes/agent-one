@@ -283,6 +283,22 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
           },
         ],
       },
+      {
+        title: "Chat Layout",
+        items: [
+          { id: "input-style", key: "INPUT_STYLE" },
+          { id: "message-action-row", key: "SHOW_MESSAGE_ACTION_ROW" },
+          { id: "show-message-preview-rail", key: "SHOW_MESSAGE_PREVIEW_RAIL" },
+          { id: "show-scroll-to-bottom-button", key: "SHOW_CHAT_TO_BOTTOM_BUTTON" },
+        ],
+      },
+      {
+        title: "Sidebar Layout",
+        items: [
+          { id: "collapsed-sidebar-layout", key: "COLLAPSED_SIDEBAR_LAYOUT" },
+          { id: "chat-status-indicators", key: "SHOW_CHAT_STATUS_INDICATOR" },
+        ],
+      },
     ],
   },
   {
@@ -292,7 +308,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
       {
         title: "Composer",
         items: [
-          { id: "input-style", key: "INPUT_STYLE" },
           { id: "submit-key", key: "SUBMIT_KEY" },
           { id: "interrupt-key", key: "INTERRUPT_KEY" },
           { id: "markdown-highlighting", key: "MARKDOWN_HIGHLIGHTING" },
@@ -305,10 +320,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
         items: [
           { id: "markdown-rendering", key: "MARKDOWN_RENDERING" },
           { id: "remend", key: "REMEND_ENABLED" },
-          { id: "message-action-row", key: "SHOW_MESSAGE_ACTION_ROW" },
           { id: "regenerate-on-save", key: "REGENERATE_ON_SAVE" },
-          { id: "show-scroll-to-bottom-button", key: "SHOW_CHAT_TO_BOTTOM_BUTTON" },
-          { id: "show-message-preview-rail", key: "SHOW_MESSAGE_PREVIEW_RAIL" },
         ],
       },
       {
@@ -317,8 +329,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
           { id: "chat-sort-order", key: "CHAT_SORT" },
           { id: "sidebar-chat-time-grouping", key: "SIDEBAR_CHAT_TIME_GROUPING" },
           { id: "sidebar-project-chat-preview-count", key: "SIDEBAR_PROJECT_CHAT_PREVIEW_COUNT" },
-          { id: "chat-status-indicators", key: "SHOW_CHAT_STATUS_INDICATOR" },
-          { id: "collapsed-sidebar-layout", key: "COLLAPSED_SIDEBAR_LAYOUT" },
         ],
       },
       {

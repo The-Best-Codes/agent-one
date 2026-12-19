@@ -1,7 +1,7 @@
 import { IconPalette, IconRestore } from "@tabler/icons-react";
 import { useAtomValue, useSetAtom } from "jotai";
-import type { ReactNode } from "react";
-import { useNavigate } from "react-router";
+import { type ReactNode, useEffect, useRef } from "react";
+import { useLocation, useNavigate } from "react-router";
 
 import {
   ColorThemeControl,
@@ -199,8 +199,16 @@ function CustomizerPanel() {
 
 export function AppearanceCustomizer() {
   const isCustomizing = useAtomValue(isCustomizingAppearanceAtom);
+  const finish = useSetAtom(finishAppearanceCustomizerAtom);
+  const isOnChat = useLocation().pathname.startsWith("/chat");
+  const wasOnChatRef = useRef(isOnChat);
 
-  return isCustomizing ? <CustomizerPanel /> : null;
+  useEffect(() => {
+    if (wasOnChatRef.current && !isOnChat && isCustomizing) finish(false);
+    wasOnChatRef.current = isOnChat;
+  }, [isOnChat, isCustomizing, finish]);
+
+  return isCustomizing && isOnChat ? <CustomizerPanel /> : null;
 }
 
 export function CustomizeAppearanceButton() {

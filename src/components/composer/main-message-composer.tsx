@@ -38,8 +38,10 @@ import { useNativeFileDrop } from "@/hooks/use-native-file-drop";
 import { usePendingToolApproval } from "@/hooks/use-pending-tool-approval";
 import { useTheme } from "@/hooks/use-theme";
 import { createAttachmentPath, writeAttachmentFile } from "@/lib/attachments";
+import { getChatBackgroundUrl } from "@/lib/chat-backgrounds";
 import { formatChatMention } from "@/lib/chat-mentions";
 import { loadComposerDraft, saveComposerDraft } from "@/lib/composer-drafts";
+import { appearanceAtoms } from "@/lib/jotai/appearance-atoms";
 import { chatIdsAtom } from "@/lib/jotai/atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 import { getLogger } from "@/lib/logger";
@@ -161,6 +163,7 @@ export const MainMessageComposer = ({
   const submitKey = useAtomValue(settingAtoms.SUBMIT_KEY);
   const interruptKey = useAtomValue(settingAtoms.INTERRUPT_KEY);
   const inputStyle = useAtomValue(settingAtoms.INPUT_STYLE);
+  const chatBackground = useAtomValue(appearanceAtoms.CHAT_BACKGROUND);
   const { loadChatMessages } = usePersistence();
   const chatIds = useAtomValueRawSync(chatIdsAtom);
   const isMobile = useMobileDetection({
@@ -588,6 +591,7 @@ export const MainMessageComposer = ({
   }, [addFiles]);
 
   const isFloating = inputStyle === "floating";
+  const hasChatBackground = !!getChatBackgroundUrl(chatBackground);
 
   const chatShortcutKey = showInterruptButton ? interruptKey : submitKey;
   const editorHandlersRef = useRef({ disabled, isMobile, addFiles, submitMessage });
@@ -666,7 +670,11 @@ export const MainMessageComposer = ({
       className={cn(
         "flex min-w-0 items-center justify-between gap-1",
         isFloating
-          ? "@max-lg/chat:bg-secondary @max-lg/chat:border-border px-1 pt-1 @max-lg/chat:border-t @max-lg/chat:pb-1"
+          ? cn(
+              "@max-lg/chat:bg-secondary @max-lg/chat:border-border px-1 pt-1 @max-lg/chat:border-t @max-lg/chat:pb-1",
+              hasChatBackground &&
+                "@lg/chat:bg-secondary @lg/chat:mx-2 @lg/chat:-mt-(--radius-md) @lg/chat:rounded-b-md @lg/chat:pt-[calc(var(--radius-md)+(--spacing(1)))] @lg/chat:pb-1",
+            )
           : "px-1 py-1",
       )}
     >
@@ -705,7 +713,7 @@ export const MainMessageComposer = ({
         onDragOver={handleDragOver}
         onDrop={handleDrop}
         className={cn(
-          "bg-secondary border-input focus-within:border-ring focus-within:ring-ring/50 relative flex w-full flex-col pt-2 pr-2",
+          "bg-secondary border-input focus-within:border-ring focus-within:ring-ring/50 relative flex w-full flex-col pt-2",
           isFloating
             ? "rounded-none border-0 border-t @lg/chat:rounded-md @lg/chat:border @lg/chat:focus-within:ring-[3px]"
             : "rounded-none border-0 border-t @lg/chat:rounded-md @lg/chat:rounded-b-none @lg/chat:border @lg/chat:border-b-0 @lg/chat:focus-within:ring-[3px]",
@@ -728,7 +736,7 @@ export const MainMessageComposer = ({
           multiple
           className="hidden"
         />
-        <div className="min-w-0 grow">
+        <div className="min-w-0 grow pr-2">
           <CodeMirror
             autoFocus
             editable={!disabled}
@@ -758,7 +766,7 @@ export const MainMessageComposer = ({
             basicSetup={EDITOR_BASIC_SETUP}
           />
         </div>
-        <div className="bg-secondary dark:bg-secondary flex items-center justify-between gap-2 rounded-t-none rounded-b-md p-2 pr-0">
+        <div className="bg-secondary dark:bg-secondary flex items-center justify-between gap-2 rounded-t-none rounded-b-md p-2">
           <div className="relative flex min-w-0 items-center gap-2">
             <ComposerAddMenu
               disabled={disabled || isModelCatalogLoading || !hasAvailableModels || !currentModel}
