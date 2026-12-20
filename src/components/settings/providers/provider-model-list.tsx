@@ -883,7 +883,7 @@ export function ProviderModelList({
       {addModelDialog}
 
       {sortedModels.length > 0 ? (
-        <div ref={parentRef} className="max-h-[50vh] min-h-72 overflow-y-auto">
+        <div ref={parentRef} className="max-h-[50vh] min-h-61 overflow-y-auto">
           <div
             style={{
               height: `${virtualizer.getTotalSize()}px`,
@@ -915,7 +915,7 @@ export function ProviderModelList({
           </div>
         </div>
       ) : (
-        <Empty className="min-h-72 border">
+        <Empty className="min-h-61 border">
           <EmptyHeader>
             <EmptyTitle>No models found</EmptyTitle>
             <EmptyDescription>Try a different search.</EmptyDescription>
