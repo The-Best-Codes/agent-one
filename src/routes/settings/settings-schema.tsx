@@ -304,10 +304,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
       {
         title: "Chat",
         items: [
-          { id: "input-style", key: "INPUT_STYLE" },
-          { id: "markdown-highlighting", key: "MARKDOWN_HIGHLIGHTING" },
-          { id: "markdown-rendering", key: "MARKDOWN_RENDERING" },
-          { id: "remend", key: "REMEND_ENABLED" },
           { id: "message-action-row", key: "SHOW_MESSAGE_ACTION_ROW" },
           { id: "show-message-preview-rail", key: "SHOW_MESSAGE_PREVIEW_RAIL" },
           { id: "show-scroll-to-bottom-button", key: "SHOW_CHAT_TO_BOTTOM_BUTTON" },
@@ -813,6 +809,14 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
         items: [
           { id: "extract-reasoning", key: "EXTRACT_REASONING_ENABLED" },
           { id: "throttle-value", key: "THROTTLE_VALUE" },
+        ],
+      },
+      {
+        title: "Markdown",
+        items: [
+          { id: "markdown-rendering", key: "MARKDOWN_RENDERING" },
+          { id: "markdown-highlighting", key: "MARKDOWN_HIGHLIGHTING" },
+          { id: "remend", key: "REMEND_ENABLED" },
         ],
       },
     ],

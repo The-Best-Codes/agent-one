@@ -228,23 +228,6 @@ export const SETTINGS = {
       "The model AgentOne uses to analyze each type of file. Pick a model that can read that type of file. By default, the chat's own model is used.",
     default: {},
   }),
-  INPUT_STYLE: select({
-    keywords: [
-      "input",
-      "chat input",
-      "message box",
-      "prompt box",
-      "text box",
-      "chat box",
-      "position",
-      "layout",
-    ],
-    ai: "write",
-    label: "Composer Style",
-    description: "Choose how the composer is displayed.",
-    default: "floating",
-    options: { docked: "Docked", floating: "Floating" },
-  }),
   COLLAPSED_SIDEBAR_LAYOUT: select({
     keywords: [
       "vertical",
@@ -281,7 +264,7 @@ export const SETTINGS = {
     ai: "write",
     label: "Group sidebar chats by time",
     description: "Organize chats into time sections such as Recent, Last Week, and monthly groups.",
-    default: false,
+    default: true,
   }),
   SIDEBAR_PROJECT_CHAT_PREVIEW_COUNT: number({
     keywords: ["projects", "show more", "limit", "chats", "preview", "collapse"],

@@ -123,7 +123,10 @@ function CustomizerPanel() {
 
   return (
     <>
-      <div className="fixed inset-0 z-50" aria-hidden="true" />
+      <div
+        className="pointer-events-auto fixed inset-0 z-50 cursor-not-allowed"
+        aria-hidden="true"
+      />
       <Popover open modal>
         <PopoverAnchor asChild>
           <div className="pointer-events-none fixed top-2 right-2 size-7" />

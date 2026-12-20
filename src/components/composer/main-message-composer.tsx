@@ -27,7 +27,6 @@ import {
 } from "@/components/ui/adaptive-tooltip";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
-import { Separator } from "@/components/ui/separator";
 import { useChatFunctions, useChatLoading, useChatStatus } from "@/contexts/chat/chat-hooks";
 import { useModel } from "@/contexts/model/model-hooks";
 import { usePersistence } from "@/contexts/persistence/persistence-hooks";
@@ -162,7 +161,6 @@ export const MainMessageComposer = ({
   const skillCompletions = useAtomValue(settingAtoms.SKILL_COMPLETIONS);
   const submitKey = useAtomValue(settingAtoms.SUBMIT_KEY);
   const interruptKey = useAtomValue(settingAtoms.INTERRUPT_KEY);
-  const inputStyle = useAtomValue(settingAtoms.INPUT_STYLE);
   const chatBackground = useAtomValue(appearanceAtoms.CHAT_BACKGROUND);
   const { loadChatMessages } = usePersistence();
   const chatIds = useAtomValueRawSync(chatIdsAtom);
@@ -590,7 +588,6 @@ export const MainMessageComposer = ({
     };
   }, [addFiles]);
 
-  const isFloating = inputStyle === "floating";
   const hasChatBackground = !!getChatBackgroundUrl(chatBackground);
 
   const chatShortcutKey = showInterruptButton ? interruptKey : submitKey;
@@ -669,13 +666,9 @@ export const MainMessageComposer = ({
     <div
       className={cn(
         "flex min-w-0 items-center justify-between gap-1",
-        isFloating
-          ? cn(
-              "@max-lg/chat:bg-secondary @max-lg/chat:border-border px-1 pt-1 @max-lg/chat:border-t @max-lg/chat:pb-1",
-              hasChatBackground &&
-                "@lg/chat:bg-secondary @lg/chat:mx-2 @lg/chat:-mt-(--radius-md) @lg/chat:rounded-b-md @lg/chat:pt-[calc(var(--radius-md)+(--spacing(1)))] @lg/chat:pb-1",
-            )
-          : "px-1 py-1",
+        "@max-lg/chat:bg-secondary @max-lg/chat:border-border px-1 pt-1 @max-lg/chat:border-t @max-lg/chat:pb-1",
+        hasChatBackground &&
+          "@lg/chat:bg-secondary @lg/chat:mx-2 @lg/chat:-mt-(--radius-md) @lg/chat:rounded-b-md @lg/chat:pt-[calc(var(--radius-md)+(--spacing(1)))] @lg/chat:pb-1",
       )}
     >
       <div className="flex min-w-0 shrink items-center">
@@ -697,9 +690,7 @@ export const MainMessageComposer = ({
   );
 
   return (
-    <div
-      className={cn(isFloating ? "px-0 pb-0 @lg/chat:px-2 @lg/chat:pb-2" : "px-0 @lg/chat:px-2")}
-    >
+    <div className="px-0 pb-0 @lg/chat:px-2 @lg/chat:pb-2">
       <ComposerProvisioningNotice />
       <ComposerNoModelNotice />
       <ComposerErrorNotice onRetry={onScrollNeededAction} />
@@ -714,18 +705,11 @@ export const MainMessageComposer = ({
         onDrop={handleDrop}
         className={cn(
           "bg-secondary border-input focus-within:border-ring focus-within:ring-ring/50 relative flex w-full flex-col pt-2",
-          isFloating
-            ? "rounded-none border-0 border-t @lg/chat:rounded-md @lg/chat:border @lg/chat:focus-within:ring-[3px]"
-            : "rounded-none border-0 border-t @lg/chat:rounded-md @lg/chat:rounded-b-none @lg/chat:border @lg/chat:border-b-0 @lg/chat:focus-within:ring-[3px]",
+          "rounded-none border-0 border-t @lg/chat:rounded-md @lg/chat:border @lg/chat:focus-within:ring-[3px]",
         )}
       >
         {(isDraggingFiles || isDraggingChat) && (
-          <div
-            className={cn(
-              "border-primary bg-background/80 absolute inset-0 z-20 flex items-center justify-center border-2 border-dashed backdrop-blur-sm",
-              isFloating ? "rounded-none @lg/chat:rounded-md" : "rounded-md rounded-b-none",
-            )}
-          >
+          <div className="border-primary bg-background/80 absolute inset-0 z-20 flex items-center justify-center rounded-none border-2 border-dashed backdrop-blur-sm @lg/chat:rounded-md">
             <p className="text-primary text-lg font-semibold">Drop files or chats to attach</p>
           </div>
         )}
@@ -856,14 +840,8 @@ export const MainMessageComposer = ({
             </div>
           </div>
         </div>
-        {!isFloating && (
-          <>
-            <Separator />
-            {footer}
-          </>
-        )}
       </form>
-      {isFloating && footer}
+      {footer}
     </div>
   );
 };
