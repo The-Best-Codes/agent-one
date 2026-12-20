@@ -10,26 +10,18 @@ import {
   IconShieldCheck,
   IconSparkles,
 } from "@tabler/icons-react";
-import { useAtomValue, useSetAtom } from "jotai";
-import { useState } from "react";
+import { useSetAtom } from "jotai";
 import { Link, useNavigate } from "react-router";
-import { toast } from "sonner";
 
 import packageJson from "@/../package.json";
-import { SettingsLink } from "@/components/settings/settings-link";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { useUpdate } from "@/contexts/update/update-hooks";
-import { modelListStatusAtom, updateModelList } from "@/lib/ai/models/model-list";
 import { AGENT_ONE_BLOG_URL } from "@/lib/constants";
 import { tourActiveAtom } from "@/lib/jotai/atoms";
 import { RELEASE_POST_URLS } from "@/lib/release-posts";
-
-function formatModelListTimestamp(value: number, neverLabel: string): string {
-  return value ? new Date(value).toLocaleString() : neverLabel;
-}
 
 export function AppUpdates() {
   const {
@@ -239,64 +231,6 @@ export function AppUpdates() {
         )}
       </div>
     </div>
-  );
-}
-
-export function ModelListUpdates() {
-  const modelListStatus = useAtomValue(modelListStatusAtom);
-  const [isUpdatingModelDirectory, setIsUpdatingModelDirectory] = useState(false);
-
-  const handleUpdateModelList = async () => {
-    setIsUpdatingModelDirectory(true);
-
-    const result = await updateModelList();
-    setIsUpdatingModelDirectory(false);
-
-    if (!result.ok) {
-      toast.error("Failed to update model list", { description: result.error });
-      return;
-    }
-
-    toast.success("Model list updated", {
-      description: `${result.providerCount ?? 0} providers, ${
-        result.modelCount ?? 0
-      } models loaded.`,
-    });
-  };
-
-  return (
-    <>
-      <p className="text-muted-foreground text-sm">
-        {"Download the latest"}{" "}
-        <SettingsLink className="underline" id="setting-providers">
-          built-in providers'
-        </SettingsLink>{" "}
-        model metadata. This will update the model list available in the UI.
-      </p>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-col gap-1">
-          <p className="text-sm font-medium">
-            {modelListStatus.hasDownloadedList ? "Model list loaded" : "Model list not loaded"}
-          </p>
-          <p className="text-muted-foreground text-sm tabular-nums">
-            {`Last updated: ${formatModelListTimestamp(
-              modelListStatus.hasDownloadedList ? modelListStatus.fetchedAt : 0,
-              "Never",
-            )}`}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button onClick={handleUpdateModelList} disabled={isUpdatingModelDirectory} size="sm">
-            {isUpdatingModelDirectory ? (
-              <Spinner data-icon="inline-start" />
-            ) : (
-              <IconRefresh data-icon="inline-start" />
-            )}
-            Refresh models
-          </Button>
-        </div>
-      </div>
-    </>
   );
 }
 

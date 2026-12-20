@@ -3,8 +3,7 @@ import { useAtomValue, useSetAtom } from "jotai";
 import { useMemo, useState } from "react";
 
 import { SearchInput } from "@/components/common/search-input";
-import { SettingsLink } from "@/components/settings/settings-link";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 import {
@@ -16,6 +15,8 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Spinner } from "@/components/ui/spinner";
+import { useRefreshModelList } from "@/hooks/use-refresh-model-list";
 import { modelListStatusAtom } from "@/lib/ai/models/model-list";
 import { setCustomProviderApiKeyAtom } from "@/lib/jotai/custom-provider-api-key-atoms";
 import {
@@ -25,11 +26,13 @@ import {
 import { providerListItemsAtom, type ProviderKind } from "@/lib/jotai/providers-atoms";
 
 import { AddProviderButton } from "./add-provider-button";
+import { ModelListMenu } from "./model-list-menu";
 import { ProviderListItem } from "./provider-list-item";
 import { VirtualizedProviderList } from "./virtualized-provider-list";
 
 export function ProvidersIntro() {
   const { hasDownloadedList, isStartupComplete } = useAtomValue(modelListStatusAtom);
+  const { isRefreshing, refresh } = useRefreshModelList();
 
   if (!isStartupComplete || hasDownloadedList) return null;
 
@@ -39,9 +42,21 @@ export function ProvidersIntro() {
       <AlertTitle>Model list missing</AlertTitle>
       <AlertDescription>
         Built-in provider models won&apos;t appear in the model selector until the model list is
-        downloaded.{" "}
-        <SettingsLink id="setting-model-directory">Download the model list</SettingsLink>.
+        downloaded.
       </AlertDescription>
+      <AlertAction>
+        <Button
+          variant="outline"
+          size="xs"
+          disabled={isRefreshing}
+          onClick={() => {
+            void refresh();
+          }}
+        >
+          {isRefreshing && <Spinner data-icon="inline-start" />}
+          Download
+        </Button>
+      </AlertAction>
     </Alert>
   );
 }
@@ -151,6 +166,7 @@ export function Providers() {
           </DropdownMenu>
         </ButtonGroup>
         <AddProviderButton onAddProvider={handleAddProvider} />
+        <ModelListMenu />
       </div>
 
       {filteredProviders.length > 0 ? (

@@ -23,12 +23,7 @@ import {
   TitleModelControl,
 } from "@/components/settings/chat-titles";
 import { FileAnalysisModelsControl } from "@/components/settings/file-analysis";
-import {
-  AppUpdates,
-  DebugTools,
-  HelpLinks,
-  ModelListUpdates,
-} from "@/components/settings/help-and-updates";
+import { AppUpdates, DebugTools, HelpLinks } from "@/components/settings/help-and-updates";
 import { ShortcutList } from "@/components/settings/keyboard-shortcuts";
 import { LongChatsControl } from "@/components/settings/long-chats";
 import { Providers, ProvidersIntro } from "@/components/settings/providers/provider-cards";
@@ -341,6 +336,8 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
           "custom",
           "openai compatible",
           "base url",
+          "model list",
+          "refresh models",
         ],
         size: "sm",
         render: Providers,
@@ -726,13 +723,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             visible: updatesAutoInstallableAtom,
           },
         ],
-      },
-      {
-        id: "model-directory",
-        title: "Model List",
-        searchDescription: "Download the latest model metadata for built-in providers.",
-        keywords: ["updates", "models", "refresh", "download"],
-        render: ModelListUpdates,
       },
       {
         id: "help",

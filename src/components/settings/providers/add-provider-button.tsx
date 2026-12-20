@@ -15,9 +15,10 @@ export function AddProviderButton({ onAddProvider }: AddProviderButtonProps) {
 
   return (
     <>
-      <Button variant="outline" onClick={() => setDialogOpen(true)}>
+      <Button variant="outline" aria-label="Add Provider" onClick={() => setDialogOpen(true)}>
         <IconPlus data-icon="inline-start" />
-        Add Provider
+        <span className="sm:hidden">Add</span>
+        <span className="hidden sm:inline">Add Provider</span>
       </Button>
 
       <AddOpenAICompatibleDialog

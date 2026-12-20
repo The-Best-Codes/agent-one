@@ -4,8 +4,8 @@ import { useAtomValue } from "jotai";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Progress } from "@/components/ui/progress";
+import { formatRelativeTime } from "@/lib/format-relative-time";
 import { chatSyncStatusAtom } from "@/lib/jotai/sync-atoms";
-import { formatSyncTime } from "@/lib/sync/chat-sync-display";
 
 const count = new Intl.NumberFormat();
 
@@ -35,7 +35,7 @@ export function ChatSyncStatus() {
       `${count.format(status.tooLarge)} ${status.tooLarge === 1 ? "chat is" : "chats are"} too large to sync.`,
     );
   }
-  if (status.lastSyncedAt) details.push(`Last synced ${formatSyncTime(status.lastSyncedAt)}.`);
+  if (status.lastSyncedAt) details.push(`Last synced ${formatRelativeTime(status.lastSyncedAt)}.`);
 
   return (
     <div className="flex flex-col gap-4">

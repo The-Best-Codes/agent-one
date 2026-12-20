@@ -426,7 +426,7 @@ const ModelList: FC<ModelListProps> = ({
           <div className="p-1">
             {showDirectoryLink && (
               <Button asChild variant="outline" size="sm" className="mb-1 w-full justify-start">
-                <SettingsLink id="setting-model-directory">
+                <SettingsLink id="setting-providers">
                   <IconDownload data-icon="inline-start" />
                   Download model list
                 </SettingsLink>
