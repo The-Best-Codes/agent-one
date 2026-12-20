@@ -6,7 +6,7 @@ import {
   IconRestore,
   IconTrash,
 } from "@tabler/icons-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
@@ -106,6 +106,7 @@ function KeyValueEditor({
   const [syncedRecord, setSyncedRecord] = useState(record);
   const [draft, setDraft] = useState<DraftEntry[]>(() => toDraft(record));
   const [visibleValues, setVisibleValues] = useState<Set<number>>(new Set());
+  const keyInputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   if (syncedRecord !== record) {
     setSyncedRecord(record);
@@ -120,6 +121,11 @@ function KeyValueEditor({
   const canSave = hasChanges && !emptyKeys && duplicateKeys.size === 0;
 
   const addEntry = () => {
+    const blankIndex = draft.findIndex(isBlank);
+    if (blankIndex !== -1) {
+      keyInputRefs.current[blankIndex]?.focus();
+      return;
+    }
     setDraft((prev) => [...prev, ["", ""]]);
   };
 
@@ -180,6 +186,9 @@ function KeyValueEditor({
           <div key={`${id}-${copy.keyPrefix}-${idx}`} className="flex flex-col gap-1">
             <div className="flex gap-2">
               <Input
+                ref={(element) => {
+                  keyInputRefs.current[idx] = element;
+                }}
                 placeholder={copy.keyName}
                 aria-label={copy.keyName}
                 value={key}
