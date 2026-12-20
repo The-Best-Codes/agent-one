@@ -84,6 +84,7 @@ export const ProviderListItem = memo(function ProviderListItem({ kind, id }: Pro
                 <IconSettings />
               </Button>
               <Switch
+                className="after:inset-y-0"
                 checked={state.enabled}
                 onCheckedChange={(enabled) => updateProvider(state, { enabled })}
                 aria-label={`Use ${state.name}`}
