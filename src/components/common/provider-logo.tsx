@@ -1,6 +1,7 @@
 import { IconBuilding } from "@tabler/icons-react";
 
 import apertureLogo from "@/assets/provider-logos/aperture.svg";
+import elevenLabsLogo from "@/assets/provider-logos/elevenlabs.svg";
 import lemonadeLogo from "@/assets/provider-logos/lemonade.svg";
 import llamaAppLogo from "@/assets/provider-logos/llama-app.svg";
 import lmStudioLogo from "@/assets/provider-logos/lm-studio.svg";
@@ -19,6 +20,7 @@ import { cn } from "@/lib/utils";
 
 const BUNDLED_PROVIDER_LOGOS: Record<string, string> = {
   [APERTURE_PROVIDER_ID]: apertureLogo,
+  elevenlabs: elevenLabsLogo,
   [LEMONADE_PROVIDER_ID]: lemonadeLogo,
   [LLAMA_APP_PROVIDER_ID]: llamaAppLogo,
   [LM_STUDIO_PROVIDER_ID]: lmStudioLogo,

@@ -149,6 +149,8 @@ function normalizeTtsSplitSettings(
   };
 }
 
+export const DEFAULT_TTS_SPLIT_SETTINGS: TtsSplitSettings = normalizeTtsSplitSettings(undefined);
+
 function segmentSentences(text: string): string[] {
   if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
     const segmenter = new Intl.Segmenter(undefined, {

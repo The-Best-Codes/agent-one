@@ -31,11 +31,8 @@ import {
 } from "@/components/settings/help-and-updates";
 import { ShortcutList } from "@/components/settings/keyboard-shortcuts";
 import { LongChatsControl } from "@/components/settings/long-chats";
-import {
-  Providers,
-  ProvidersIntro,
-  TtsProviders,
-} from "@/components/settings/providers/provider-cards";
+import { Providers, ProvidersIntro } from "@/components/settings/providers/provider-cards";
+import { TtsProviders } from "@/components/settings/providers/tts-providers";
 import type { SettingsLayout } from "@/components/settings/setting-controls";
 import { AutoModeModelControl } from "@/components/settings/tools/auto-mode-controls";
 import { ComputerUsePermissions } from "@/components/settings/tools/computer-use-permissions";
@@ -361,6 +358,20 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
           ),
           ...SELF_HOSTED_PROVIDER_SEARCH_ENTRIES,
         ],
+      },
+      {
+        id: "tts-providers",
+        title: "Text-to-Speech",
+        description:
+          "Choose which voice service reads assistant replies out loud and adjust how it sounds.",
+        keywords: ["providers", "tts", "voice", "read aloud", "speech"],
+        size: "sm",
+        render: TtsProviders,
+        searchEntries: [SYSTEM_TTS_OPTION, ...TTS_PROVIDER_OPTIONS].map((provider) => ({
+          id: "tts-providers",
+          label: `${provider.label} Text-to-Speech`,
+          keywords: ["tts", "voice"],
+        })),
       },
     ],
   },
@@ -796,20 +807,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             control: GlobalSkillsFoldersControl,
           },
         ],
-      },
-      {
-        id: "tts-providers",
-        title: "Text-to-Speech",
-        description:
-          "Choose which voice service reads assistant replies out loud and adjust how it sounds.",
-        keywords: ["providers", "tts", "voice", "read aloud", "speech"],
-        size: "sm",
-        render: TtsProviders,
-        searchEntries: [SYSTEM_TTS_OPTION, ...TTS_PROVIDER_OPTIONS].map((provider) => ({
-          id: "tts-providers",
-          label: `${provider.label} Text-to-Speech`,
-          keywords: ["tts", "voice"],
-        })),
       },
       {
         title: "Streaming",
