@@ -63,7 +63,7 @@ function SettingsItemView({ item }: { item: SettingsItem }) {
       <SettingsRow
         label={
           item.key && definition?.control === "slider" ? (
-            <SliderLabel settingKey={item.key} />
+            <SliderLabel settingKey={item.key} label={item.label} />
           ) : (
             label
           )

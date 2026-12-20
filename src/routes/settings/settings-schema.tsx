@@ -376,17 +376,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     label: "Chats",
     cards: [
       {
-        title: "Composer",
-        items: [
-          { id: "file-mention-completions", key: "FILE_MENTION_COMPLETIONS" },
-          { id: "skill-completions", key: "SKILL_COMPLETIONS" },
-        ],
-      },
-      {
-        title: "Messages",
-        items: [{ id: "regenerate-on-save", key: "REGENERATE_ON_SAVE" }],
-      },
-      {
         title: "Notifications",
         items: [{ id: "completion-notification", key: "NOTIFICATION_SETTING" }],
       },
@@ -436,59 +425,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
           },
         ],
       },
-      {
-        title: "Titles",
-        resetKey: "TITLE_GENERATION",
-        items: [
-          {
-            id: "generation-method",
-            label: "Generation Method",
-            description: "How chat titles should be generated.",
-            control: TitleMethodControl,
-          },
-          {
-            id: "title-model",
-            key: "TITLE_MODEL",
-            control: TitleModelControl,
-            visible: isAiTitleAtom,
-          },
-          {
-            id: "title-max-output-tokens",
-            label: "Max Output Tokens",
-            description: "Maximum tokens available for AI title generation.",
-            render: TitleMaxOutputTokens,
-            visible: isAiTitleAtom,
-          },
-          {
-            id: "title-fallback-method",
-            label: "Fallback Method",
-            description: "Shown while the AI title is generating and kept if generation fails.",
-            control: TitleFallbackMethodControl,
-            visible: isAiTitleAtom,
-          },
-          {
-            id: "character-limit",
-            label: "Character Limit",
-            description: "Maximum characters in generated titles and titles taken from messages.",
-            control: TitleCharacterLimitControl,
-            visible: usesTitleLimitAtom,
-          },
-          {
-            id: "custom-phrase",
-            label: "Custom Phrase",
-            description: "The phrase to use as the chat title.",
-            render: TitleCustomPhrase,
-            visible: usesCustomPhraseAtom,
-          },
-          {
-            id: "fallback-phrase",
-            label: "Fallback Phrase",
-            description: "Used when the selected message has no text.",
-            control: TitleFallbackPhraseControl,
-            visible: usesFallbackPhraseAtom,
-          },
-        ],
-      },
     ],
   },
   {
@@ -518,40 +454,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             ],
           },
         ],
-      },
-    ],
-  },
-  {
-    id: "performance",
-    label: "Performance",
-    cards: [
-      {
-        title: "Rendering Limits",
-        items: [
-          { id: "max-message-length", key: "MAX_MESSAGE_LENGTH" },
-          { id: "max-codeblock-characters", key: "MAX_CODEBLOCK_CHARS" },
-          { id: "max-tool-result-characters", key: "MAX_TOOL_RESULT_CHARS" },
-        ],
-      },
-      {
-        title: "Long Chats",
-        items: [
-          {
-            id: "virtualize-chat-messages",
-            key: "CHAT_VIRTUALIZATION_MODE",
-            layout: "row",
-            control: LongChatsControl,
-          },
-          {
-            id: "message-count-threshold",
-            key: "CHAT_VIRTUALIZATION_THRESHOLD",
-            visible: isVirtualizationEnabledAtom,
-          },
-        ],
-      },
-      {
-        title: "Extensions",
-        items: [{ id: "mcp-parallel-load-limit", key: "MCP_PARALLEL_LOAD_LIMIT" }],
       },
     ],
   },
@@ -804,21 +706,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
           },
         ],
       },
-      {
-        title: "Streaming",
-        items: [
-          { id: "extract-reasoning", key: "EXTRACT_REASONING_ENABLED" },
-          { id: "throttle-value", key: "THROTTLE_VALUE" },
-        ],
-      },
-      {
-        title: "Markdown",
-        items: [
-          { id: "markdown-rendering", key: "MARKDOWN_RENDERING" },
-          { id: "markdown-highlighting", key: "MARKDOWN_HIGHLIGHTING" },
-          { id: "remend", key: "REMEND_ENABLED" },
-        ],
-      },
     ],
   },
   {
@@ -861,6 +748,127 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
         keywords: ["internal tests"],
         visible: debugModeEnabledAtom,
         render: DebugTools,
+      },
+    ],
+  },
+  {
+    id: "advanced",
+    label: "Advanced",
+    cards: [
+      {
+        items: [
+          {
+            id: "file-mention-completions",
+            key: "FILE_MENTION_COMPLETIONS",
+            label: "Suggest Files When Typing @",
+          },
+          {
+            id: "skill-completions",
+            key: "SKILL_COMPLETIONS",
+            label: "Suggest Skills When Typing /",
+          },
+          {
+            id: "regenerate-on-save",
+            key: "REGENERATE_ON_SAVE",
+            label: "Regenerate Reply After Editing a Message",
+          },
+          {
+            id: "generation-method",
+            key: "TITLE_GENERATION",
+            label: "Chat Titles",
+            description: "How chat titles should be generated.",
+            keywords: ["titles", "chat titles", "rename"],
+            control: TitleMethodControl,
+          },
+          {
+            id: "title-model",
+            key: "TITLE_MODEL",
+            label: "Chat Title Model",
+            control: TitleModelControl,
+            visible: isAiTitleAtom,
+          },
+          {
+            id: "title-max-output-tokens",
+            label: "Chat Title Max Output Tokens",
+            description: "Maximum tokens available for AI title generation.",
+            keywords: ["titles", "chat titles"],
+            render: TitleMaxOutputTokens,
+            visible: isAiTitleAtom,
+          },
+          {
+            id: "title-fallback-method",
+            label: "Placeholder Chat Title",
+            description: "Shown while the AI title is generating and kept if generation fails.",
+            keywords: ["titles", "chat titles"],
+            control: TitleFallbackMethodControl,
+            visible: isAiTitleAtom,
+          },
+          {
+            id: "character-limit",
+            label: "Chat Title Length Limit",
+            description: "Maximum characters in generated titles and titles taken from messages.",
+            keywords: ["titles", "chat titles"],
+            control: TitleCharacterLimitControl,
+            visible: usesTitleLimitAtom,
+          },
+          {
+            id: "custom-phrase",
+            label: "Custom Chat Title",
+            description: "The phrase to use as the chat title.",
+            keywords: ["titles", "chat titles"],
+            render: TitleCustomPhrase,
+            visible: usesCustomPhraseAtom,
+          },
+          {
+            id: "fallback-phrase",
+            label: "Chat Title for Empty Messages",
+            description: "Used when the selected message has no text.",
+            keywords: ["titles", "chat titles"],
+            control: TitleFallbackPhraseControl,
+            visible: usesFallbackPhraseAtom,
+          },
+          {
+            id: "extract-reasoning",
+            key: "EXTRACT_REASONING_ENABLED",
+            label: "Show Reasoning from Think Tags",
+          },
+          { id: "throttle-value", key: "THROTTLE_VALUE", label: "Streaming Update Interval" },
+          { id: "markdown-rendering", key: "MARKDOWN_RENDERING" },
+          {
+            id: "markdown-highlighting",
+            key: "MARKDOWN_HIGHLIGHTING",
+            label: "Markdown Highlighting in Composer",
+          },
+          { id: "remend", key: "REMEND_ENABLED" },
+          {
+            id: "max-message-length",
+            key: "MAX_MESSAGE_LENGTH",
+            label: "Max Rendered Message Length",
+          },
+          {
+            id: "max-codeblock-characters",
+            key: "MAX_CODEBLOCK_CHARS",
+            label: "Max Rendered Code Block Length",
+          },
+          {
+            id: "max-tool-result-characters",
+            key: "MAX_TOOL_RESULT_CHARS",
+            label: "Max Rendered Tool Result Length",
+          },
+          {
+            id: "virtualize-chat-messages",
+            key: "CHAT_VIRTUALIZATION_MODE",
+            layout: "row",
+            control: LongChatsControl,
+          },
+          {
+            id: "message-count-threshold",
+            key: "CHAT_VIRTUALIZATION_THRESHOLD",
+            label: "Messages Before Speeding Up a Chat",
+            visible: isVirtualizationEnabledAtom,
+          },
+          { id: "mcp-parallel-load-limit", key: "MCP_PARALLEL_LOAD_LIMIT" },
+        ],
       },
     ],
   },

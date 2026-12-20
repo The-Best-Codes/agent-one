@@ -111,11 +111,11 @@ export function SettingsRow({
 
 const neverAtom = atom(false);
 
-export function SliderLabel({ settingKey }: { settingKey: SettingKey }) {
+export function SliderLabel({ settingKey, label }: { settingKey: SettingKey; label?: string }) {
   const [value] = useSetting(settingKey);
   const definition = SETTINGS[settingKey];
 
-  return `${definition.label}: ${String(value)}${"unit" in definition ? definition.unit : ""}`;
+  return `${label ?? definition.label}: ${String(value)}${"unit" in definition ? definition.unit : ""}`;
 }
 
 type NumberInputProps = Omit<
