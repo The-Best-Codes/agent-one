@@ -37,7 +37,7 @@ export const ComposerNoModelNotice = () => {
       </div>
       <div className="flex flex-row items-center gap-2">
         <Button asChild variant="default">
-          <SettingsLink id="setting-built-in-providers" data-icon="inline-start">
+          <SettingsLink id="setting-providers" data-icon="inline-start">
             <IconKey data-icon="inline-start" />
             Settings
           </SettingsLink>

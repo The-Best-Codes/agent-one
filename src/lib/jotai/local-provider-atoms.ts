@@ -13,6 +13,7 @@ export interface LocalProvider {
   headers: Record<string, string>;
   enabled: boolean;
   models: ProviderModelMetadata[];
+  discoverModelsOnStartup?: boolean;
 }
 
 export const APERTURE_PROVIDER_ID = "aperture";

@@ -268,7 +268,7 @@ export function ModelListUpdates() {
     <>
       <p className="text-muted-foreground text-sm">
         {"Download the latest"}{" "}
-        <SettingsLink className="underline" id="setting-built-in-providers">
+        <SettingsLink className="underline" id="setting-providers">
           built-in providers'
         </SettingsLink>{" "}
         model metadata. This will update the model list available in the UI.

@@ -23,6 +23,7 @@ import {
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ButtonGroup } from "@/components/ui/button-group";
 import {
   Card,
   CardAction,
@@ -139,39 +140,46 @@ export default function InstalledRoute() {
   return (
     <>
       <div className="flex items-center gap-2">
-        <SearchInput
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search installed extensions"
-          aria-label="Search installed extensions"
-          containerClassName="flex-1"
-        />
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant={filter === "all" ? "outline" : "default"}
-              size="icon"
-              aria-label={filter === "all" ? "Filter extensions" : `Filter: ${filterLabel}`}
-            >
-              <IconFilter />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-auto min-w-48">
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>Show</DropdownMenuLabel>
-              <DropdownMenuRadioGroup
-                value={filter}
-                onValueChange={(value) => setFilter(value as ExtensionFilter)}
+        <ButtonGroup className="flex-1">
+          <SearchInput
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search installed extensions"
+            aria-label="Search installed extensions"
+            containerClassName="flex-1"
+            className="rounded-r-none"
+          />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="outline"
+                size="icon"
+                className="relative"
+                aria-label={filter === "all" ? "Filter extensions" : `Filter: ${filterLabel}`}
               >
-                {FILTERS.map((item) => (
-                  <DropdownMenuRadioItem key={item.id} value={item.id}>
-                    {item.label}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
+                <IconFilter />
+                {filter !== "all" && (
+                  <span className="bg-primary absolute top-0.5 right-0.5 size-1.5 rounded-full" />
+                )}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-auto min-w-48">
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>Show</DropdownMenuLabel>
+                <DropdownMenuRadioGroup
+                  value={filter}
+                  onValueChange={(value) => setFilter(value as ExtensionFilter)}
+                >
+                  {FILTERS.map((item) => (
+                    <DropdownMenuRadioItem key={item.id} value={item.id}>
+                      {item.label}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </ButtonGroup>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button>

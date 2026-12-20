@@ -57,3 +57,28 @@ export function getBuiltInProviderModels(providerId: string, modelDirectoryData:
     mapDirectoryModelToMetadata,
   );
 }
+
+export function mergeDiscoveredModels(
+  existingModels: ProviderModelMetadata[],
+  discoveredModels: ProviderModelMetadata[],
+  excludedIds: ReadonlySet<string> = new Set(),
+) {
+  const existingById = new Map(existingModels.map((model) => [model.id, model]));
+  const merged = discoveredModels
+    .filter((model) => !excludedIds.has(model.id))
+    .map((model) => {
+      const existing = existingById.get(model.id);
+      if (!existing) {
+        return model;
+      }
+
+      return {
+        ...existing,
+        contextWindow: existing.contextWindow ?? model.contextWindow,
+        maxOutputTokens: existing.maxOutputTokens ?? model.maxOutputTokens,
+      };
+    });
+  const mergedIds = new Set(merged.map((model) => model.id));
+
+  return [...merged, ...existingModels.filter((model) => !mergedIds.has(model.id))];
+}

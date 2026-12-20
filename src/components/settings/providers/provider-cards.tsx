@@ -1,4 +1,4 @@
-import { IconInfoCircle, IconPlugConnected } from "@tabler/icons-react";
+import { IconFilter, IconInfoCircle } from "@tabler/icons-react";
 import { useAtomValue, useSetAtom } from "jotai";
 import { useEffect, useMemo, useState } from "react";
 
@@ -7,14 +7,17 @@ import { SecretInput } from "@/components/common/secret-input";
 import { NumberInput } from "@/components/settings/setting-controls";
 import { SettingsLink } from "@/components/settings/settings-link";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { ButtonGroup } from "@/components/ui/button-group";
 import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Field,
   FieldDescription,
@@ -34,7 +37,6 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { modelListStatusAtom } from "@/lib/ai/models/model-list";
-import { hasEnvKey, PROVIDER_REGISTRY } from "@/lib/ai/providers/registry";
 import {
   isSystemTtsAvailable,
   SYSTEM_TTS_OPTION,
@@ -48,31 +50,19 @@ import {
   normalizeTtsSettings,
 } from "@/lib/ai/tts";
 import { apiKeyAtomFamily } from "@/lib/jotai/api-key-atoms";
-import {
-  deleteCustomProviderApiKeyAtom,
-  setCustomProviderApiKeyAtom,
-} from "@/lib/jotai/custom-provider-api-key-atoms";
+import { setCustomProviderApiKeyAtom } from "@/lib/jotai/custom-provider-api-key-atoms";
 import {
   addCustomProviderAtom,
-  customProviderIdsAtom,
-  customProviderSearchItemsAtom,
-  deleteCustomProviderAtom,
   type NewCustomProviderData,
 } from "@/lib/jotai/custom-provider-atoms";
-import {
-  localProviderIdsAtom,
-  localProviderSearchItemsAtom,
-} from "@/lib/jotai/local-provider-atoms";
+import { providerListItemsAtom, type ProviderKind } from "@/lib/jotai/providers-atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 import type { TtsSettings, TtsSplitMode } from "@/lib/settings/types";
 
-import { AddProviderDropdown } from "./add-provider-dropdown";
-import {
-  BuiltInProviderListItem,
-  CustomProviderListItem,
-  LocalProviderListItem,
-} from "./provider-list-item";
+import { AddProviderButton } from "./add-provider-button";
+import { ProviderListItem } from "./provider-list-item";
 import { VirtualizedProviderList } from "./virtualized-provider-list";
+
 export function ProvidersIntro() {
   const { hasDownloadedList, isStartupComplete } = useAtomValue(modelListStatusAtom);
 
@@ -91,115 +81,52 @@ export function ProvidersIntro() {
   );
 }
 
-export function BuiltInProviders() {
-  const [searchQuery, setSearchQuery] = useState("");
-  const normalizedBuiltInQuery = searchQuery.trim().toLowerCase();
+const PROVIDER_FILTERS = [
+  { id: "all", label: "All providers" },
+  { id: "on", label: "Turned on" },
+  { id: "not-set-up", label: "Not set up" },
+  { id: "built-in", label: "Built-in" },
+  { id: "self-hosted", label: "Self-hosted" },
+  { id: "custom", label: "Custom" },
+] as const;
 
-  const filteredBuiltInProviders = useMemo(
-    () =>
-      PROVIDER_REGISTRY.filter(
-        (provider) =>
-          provider.id !== "agent-one" &&
-          provider.label.toLowerCase().includes(normalizedBuiltInQuery),
-      ),
-    [normalizedBuiltInQuery],
-  );
+type ProviderFilter = (typeof PROVIDER_FILTERS)[number]["id"];
 
-  return (
-    <>
-      <SearchInput
-        placeholder="Search built-in providers..."
-        value={searchQuery}
-        onChange={(event) => {
-          setSearchQuery(event.target.value);
-        }}
-      />
-
-      {filteredBuiltInProviders.length > 0 ? (
-        <VirtualizedProviderList
-          items={filteredBuiltInProviders}
-          getKey={(provider) => provider.id}
-          label="Built-in providers"
-          searchQuery={normalizedBuiltInQuery}
-          renderItem={(provider) => (
-            <BuiltInProviderListItem
-              providerId={provider.id}
-              label={provider.label}
-              hasEnvKey={hasEnvKey(provider.id)}
-            />
-          )}
-        />
-      ) : (
-        <p className="text-muted-foreground py-4 text-center text-sm">
-          No built-in providers found.
-        </p>
-      )}
-    </>
-  );
+function matchesProviderFilter(
+  provider: { kind: ProviderKind; isSetUp: boolean; enabled: boolean },
+  filter: ProviderFilter,
+) {
+  switch (filter) {
+    case "all":
+      return true;
+    case "on":
+      return provider.isSetUp && provider.enabled;
+    case "not-set-up":
+      return !provider.isSetUp;
+    default:
+      return provider.kind === filter;
+  }
 }
 
-export function LocalProviders() {
+export function Providers() {
   const [searchQuery, setSearchQuery] = useState("");
-  const localProviderIds = useAtomValue(localProviderIdsAtom);
-  const localProviderSearchItems = useAtomValue(localProviderSearchItemsAtom);
-  const normalizedLocalQuery = searchQuery.trim().toLowerCase();
-
-  const filteredLocalProviderIds = useMemo(() => {
-    if (!normalizedLocalQuery) {
-      return localProviderIds;
-    }
-
-    return localProviderSearchItems
-      .filter((provider) => provider.name.toLowerCase().includes(normalizedLocalQuery))
-      .map((provider) => provider.id);
-  }, [localProviderIds, localProviderSearchItems, normalizedLocalQuery]);
-
-  return (
-    <>
-      <SearchInput
-        placeholder="Search self-hosted providers..."
-        value={searchQuery}
-        onChange={(event) => {
-          setSearchQuery(event.target.value);
-        }}
-      />
-
-      {filteredLocalProviderIds.length > 0 ? (
-        <VirtualizedProviderList
-          items={filteredLocalProviderIds}
-          getKey={(providerId) => providerId}
-          label="Self-hosted providers"
-          searchQuery={normalizedLocalQuery}
-          renderItem={(providerId) => <LocalProviderListItem providerId={providerId} />}
-        />
-      ) : (
-        <p className="text-muted-foreground py-4 text-center text-sm">
-          No self-hosted providers found.
-        </p>
-      )}
-    </>
-  );
-}
-
-export function CustomProviders() {
-  const [searchQuery, setSearchQuery] = useState("");
-  const customProviderIds = useAtomValue(customProviderIdsAtom);
-  const customProviderSearchItems = useAtomValue(customProviderSearchItemsAtom);
+  const [filter, setFilter] = useState<ProviderFilter>("all");
+  const providers = useAtomValue(providerListItemsAtom);
   const addCustomProvider = useSetAtom(addCustomProviderAtom);
-  const deleteCustomProvider = useSetAtom(deleteCustomProviderAtom);
   const setCustomProviderApiKey = useSetAtom(setCustomProviderApiKeyAtom);
-  const deleteCustomProviderApiKey = useSetAtom(deleteCustomProviderApiKeyAtom);
-  const normalizedCustomQuery = searchQuery.trim().toLowerCase();
+  const normalizedQuery = searchQuery.trim().toLowerCase();
 
-  const filteredCustomProviderIds = useMemo(() => {
-    if (!normalizedCustomQuery) {
-      return customProviderIds;
-    }
-
-    return customProviderSearchItems
-      .filter((provider) => provider.name.toLowerCase().includes(normalizedCustomQuery))
-      .map((provider) => provider.id);
-  }, [customProviderIds, customProviderSearchItems, normalizedCustomQuery]);
+  const filteredProviders = useMemo(
+    () =>
+      providers
+        .filter(
+          (provider) =>
+            matchesProviderFilter(provider, filter) &&
+            provider.name.toLowerCase().includes(normalizedQuery),
+        )
+        .sort((left, right) => left.name.localeCompare(right.name)),
+    [filter, normalizedQuery, providers],
+  );
 
   const handleAddProvider = (data: NewCustomProviderData, apiKey: string) => {
     const providerId = addCustomProvider(data);
@@ -209,56 +136,68 @@ export function CustomProviders() {
     }
   };
 
-  const handleDeleteProvider = (providerId: string) => {
-    deleteCustomProvider(providerId);
-    void deleteCustomProviderApiKey(providerId);
-  };
-
   return (
     <>
       <div className="flex gap-2">
-        <SearchInput
-          placeholder="Search custom providers..."
-          value={searchQuery}
-          onChange={(event) => {
-            setSearchQuery(event.target.value);
-          }}
-          containerClassName="flex-1"
-        />
-
-        <AddProviderDropdown onAddProvider={handleAddProvider} />
+        <ButtonGroup className="flex-1">
+          <SearchInput
+            placeholder="Search providers..."
+            aria-label="Search providers"
+            value={searchQuery}
+            onChange={(event) => {
+              setSearchQuery(event.target.value);
+            }}
+            containerClassName="flex-1"
+            className="rounded-r-none"
+          />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="outline"
+                size="icon"
+                className="relative"
+                aria-label={
+                  filter === "all"
+                    ? "Filter providers"
+                    : `Filter: ${PROVIDER_FILTERS.find((item) => item.id === filter)?.label}`
+                }
+              >
+                <IconFilter />
+                {filter !== "all" && (
+                  <span className="bg-primary absolute top-0.5 right-0.5 size-1.5 rounded-full" />
+                )}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-auto min-w-48">
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>Show</DropdownMenuLabel>
+                <DropdownMenuRadioGroup
+                  value={filter}
+                  onValueChange={(value) => setFilter(value as ProviderFilter)}
+                >
+                  {PROVIDER_FILTERS.map((item) => (
+                    <DropdownMenuRadioItem key={item.id} value={item.id}>
+                      {item.label}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </ButtonGroup>
+        <AddProviderButton onAddProvider={handleAddProvider} />
       </div>
 
-      {customProviderIds.length === 0 ? (
-        <Empty className="bg-muted/20 border">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <IconPlugConnected />
-            </EmptyMedia>
-            <EmptyTitle>No custom providers yet</EmptyTitle>
-            <EmptyDescription>
-              Add an OpenAI-compatible provider, then configure its models and metadata here.
-            </EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent>
-            <AddProviderDropdown onAddProvider={handleAddProvider} />
-          </EmptyContent>
-        </Empty>
-      ) : filteredCustomProviderIds.length > 0 ? (
+      {filteredProviders.length > 0 ? (
         <VirtualizedProviderList
-          items={filteredCustomProviderIds}
-          getKey={(providerId) => providerId}
-          label="Custom providers"
-          searchQuery={normalizedCustomQuery}
-          renderItem={(providerId) => (
-            <CustomProviderListItem
-              providerId={providerId}
-              onDelete={() => handleDeleteProvider(providerId)}
-            />
-          )}
+          items={filteredProviders}
+          getKey={(provider) => `${provider.kind}:${provider.id}`}
+          label="Providers"
+          searchQuery={normalizedQuery}
+          renderItem={(provider) => <ProviderListItem kind={provider.kind} id={provider.id} />}
         />
       ) : (
-        <p className="text-muted-foreground py-4 text-center text-sm">No custom providers found.</p>
+        <p className="text-muted-foreground py-4 text-center text-sm">No providers found.</p>
       )}
     </>
   );

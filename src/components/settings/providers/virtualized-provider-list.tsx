@@ -49,7 +49,8 @@ export function VirtualizedProviderList<T>({
             ref={virtualizer.measureElement}
             className={cn(
               "absolute top-0 left-0 w-full",
-              virtualItem.index < items.length - 1 && "border-b",
+              virtualItem.index === 0 && "*:pt-0",
+              virtualItem.index === items.length - 1 && "*:pb-0",
             )}
             style={{ transform: `translateY(${virtualItem.start}px)` }}
           >

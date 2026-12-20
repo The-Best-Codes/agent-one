@@ -3,35 +3,13 @@ import { useAtomValue } from "jotai";
 import { useState } from "react";
 
 import { AuthStatusDisplay } from "@/components/account/auth-status-display";
-import {
-  BuiltInProviders,
-  CustomProviders,
-  LocalProviders,
-} from "@/components/settings/providers/provider-cards";
+import { Providers } from "@/components/settings/providers/provider-cards";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useWebAuth } from "@/contexts/web-auth/web-auth-hooks";
 import { hasEnabledProviderAtom } from "@/lib/jotai/provider-atoms";
 import { cn } from "@/lib/utils";
-
-const PROVIDER_CARDS = [
-  {
-    title: "Built-in",
-    description: "Enable built-in providers and set their API keys.",
-    Content: BuiltInProviders,
-  },
-  {
-    title: "Self-hosted",
-    description: "Use models running on your device or network, like Ollama or LM Studio.",
-    Content: LocalProviders,
-  },
-  {
-    title: "Custom",
-    description: "Add OpenAI-compatible providers and choose which models they expose.",
-    Content: CustomProviders,
-  },
-];
 
 interface AccountStepProps {
   onSignedIn: () => void;
@@ -75,24 +53,22 @@ export function AccountStep({ onSignedIn, onContinueWithoutAccount }: AccountSte
         <div className="flex h-full flex-col gap-4">
           <div className="flex flex-col">
             <h2 className="text-foreground text-2xl font-bold">Configure providers</h2>
-            <p className="text-muted-foreground text-sm">
-              Configure a provider and enable it to continue.
-            </p>
+            <p className="text-muted-foreground text-sm">Set up a provider to continue.</p>
           </div>
 
           <ScrollArea className="min-h-0 flex-1">
             <div className="flex flex-col gap-4 p-px">
-              {PROVIDER_CARDS.map(({ title, description, Content }) => (
-                <Card key={title} size="sm">
-                  <CardHeader>
-                    <CardTitle>{title}</CardTitle>
-                    <CardDescription>{description}</CardDescription>
-                  </CardHeader>
-                  <CardContent className="flex flex-col gap-4">
-                    <Content />
-                  </CardContent>
-                </Card>
-              ))}
+              <Card size="sm">
+                <CardHeader>
+                  <CardTitle>Providers</CardTitle>
+                  <CardDescription>
+                    Set up a provider with your own API key, or use models running on your device.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-4">
+                  <Providers />
+                </CardContent>
+              </Card>
             </div>
           </ScrollArea>
 

@@ -32,9 +32,7 @@ import {
 import { ShortcutList } from "@/components/settings/keyboard-shortcuts";
 import { LongChatsControl } from "@/components/settings/long-chats";
 import {
-  BuiltInProviders,
-  CustomProviders,
-  LocalProviders,
+  Providers,
   ProvidersIntro,
   TtsProviders,
 } from "@/components/settings/providers/provider-cards";
@@ -90,6 +88,19 @@ const usesFallbackPhraseAtom = atom((get) => {
   const { method, fallbackMethod } = get(titleGenerationAtom);
   return method !== "custom" && (method !== "ai" || fallbackMethod !== "custom");
 });
+
+const SELF_HOSTED_PROVIDER_SEARCH_ENTRIES = [
+  { label: "Aperture", keywords: ["tailscale"] },
+  { label: "Lemonade", keywords: [] },
+  { label: "Llama", keywords: ["llama.app", "llama.cpp"] },
+  { label: "LM Studio", keywords: [] },
+  { label: "Mesh LLM", keywords: [] },
+  { label: "Ollama", keywords: [] },
+].map((provider) => ({
+  id: "providers",
+  label: provider.label,
+  keywords: ["provider", "self-hosted", "local", ...provider.keywords],
+}));
 
 export interface SettingsSearchEntry {
   id: string;
@@ -309,6 +320,42 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     ],
   },
   {
+    id: "providers",
+    label: "Providers",
+    intro: ProvidersIntro,
+    cards: [
+      {
+        id: "providers",
+        searchDescription:
+          "Set up the services AgentOne gets models from, including apps on your own device and any OpenAI-compatible provider.",
+        keywords: [
+          "providers",
+          "api key",
+          "models",
+          "built-in",
+          "local",
+          "self-hosted",
+          "offline",
+          "custom",
+          "openai compatible",
+          "base url",
+        ],
+        size: "sm",
+        render: Providers,
+        searchEntries: [
+          ...PROVIDER_REGISTRY.filter((provider) => provider.id !== "agent-one").map(
+            (provider) => ({
+              id: "providers",
+              label: provider.label,
+              keywords: ["provider", "api key"],
+            }),
+          ),
+          ...SELF_HOSTED_PROVIDER_SEARCH_ENTRIES,
+        ],
+      },
+    ],
+  },
+  {
     id: "chats",
     label: "Chats",
     cards: [
@@ -489,74 +536,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
       {
         title: "Extensions",
         items: [{ id: "mcp-parallel-load-limit", key: "MCP_PARALLEL_LOAD_LIMIT" }],
-      },
-    ],
-  },
-  {
-    id: "providers",
-    label: "Providers",
-    intro: ProvidersIntro,
-    cards: [
-      {
-        id: "built-in-providers",
-        title: "Built-in",
-        description:
-          "Enable built-in providers, set keys and headers, and override model metadata when needed.",
-        keywords: ["providers", "api key", "models"],
-        size: "sm",
-        render: BuiltInProviders,
-        searchEntries: PROVIDER_REGISTRY.filter((provider) => provider.id !== "agent-one").map(
-          (provider) => ({
-            id: "built-in-providers",
-            label: provider.label,
-            keywords: ["provider", "api key"],
-          }),
-        ),
-      },
-      {
-        id: "local-providers",
-        title: "Self-hosted",
-        description:
-          "Use providers running on your device or your own network. Their models are found automatically on startup.",
-        keywords: [
-          "providers",
-          "local",
-          "self-hosted",
-          "offline",
-          "aperture",
-          "tailscale",
-          "lemonade",
-          "llama",
-          "llama.app",
-          "lm studio",
-          "mesh llm",
-          "ollama",
-        ],
-        size: "sm",
-        render: LocalProviders,
-      },
-      {
-        id: "custom-providers",
-        title: "Custom",
-        description:
-          "Add OpenAI-compatible providers and configure exactly which models they expose.",
-        keywords: ["providers", "openai compatible", "base url", "api key"],
-        size: "sm",
-        render: CustomProviders,
-      },
-      {
-        id: "tts-providers",
-        title: "Text-to-Speech",
-        description:
-          "Choose which voice service reads assistant replies out loud and adjust how it sounds.",
-        keywords: ["providers", "tts", "voice", "read aloud", "speech"],
-        size: "sm",
-        render: TtsProviders,
-        searchEntries: [SYSTEM_TTS_OPTION, ...TTS_PROVIDER_OPTIONS].map((provider) => ({
-          id: "tts-providers",
-          label: `${provider.label} Text-to-Speech`,
-          keywords: ["tts", "voice"],
-        })),
       },
     ],
   },
@@ -808,6 +787,20 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             control: GlobalSkillsFoldersControl,
           },
         ],
+      },
+      {
+        id: "tts-providers",
+        title: "Text-to-Speech",
+        description:
+          "Choose which voice service reads assistant replies out loud and adjust how it sounds.",
+        keywords: ["providers", "tts", "voice", "read aloud", "speech"],
+        size: "sm",
+        render: TtsProviders,
+        searchEntries: [SYSTEM_TTS_OPTION, ...TTS_PROVIDER_OPTIONS].map((provider) => ({
+          id: "tts-providers",
+          label: `${provider.label} Text-to-Speech`,
+          keywords: ["tts", "voice"],
+        })),
       },
       {
         title: "Streaming",

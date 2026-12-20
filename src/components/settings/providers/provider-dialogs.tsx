@@ -1,7 +1,18 @@
+import { IconArrowRight } from "@tabler/icons-react";
 import { useState } from "react";
 
 import { HttpHeadersEditor } from "@/components/common/key-value-editor";
 import { SecretInput } from "@/components/common/secret-input";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -11,11 +22,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ProviderModelMetadata } from "@/lib/ai/providers/provider-models";
 import type { NewCustomProviderData } from "@/lib/jotai/custom-provider-atoms";
 
+import { SwitchField } from "./provider-dialog";
 import { ProviderModelList } from "./provider-model-list";
 
 interface AddOpenAICompatibleDialogProps {
@@ -29,7 +42,6 @@ interface DeleteProviderDialogProps {
   onOpenChange: (open: boolean) => void;
   providerName: string;
   onConfirm: () => void;
-  onCancel: () => void;
 }
 
 interface ProviderDraftState {
@@ -38,6 +50,7 @@ interface ProviderDraftState {
   apiKey: string;
   headers: Record<string, string>;
   models: ProviderModelMetadata[];
+  discoverModelsOnStartup: boolean;
 }
 
 const EMPTY_PROVIDER_DRAFT: ProviderDraftState = {
@@ -46,7 +59,16 @@ const EMPTY_PROVIDER_DRAFT: ProviderDraftState = {
   apiKey: "",
   headers: {},
   models: [],
+  discoverModelsOnStartup: true,
 };
+
+function getDefaultProviderName(baseUrl: string) {
+  try {
+    return new URL(baseUrl.trim()).hostname || "Custom provider";
+  } catch {
+    return "Custom provider";
+  }
+}
 
 export function AddOpenAICompatibleDialog({
   open,
@@ -54,25 +76,29 @@ export function AddOpenAICompatibleDialog({
   onAdd,
 }: AddOpenAICompatibleDialogProps) {
   const [draft, setDraft] = useState<ProviderDraftState>(EMPTY_PROVIDER_DRAFT);
+  const [tab, setTab] = useState("api");
 
-  const isValid =
-    draft.name.trim() !== "" && draft.baseUrl.trim() !== "" && draft.models.length > 0;
+  const defaultName = getDefaultProviderName(draft.baseUrl);
+  const hasDetails = draft.baseUrl.trim() !== "";
+  const hasModels = draft.models.length > 0;
 
   const resetForm = () => {
     setDraft(EMPTY_PROVIDER_DRAFT);
+    setTab("api");
   };
 
   const handleAdd = () => {
-    if (!isValid) {
+    if (!hasDetails || !hasModels) {
       return;
     }
 
     onAdd(
       {
-        name: draft.name.trim(),
+        name: draft.name.trim() || defaultName,
         baseUrl: draft.baseUrl.trim(),
         headers: draft.headers,
         models: draft.models,
+        discoverModelsOnStartup: draft.discoverModelsOnStartup,
       },
       draft.apiKey.trim(),
     );
@@ -91,98 +117,108 @@ export function AddOpenAICompatibleDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent>
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Add OpenAI Compatible Provider</DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="sr-only">
             Add a custom provider that uses the OpenAI API format.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="-mx-4 max-h-[60vh] overflow-y-auto px-4">
-          <div className="py-4">
-            <FieldGroup>
-              <Field>
-                <FieldLabel htmlFor="provider-name">Name</FieldLabel>
-                <Input
-                  id="provider-name"
-                  placeholder="e.g., My Local LLM"
-                  value={draft.name}
-                  onChange={(event) =>
-                    setDraft((current) => ({
-                      ...current,
-                      name: event.target.value,
-                    }))
-                  }
-                />
-              </Field>
+        <Tabs value={tab} onValueChange={setTab} className="min-h-0">
+          <TabsList variant="line">
+            <TabsTrigger value="api">API</TabsTrigger>
+            <TabsTrigger value="models">Models</TabsTrigger>
+            <TabsTrigger value="settings">Settings</TabsTrigger>
+          </TabsList>
+          <div className="-mx-4 max-h-[60vh] overflow-y-auto px-4 pt-2">
+            <TabsContent value="api">
+              <FieldGroup>
+                <Field>
+                  <FieldLabel htmlFor="provider-base-url">Base URL</FieldLabel>
+                  <Input
+                    id="provider-base-url"
+                    placeholder="e.g., http://localhost:1234/v1"
+                    value={draft.baseUrl}
+                    onChange={(event) =>
+                      setDraft((current) => ({ ...current, baseUrl: event.target.value }))
+                    }
+                  />
+                </Field>
 
-              <Field>
-                <FieldLabel htmlFor="provider-base-url">Base URL</FieldLabel>
-                <Input
-                  id="provider-base-url"
-                  placeholder="e.g., http://localhost:1234/v1"
-                  value={draft.baseUrl}
-                  onChange={(event) =>
-                    setDraft((current) => ({
-                      ...current,
-                      baseUrl: event.target.value,
-                    }))
-                  }
-                />
-              </Field>
-
-              <Field>
-                <FieldLabel htmlFor="provider-api-key">API Key</FieldLabel>
-                <SecretInput
-                  id="provider-api-key"
-                  value={draft.apiKey}
-                  onChange={(apiKey) =>
-                    setDraft((current) => ({
-                      ...current,
-                      apiKey,
-                    }))
-                  }
-                  placeholder="Enter API key if required"
-                />
-              </Field>
-
-              <HttpHeadersEditor
-                id="new-provider"
-                headers={draft.headers}
-                onChange={(headers) =>
-                  setDraft((current) => ({
-                    ...current,
-                    headers,
-                  }))
-                }
-              />
-
+                <Field>
+                  <FieldLabel htmlFor="provider-api-key">API Key</FieldLabel>
+                  <SecretInput
+                    id="provider-api-key"
+                    value={draft.apiKey}
+                    onChange={(apiKey) => setDraft((current) => ({ ...current, apiKey }))}
+                    placeholder="Enter API key if required"
+                  />
+                  <FieldDescription>
+                    Leave this empty if the provider does not need one.
+                  </FieldDescription>
+                </Field>
+              </FieldGroup>
+            </TabsContent>
+            <TabsContent value="models">
               <ProviderModelList
                 models={draft.models}
-                baseUrl={draft.baseUrl.trim()}
+                baseUrl={draft.baseUrl.trim() || undefined}
                 apiKey={draft.apiKey.trim()}
                 headers={draft.headers}
-                emptyTitle="No custom models yet"
-                emptyDescription="Add a model or fetch the provider’s model list, then edit the metadata you want AgentOne to use."
-                onChange={(models) =>
-                  setDraft((current) => ({
-                    ...current,
-                    models,
-                  }))
-                }
+                autoFetchOnMount={!hasModels}
+                emptyDescription="Find the provider's models or add one yourself."
+                onChange={(models) => setDraft((current) => ({ ...current, models }))}
               />
-            </FieldGroup>
+            </TabsContent>
+            <TabsContent value="settings">
+              <FieldGroup>
+                <Field>
+                  <FieldLabel htmlFor="provider-name">Name</FieldLabel>
+                  <Input
+                    id="provider-name"
+                    placeholder={defaultName}
+                    value={draft.name}
+                    onChange={(event) =>
+                      setDraft((current) => ({ ...current, name: event.target.value }))
+                    }
+                  />
+                </Field>
+
+                <SwitchField
+                  id="provider-discover-models"
+                  label="Find new models on startup"
+                  description="Check this provider for new models each time AgentOne opens."
+                  checked={draft.discoverModelsOnStartup}
+                  onCheckedChange={(discoverModelsOnStartup) =>
+                    setDraft((current) => ({ ...current, discoverModelsOnStartup }))
+                  }
+                />
+
+                <HttpHeadersEditor
+                  id="new-provider"
+                  headers={draft.headers}
+                  onChange={(headers) => setDraft((current) => ({ ...current, headers }))}
+                />
+              </FieldGroup>
+            </TabsContent>
           </div>
-        </div>
+        </Tabs>
 
         <DialogFooter>
           <Button variant="outline" onClick={() => handleOpenChange(false)}>
             Cancel
           </Button>
-          <Button onClick={handleAdd} disabled={!isValid}>
-            Add Provider
-          </Button>
+          {hasModels || tab === "models" ? (
+            <Button onClick={handleAdd} disabled={!hasDetails || !hasModels}>
+              Add Provider
+            </Button>
+          ) : (
+            <Button onClick={() => setTab("models")} disabled={!hasDetails}>
+              Add Models
+              <IconArrowRight data-icon="inline-end" />
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -194,27 +230,23 @@ export function DeleteProviderDialog({
   onOpenChange,
   providerName,
   onConfirm,
-  onCancel,
 }: DeleteProviderDialogProps) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Delete Provider</DialogTitle>
-          <DialogDescription>
-            {`Are you sure you want to delete "${providerName}"? This action cannot be undone.`}
-          </DialogDescription>
-        </DialogHeader>
-
-        <DialogFooter>
-          <Button variant="outline" onClick={onCancel}>
-            Cancel
-          </Button>
-          <Button variant="destructive" onClick={onConfirm}>
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent size="sm">
+        <AlertDialogHeader>
+          <AlertDialogTitle>Delete {providerName}?</AlertDialogTitle>
+          <AlertDialogDescription>
+            This removes the provider and its models, and cannot be undone.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" onClick={onConfirm}>
             Delete
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

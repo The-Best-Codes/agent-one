@@ -244,8 +244,9 @@ const ModelList: FC<ModelListProps> = ({
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <InputGroupButton
-                variant={capabilityFilters.length > 0 ? "default" : "ghost"}
+                variant="ghost"
                 size="icon-xs"
+                className="relative"
                 aria-label={
                   capabilityFilters.length > 0
                     ? `Filter models (${capabilityFilters.length} active)`
@@ -253,6 +254,9 @@ const ModelList: FC<ModelListProps> = ({
                 }
               >
                 <IconFilter />
+                {capabilityFilters.length > 0 && (
+                  <span className="bg-primary absolute top-0.5 right-0.5 size-1.5 rounded-full" />
+                )}
               </InputGroupButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-fit max-w-full">

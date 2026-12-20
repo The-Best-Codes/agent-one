@@ -14,6 +14,7 @@ const baseAtom = atomWithStorage<CustomProviderApiKeys>(STORAGE_KEY, {}, keyring
   getOnInit: true,
 });
 
+export const customProviderApiKeysStorageAtom = baseAtom;
 export const customProviderApiKeysAtom = unwrap(baseAtom, (prev) => prev ?? {});
 export const customProviderApiKeysLoadableAtom = loadable(baseAtom);
 
