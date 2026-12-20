@@ -10,6 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useComputerUsePermissions } from "@/hooks/use-computer-use-permissions";
+import { formatList } from "@/lib/intl";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 import { DEFAULT_SETTINGS } from "@/lib/settings/definitions";
 import { getMergedEnabledTools, getMergedToolConfigs } from "@/lib/settings/tools";
@@ -146,7 +147,7 @@ function useMissingComputerUsePermissionsReason() {
     .filter((permission) => !permissions[permission])
     .map((permission) => PERMISSION_NAMES[permission]);
   if (missing.length === 0) return null;
-  return `Allow ${missing.join(" and ")} above first.`;
+  return `Allow ${formatList(missing)} above first.`;
 }
 
 export function ComputerUseToolToggle() {

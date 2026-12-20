@@ -23,6 +23,7 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { calculateChatUsageFromMessages } from "@/lib/ai/chat-usage";
 import { getContextTokens } from "@/lib/ai/compaction";
 import { CHAT_LOADING_DELAY_MS } from "@/lib/constants";
+import { formatPercent } from "@/lib/intl";
 import { sidebarCollapsedAtom } from "@/lib/jotai/device-atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 import { cn } from "@/lib/utils";
@@ -114,7 +115,7 @@ export const ChatUsageStatus = () => {
   const hasUnknownCost = currentUsage.hasUnknownCost;
   const maxTokens = currentModel?.contextWindow;
   const isExceeded = maxTokens !== undefined && totalTokens > maxTokens;
-  const contextUsagePercent = maxTokens ? Math.round((totalTokens / maxTokens) * 100) : null;
+  const contextUsage = maxTokens ? formatPercent(totalTokens / maxTokens) : null;
 
   return (
     <div
@@ -148,9 +149,9 @@ export const ChatUsageStatus = () => {
                             className="hover:bg-accent dark:hover:bg-accent/50 focus-visible:border-ring focus-visible:ring-ring/50 -m-0.5 rounded-full p-0.5 outline-none focus-visible:ring-[3px]"
                             tabIndex={isCollapsed ? -1 : 0}
                             aria-label={
-                              contextUsagePercent === null
+                              contextUsage === null
                                 ? "Context usage"
-                                : `Context usage: ${contextUsagePercent}%`
+                                : `Context usage: ${contextUsage}`
                             }
                           >
                             <CircularProgress
@@ -175,13 +176,13 @@ export const ChatUsageStatus = () => {
                       <PopoverHeader>
                         <PopoverTitle>
                           Context
-                          {contextUsagePercent !== null && ` · ${contextUsagePercent}% used`}
+                          {contextUsage !== null && ` · ${contextUsage} used`}
                         </PopoverTitle>
                         <PopoverDescription>
                           {isAgentOneModel
-                            ? contextUsagePercent === null
+                            ? contextUsage === null
                               ? "The context window size for this model is unavailable."
-                              : `This chat is using ${contextUsagePercent}% of the model's context window.`
+                              : `This chat is using ${contextUsage} of the model's context window.`
                             : maxTokens !== undefined
                               ? `This chat is currently ${totalTokens.toLocaleString()} tokens long. The model you're using supports up to ${maxTokens.toLocaleString()} tokens.`
                               : `This chat is currently ${totalTokens.toLocaleString()} tokens long. The model you're using supports an unknown number of tokens.`}

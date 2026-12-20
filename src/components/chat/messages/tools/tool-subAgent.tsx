@@ -29,6 +29,7 @@ import {
   type SubAgentOutput,
 } from "@/lib/ai/tools/subAgent";
 import { TOOL_CANCELLED_BY_USER_SYMBOL } from "@/lib/constants";
+import { selectPlural, truncateText } from "@/lib/intl";
 import { cn } from "@/lib/utils";
 
 import { ToolErrorAccordion } from "./tool-error-accordion";
@@ -65,7 +66,7 @@ export const MessagePartToolSubAgent = ({ part }: SubAgentToolPartProps) => {
   );
 
   const task = input?.task || "unknown task";
-  const truncatedTask = task.length > 96 ? `${task.slice(0, 96)}...` : task;
+  const truncatedTask = truncateText(task, 96, "...");
   const displayedMessage = liveState?.message ?? getDisplayedMessage(part);
   const isStreaming =
     part.state === "output-available" && (part as { preliminary?: boolean }).preliminary === true;
@@ -91,9 +92,10 @@ export const MessagePartToolSubAgent = ({ part }: SubAgentToolPartProps) => {
         : "Subagent error";
     }
     if (liveState?.status === "waiting-approval") {
-      return pendingApprovals.length === 1
-        ? "Subagent waiting for approval"
-        : "Subagent waiting for approvals";
+      return selectPlural(pendingApprovals.length, {
+        one: "Subagent waiting for approval",
+        other: "Subagent waiting for approvals",
+      });
     }
     if (part.state === "approval-responded" && part.approval?.approved === false) {
       return "Subagent denied";

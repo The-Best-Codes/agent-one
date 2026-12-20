@@ -53,6 +53,7 @@ import {
   TTS_SPLIT_MODE_OPTIONS,
   TTS_SPLIT_PREFETCH_COUNT,
 } from "@/lib/ai/tts";
+import { collator } from "@/lib/intl";
 import { apiKeyAtomFamily } from "@/lib/jotai/api-key-atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 import type { TtsProviderId, TtsSettings, TtsSplitMode } from "@/lib/settings/types";
@@ -65,7 +66,7 @@ const SYSTEM_DEFAULT_VOICE = "__system-default__";
 const noApiKeyAtom = atom("");
 
 const SORTED_TTS_PROVIDER_OPTIONS = [...TTS_PROVIDER_OPTIONS].sort((left, right) =>
-  left.label.localeCompare(right.label),
+  collator.compare(left.label, right.label),
 );
 
 function getTtsLabel(id: TtsOptionId) {
@@ -121,7 +122,8 @@ function useSystemVoices() {
     const rank = (voice: SpeechSynthesisVoice) =>
       voice.lang.toLowerCase().split(/[-_]/)[0] === language ? 0 : 1;
     return [...voices].sort(
-      (a, b) => rank(a) - rank(b) || a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name),
+      (a, b) =>
+        rank(a) - rank(b) || a.lang.localeCompare(b.lang) || collator.compare(a.name, b.name),
     );
   }, [voices]);
 }

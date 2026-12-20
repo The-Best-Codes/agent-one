@@ -56,6 +56,7 @@ import { mcpLogin } from "@/lib/ai/tools/mcp/oauth";
 import { AGENT_ONE_EXTENSIONS_URL } from "@/lib/constants";
 import { getExtensionSourceLabel, getInstalledExtensionMetadata } from "@/lib/extensions/metadata";
 import { extensionLatestVersionsAtom, getExtensionUpdate } from "@/lib/extensions/updates";
+import { formatCount } from "@/lib/intl";
 import type { McpServerConfig } from "@/lib/settings/types";
 
 import { ExtensionIcon } from "./components/extension-icon";
@@ -211,9 +212,10 @@ export default function InstalledRoute() {
         <Alert>
           <IconRefresh />
           <AlertTitle>
-            {updateCount === 1
-              ? "1 extension has an update"
-              : `${updateCount} extensions have updates`}
+            {formatCount(updateCount, {
+              one: "extension has an update",
+              other: "extensions have updates",
+            })}
           </AlertTitle>
           <AlertDescription>Update to get the latest fixes and features.</AlertDescription>
           <AlertAction>

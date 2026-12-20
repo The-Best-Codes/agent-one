@@ -25,6 +25,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { useChatApprovalHandler } from "@/contexts/chat/chat-hooks";
 import { TOOL_CANCELLED_BY_USER_SYMBOL } from "@/lib/constants";
+import { truncateText } from "@/lib/intl";
 import { cn } from "@/lib/utils";
 
 import { ToolErrorAccordion } from "./tool-error-accordion";
@@ -66,7 +67,7 @@ const formatUrl = (url: string) => {
       formattedUrl += urlObj.search;
     }
     if (formattedUrl.length > 50) {
-      formattedUrl = formattedUrl.slice(0, 47) + "...";
+      formattedUrl = truncateText(formattedUrl, 47, "...");
     }
     return formattedUrl;
   } catch {

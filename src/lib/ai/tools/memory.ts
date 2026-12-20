@@ -3,6 +3,7 @@ import { getDefaultStore } from "jotai";
 import { z } from "zod";
 
 import type { ChatToolsContext } from "@/lib/ai/tools/readChat";
+import { selectPlural, truncateText } from "@/lib/intl";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 import { getLogger } from "@/lib/logger";
 import {
@@ -39,7 +40,7 @@ function assertEntriesFit(values: (string | undefined)[]) {
   if (tooLong.length === 0) return;
   throw new Error(
     `Memory entries can be at most ${MAX_MEMORY_ENTRY_CHARS} characters. Nothing was saved. Shorten or split these entries:\n${tooLong
-      .map((value) => `- ${value.slice(0, 80)}… (${value.length} characters)`)
+      .map((value) => `- ${truncateText(value, 80)} (${value.length} characters)`)
       .join("\n")}`,
   );
 }
@@ -53,7 +54,7 @@ function collectEntries(entries: string[] | undefined, single: string | undefine
 function getMemorySummary(entries: string[]) {
   return entries.length === 0
     ? "Memory is empty."
-    : `${entries.length} of ${MAX_MEMORY_ENTRIES} memory entr${entries.length === 1 ? "y" : "ies"} used.`;
+    : `${entries.length} of ${MAX_MEMORY_ENTRIES} ${selectPlural(entries.length, { one: "memory entry", other: "memory entries" })} used.`;
 }
 
 function getMemoryStore(context: ChatToolsContext) {

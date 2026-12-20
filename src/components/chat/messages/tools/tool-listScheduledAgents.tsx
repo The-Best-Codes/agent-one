@@ -20,6 +20,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { useChatApprovalHandler } from "@/contexts/chat/chat-hooks";
 import { TOOL_CANCELLED_BY_USER_SYMBOL } from "@/lib/constants";
+import { formatCount } from "@/lib/intl";
 import { cn } from "@/lib/utils";
 
 import { ToolErrorAccordion } from "./tool-error-accordion";
@@ -158,7 +159,7 @@ export const MessagePartToolListScheduledAgents = ({ part }: { part: ToolUIPart 
               className="justify-start gap-1 p-0 font-bold hover:no-underline"
             >
               <span className="max-w-2xl truncate tabular-nums">
-                {`Listed ${agents.length} scheduled agent${agents.length === 1 ? "" : "s"}`}
+                {`Listed ${formatCount(agents.length, { one: "scheduled agent", other: "scheduled agents" })}`}
               </span>
             </AccordionTrigger>
             <AccordionContent className="p-0 pt-2">

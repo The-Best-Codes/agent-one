@@ -18,6 +18,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { useChatApprovalHandler } from "@/contexts/chat/chat-hooks";
 import { TOOL_CANCELLED_BY_USER_SYMBOL } from "@/lib/constants";
+import { formatCount } from "@/lib/intl";
 import { cn } from "@/lib/utils";
 
 import { ToolErrorAccordion } from "./tool-error-accordion";
@@ -90,16 +91,12 @@ function getCompletedLabel(output: MemoryToolOutput) {
   switch (output.action) {
     case "add":
       return output.added?.length
-        ? output.added.length === 1
-          ? `Saved ${output.added.length} memory entry`
-          : `Saved ${output.added.length} memory entries`
+        ? `Saved ${formatCount(output.added.length, { one: "memory entry", other: "memory entries" })}`
         : "Memory unchanged";
 
     case "remove":
       return output.removed?.length
-        ? output.removed.length === 1
-          ? `Removed ${output.removed.length} memory entry`
-          : `Removed ${output.removed.length} memory entries`
+        ? `Removed ${formatCount(output.removed.length, { one: "memory entry", other: "memory entries" })}`
         : "Memory unchanged";
 
     case "replace":

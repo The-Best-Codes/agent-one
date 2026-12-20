@@ -4,6 +4,7 @@ import { generateId } from "ai";
 import { atom, getDefaultStore } from "jotai";
 
 import { resolvePath } from "@/lib/ai/tools/utils/path";
+import { collator } from "@/lib/intl";
 import { globalAgentsFilesAtom, projectOrderAtom } from "@/lib/jotai/device-atoms";
 import { getLogger } from "@/lib/logger";
 import { type Project, projectStorage } from "@/lib/storage/project-storage";
@@ -26,9 +27,7 @@ function sortProjects(projects: Project[]): Project[] {
   };
   return [...projects].sort(
     (a, b) =>
-      rank(a.id) - rank(b.id) ||
-      a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) ||
-      a.id.localeCompare(b.id),
+      rank(a.id) - rank(b.id) || collator.compare(a.name, b.name) || a.id.localeCompare(b.id),
   );
 }
 

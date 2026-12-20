@@ -15,6 +15,7 @@ import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import type { Tool, ToolSet } from "ai";
 import { getDefaultStore } from "jotai";
 
+import { truncateText } from "@/lib/intl";
 import { mcpAuthStatesAtom } from "@/lib/jotai/mcp-atoms";
 import { getLogger } from "@/lib/logger";
 import { spawnCommand, type RunCommandHandle } from "@/lib/run-command";
@@ -255,10 +256,7 @@ class TauriHttpMCPTransport implements MCPTransport {
         throw new UnauthorizedError();
       }
       const errorText = await response.text();
-      const truncatedErrorText =
-        errorText.length > MAX_HTTP_ERROR_BODY_LENGTH
-          ? `${errorText.slice(0, MAX_HTTP_ERROR_BODY_LENGTH)}…`
-          : errorText;
+      const truncatedErrorText = truncateText(errorText, MAX_HTTP_ERROR_BODY_LENGTH);
       throw new Error(
         `HTTP error ${response.status}: ${response.statusText} - ${truncatedErrorText}`,
       );

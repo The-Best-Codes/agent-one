@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { usePersistence } from "@/contexts/persistence/persistence-hooks";
+import { formatCount } from "@/lib/intl";
 import { getLogger } from "@/lib/logger";
 
 const logger = getLogger(import.meta.url);
@@ -50,12 +51,10 @@ export const ExportChatsDialog = ({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            {chatCount === 1 ? `Export ${chatCount} chat` : `Export ${chatCount} chats`}
+            {`Export ${formatCount(chatCount, { one: "chat", other: "chats" })}`}
           </DialogTitle>
           <DialogDescription>
-            {chatCount === 1
-              ? `Export ${chatCount} selected chat as a single JSON file.`
-              : `Export ${chatCount} selected chats as a single JSON file.`}
+            {`Export ${formatCount(chatCount, { one: "selected chat", other: "selected chats" })} as a single JSON file.`}
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-2">

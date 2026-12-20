@@ -61,6 +61,7 @@ import {
   mergeDiscoveredModels,
   type ProviderModelMetadata,
 } from "@/lib/ai/providers/provider-models";
+import { collator } from "@/lib/intl";
 import { getLogger } from "@/lib/logger";
 
 const logger = getLogger(import.meta.url);
@@ -693,7 +694,7 @@ export function ProviderModelList({
     }
 
     return merged.sort((left, right) =>
-      getProviderModelName(left.model).localeCompare(getProviderModelName(right.model)),
+      collator.compare(getProviderModelName(left.model), getProviderModelName(right.model)),
     );
   }, [builtInModelIds, builtInModels, models]);
 

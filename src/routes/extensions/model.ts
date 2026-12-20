@@ -1,5 +1,6 @@
 import { atom } from "jotai";
 
+import { formatCount } from "@/lib/intl";
 import type { McpAuthState, McpServerLoadState } from "@/lib/jotai/mcp-atoms";
 import type { McpServerType } from "@/lib/settings/types";
 
@@ -37,9 +38,7 @@ export function getServerStatus(
       description:
         state.toolCount === 0
           ? "No tools available"
-          : state.toolCount === 1
-            ? "1 tool available"
-            : `${state.toolCount} tools available`,
+          : `${formatCount(state.toolCount, { one: "tool", other: "tools" })} available`,
     };
   }
   if (state?.status === "error") {

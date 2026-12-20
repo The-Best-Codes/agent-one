@@ -19,6 +19,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { useChatApprovalHandler } from "@/contexts/chat/chat-hooks";
 import { TOOL_CANCELLED_BY_USER_SYMBOL } from "@/lib/constants";
+import { formatCount } from "@/lib/intl";
 import { cn } from "@/lib/utils";
 
 import { ToolErrorAccordion } from "./tool-error-accordion";
@@ -167,8 +168,8 @@ export const MessagePartToolSearchChats = ({ part }: { part: ToolUIPart }) => {
             >
               <span className="max-w-2xl truncate tabular-nums">
                 {query
-                  ? `Found ${results.length} chat${results.length === 1 ? "" : "s"} for "${query}"`
-                  : `Listed ${results.length} recent chat${results.length === 1 ? "" : "s"}`}
+                  ? `Found ${formatCount(results.length, { one: "chat", other: "chats" })} for "${query}"`
+                  : `Listed ${formatCount(results.length, { one: "recent chat", other: "recent chats" })}`}
               </span>
             </AccordionTrigger>
             <AccordionContent className="p-0 pt-2">

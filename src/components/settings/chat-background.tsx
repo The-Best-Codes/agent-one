@@ -29,6 +29,7 @@ import {
   cssImageUrl,
   resolveChatBackgroundAssetUrl,
 } from "@/lib/chat-backgrounds";
+import { formatPercent } from "@/lib/intl";
 import { appearanceAtoms, updateChatBackgroundLibraryAtom } from "@/lib/jotai/appearance-atoms";
 import { getLogger } from "@/lib/logger";
 import { DEFAULT_SETTINGS } from "@/lib/settings/definitions";
@@ -358,12 +359,12 @@ export function ChatBackgroundPicker() {
 const ChatBackgroundSlider = ({
   label,
   field,
-  suffix,
+  unit,
   ...props
 }: {
   label: string;
   field: (typeof EFFECT_KEYS)[number];
-  suffix: string;
+  unit: "percent" | "px";
 } & Omit<
   ComponentProps<typeof Slider>,
   "defaultValue" | "value" | "onValueChange" | "onValueCommit"
@@ -374,8 +375,7 @@ const ChatBackgroundSlider = ({
   return (
     <div className="flex flex-col gap-1.5">
       <Label className="text-xs tabular-nums">
-        {label}: {value}
-        {suffix}
+        {label}: {unit === "percent" ? formatPercent(value / 100) : `${value}px`}
       </Label>
       <Slider
         value={[value]}
@@ -418,16 +418,30 @@ function ChatBackgroundAdjustments() {
         </Button>
       </div>
       <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
-        <ChatBackgroundSlider label="Opacity" field="tint" suffix="%" min={0} max={70} step={5} />
-        <ChatBackgroundSlider label="Blur" field="blur" suffix="px" min={0} max={20} step={1} />
-        <ChatBackgroundSlider label="Dim" field="dim" suffix="%" min={0} max={70} step={5} />
-        <ChatBackgroundSlider label="Zoom" field="zoom" suffix="%" min={100} max={200} step={5} />
-        <ChatBackgroundSlider label="X" field="x" suffix="%" min={0} max={100} step={1} />
-        <ChatBackgroundSlider label="Y" field="y" suffix="%" min={0} max={100} step={1} />
+        <ChatBackgroundSlider
+          label="Opacity"
+          field="tint"
+          unit="percent"
+          min={0}
+          max={70}
+          step={5}
+        />
+        <ChatBackgroundSlider label="Blur" field="blur" unit="px" min={0} max={20} step={1} />
+        <ChatBackgroundSlider label="Dim" field="dim" unit="percent" min={0} max={70} step={5} />
+        <ChatBackgroundSlider
+          label="Zoom"
+          field="zoom"
+          unit="percent"
+          min={100}
+          max={200}
+          step={5}
+        />
+        <ChatBackgroundSlider label="X" field="x" unit="percent" min={0} max={100} step={1} />
+        <ChatBackgroundSlider label="Y" field="y" unit="percent" min={0} max={100} step={1} />
         <ChatBackgroundSlider
           label="Chat shade"
           field="backgroundShade"
-          suffix="%"
+          unit="percent"
           min={0}
           max={100}
           step={5}

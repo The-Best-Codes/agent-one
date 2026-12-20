@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { usePersistence } from "@/contexts/persistence/persistence-hooks";
+import { formatCount } from "@/lib/intl";
 
 interface DeleteChatsDialogProps {
   isOpen: boolean;
@@ -41,12 +42,10 @@ export const DeleteChatsDialog = ({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            {chatCount === 1 ? `Delete ${chatCount} chat` : `Delete ${chatCount} chats`}
+            {`Delete ${formatCount(chatCount, { one: "chat", other: "chats" })}`}
           </DialogTitle>
           <DialogDescription>
-            {chatCount === 1
-              ? `Are you sure you want to delete ${chatCount} chat? This action cannot be undone.`
-              : `Are you sure you want to delete ${chatCount} chats? This action cannot be undone.`}
+            {`Are you sure you want to delete ${formatCount(chatCount, { one: "chat", other: "chats" })}? This action cannot be undone.`}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

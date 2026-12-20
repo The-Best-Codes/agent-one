@@ -1,6 +1,7 @@
 import { IconKey, IconToggleRight, IconWorld, type Icon } from "@tabler/icons-react";
 
 import type { ModelListData } from "@/lib/ai/models/model-list";
+import { formatCount } from "@/lib/intl";
 
 export interface ProviderGuideStep {
   icon: Icon;
@@ -75,7 +76,7 @@ export function getBuiltInProviderGuide(label: string, info: DirectoryProviderIn
         icon: IconToggleRight,
         text:
           info.modelCount > 0
-            ? `Turn on ${label} to use its ${info.modelCount} ${info.modelCount === 1 ? "model" : "models"}.`
+            ? `Turn on ${label} to use its ${formatCount(info.modelCount, { one: "model", other: "models" })}.`
             : `Turn on ${label} to use its models.`,
       },
     ],

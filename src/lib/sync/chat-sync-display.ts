@@ -7,7 +7,7 @@ import {
   type Icon,
 } from "@tabler/icons-react";
 
-import { formatRelativeTime } from "@/lib/format-relative-time";
+import { formatRelativeTime } from "@/lib/intl";
 import type { ChatSyncDevice, ChatSyncInfo, ChatSyncState } from "@/lib/sync/chat-sync-manager";
 
 export const CHAT_SYNC_STATE_LABELS: Record<ChatSyncState, { label: string; icon: Icon }> = {

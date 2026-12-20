@@ -41,6 +41,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useBack } from "@/hooks/use-back";
+import { includesText } from "@/lib/intl";
 import { getLogger } from "@/lib/logger";
 import {
   createScheduledAgent,
@@ -291,7 +292,7 @@ export default function ScheduledAgentsRoute() {
   }, []);
 
   const filtered = agents.filter((agent) =>
-    `${agent.title} ${agent.schedule} ${agent.prompt}`.toLowerCase().includes(query.toLowerCase()),
+    includesText(`${agent.title} ${agent.schedule} ${agent.prompt}`, query),
   );
 
   const openCreateDialog = () => {

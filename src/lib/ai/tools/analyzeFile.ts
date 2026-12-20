@@ -5,10 +5,10 @@ import { z } from "zod";
 import { getAgentOneRequestHeaders } from "@/lib/ai/providers/agent-one-headers";
 import { type FileKind, getFileKind, getMediaType, isTextContent } from "@/lib/attachments";
 import { getFileName } from "@/lib/file-icons";
-import formatBytes from "@/lib/format-bytes";
+import { formatBytes } from "@/lib/intl";
 
 const VIEW_TIMEOUT_MS = 120_000;
-const MAX_FILE_BYTES = 500 * 1024 * 1024;
+const MAX_FILE_BYTES = 500_000_000;
 const MISSING_FILE_RETRIES = 3;
 const MISSING_FILE_RETRY_MS = 1000;
 

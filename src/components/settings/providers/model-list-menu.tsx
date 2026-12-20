@@ -14,7 +14,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { useRefreshModelList } from "@/hooks/use-refresh-model-list";
 import { modelListStatusAtom } from "@/lib/ai/models/model-list";
-import { formatRelativeTime } from "@/lib/format-relative-time";
+import { formatRelativeTime } from "@/lib/intl";
 
 export function ModelListMenu() {
   const [open, setOpen] = useState(false);

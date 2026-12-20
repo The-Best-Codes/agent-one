@@ -52,6 +52,7 @@ import {
 } from "@/hooks/ai/use-model-catalog";
 import { modelListStatusAtom } from "@/lib/ai/models/model-list";
 import { CHAT_LOADING_DELAY_MS } from "@/lib/constants";
+import { formatList } from "@/lib/intl";
 import { hideAgentOneModelsAtom } from "@/lib/jotai/device-atoms";
 import { hasEnabledProviderAtom } from "@/lib/jotai/provider-atoms";
 import { cn } from "@/lib/utils";
@@ -363,6 +364,9 @@ const ModelList: FC<ModelListProps> = ({
                   const supportedCapabilities = MODEL_CAPABILITIES.filter((capability) =>
                     capability.supports(model),
                   );
+                  const capabilitiesLabel = `Supports ${formatList(
+                    supportedCapabilities.map((capability) => capability.label.toLowerCase()),
+                  )}`;
                   return (
                     <CommandItem
                       key={virtualItem.key}
@@ -395,12 +399,8 @@ const ModelList: FC<ModelListProps> = ({
                         {supportedCapabilities.length > 0 && (
                           <div
                             className="text-muted-foreground flex shrink-0 items-center gap-0"
-                            title={`Supports ${supportedCapabilities
-                              .map((capability) => capability.label.toLowerCase())
-                              .join(", ")}`}
-                            aria-label={`Supports ${supportedCapabilities
-                              .map((capability) => capability.label.toLowerCase())
-                              .join(", ")}`}
+                            title={capabilitiesLabel}
+                            aria-label={capabilitiesLabel}
                           >
                             {supportedCapabilities.map((capability) => {
                               const CapabilityIcon = capability.icon;

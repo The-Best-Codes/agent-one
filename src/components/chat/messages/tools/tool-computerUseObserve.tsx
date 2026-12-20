@@ -13,6 +13,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useChatApprovalHandler } from "@/contexts/chat/chat-hooks";
 import type { ComputerUseObserveOutput } from "@/lib/ai/tools/computerUseObserve";
 import { TOOL_CANCELLED_BY_USER_SYMBOL } from "@/lib/constants";
+import { formatCount } from "@/lib/intl";
 import { cn } from "@/lib/utils";
 
 import { ToolErrorAccordion } from "./tool-error-accordion";
@@ -112,11 +113,11 @@ function ObserveDetails({ output }: { output: ComputerUseObserveOutput }) {
 function summarize(output: ComputerUseObserveOutput, fallback: string) {
   switch (output.kind) {
     case "running":
-      return `Listed ${output.apps.length} open app${output.apps.length === 1 ? "" : "s"}`;
+      return `Listed ${formatCount(output.apps.length, { one: "open app", other: "open apps" })}`;
     case "installed":
       return output.query
-        ? `Found ${output.total} installed app${output.total === 1 ? "" : "s"} matching "${output.query}"`
-        : `Listed ${output.total} installed app${output.total === 1 ? "" : "s"}`;
+        ? `Found ${formatCount(output.total, { one: "installed app", other: "installed apps" })} matching "${output.query}"`
+        : `Listed ${formatCount(output.total, { one: "installed app", other: "installed apps" })}`;
     case "state":
       return `Looked at ${output.state.app || fallback}${output.state.screenshot ? " and took a screenshot" : ""}`;
   }

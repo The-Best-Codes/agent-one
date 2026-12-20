@@ -44,6 +44,7 @@ import {
   type ToolSearchMode,
 } from "@/hooks/ai/use-model-catalog";
 import { getInstalledExtensionMetadata } from "@/lib/extensions/metadata";
+import { includesText } from "@/lib/intl";
 import { mcpServersAtom } from "@/lib/jotai/mcp-atoms";
 import { ExtensionIcon } from "@/routes/extensions/components/extension-icon";
 
@@ -77,9 +78,9 @@ const ExtensionsSubmenuContent = () => {
         }),
     [servers],
   );
-  const search = query.trim().toLowerCase();
+  const search = query.trim();
   const visibleExtensions = search
-    ? extensions.filter((extension) => extension.name.toLowerCase().includes(search))
+    ? extensions.filter((extension) => includesText(extension.name, search))
     : extensions;
 
   const toggleExtension = (id: string, enabled: boolean) => {

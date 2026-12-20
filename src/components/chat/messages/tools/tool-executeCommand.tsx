@@ -35,6 +35,7 @@ import {
   type ExecuteCommandOutput,
 } from "@/lib/ai/tools/executeCommand";
 import { TOOL_CANCELLED_BY_USER_SYMBOL } from "@/lib/constants";
+import { truncateText } from "@/lib/intl";
 import { cn } from "@/lib/utils";
 
 import { ToolErrorAccordion } from "./tool-error-accordion";
@@ -209,7 +210,7 @@ export const MessagePartToolExecuteCommand = ({ part }: ExecuteCommandToolPartPr
     showLongRunningStop && liveState?.status === "running" && !liveState?.skipRequested;
 
   const command = input?.command || "unknown command";
-  const truncatedCommand = command.length > 80 ? command.slice(0, 80) + "…" : command;
+  const truncatedCommand = truncateText(command, 80);
   const actionLabel =
     typeof input?.actionLabel === "string" && input.actionLabel.trim()
       ? input.actionLabel.trim()

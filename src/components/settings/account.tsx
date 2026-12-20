@@ -66,6 +66,7 @@ import {
   AGENT_ONE_DASHBOARD_URL,
   AGENT_ONE_UPGRADE_URL,
 } from "@/lib/constants";
+import { formatNumber, formatPercent } from "@/lib/intl";
 import { globalAgentsFilesAtom, globalSkillsFoldersAtom } from "@/lib/jotai/device-atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 import {
@@ -83,10 +84,6 @@ import { settingsSyncManager } from "@/lib/sync/settings-sync-manager";
 import { SettingsTarget } from "./settings-target";
 import { ToolSettingControl } from "./tools/tool-controls";
 import { TOOL_SETS } from "./tools/tools-metadata";
-
-function formatNumber(value: number) {
-  return new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(value);
-}
 
 function formatDate(date: string) {
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(date));
@@ -245,8 +242,8 @@ export function AccountStatus() {
                     <span>Monthly credits used</span>
                     <span className="text-muted-foreground ml-auto">
                       {usageSummary.credited > 0
-                        ? `${formatNumber((usageSummary.consumed / usageSummary.credited) * 100)}%`
-                        : "0%"}
+                        ? formatPercent(usageSummary.consumed / usageSummary.credited)
+                        : formatPercent(0)}
                     </span>
                   </FieldLabel>
                   <Progress

@@ -18,6 +18,7 @@ import {
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { formatMilliseconds } from "@/lib/intl";
 import { type SettingAtom, settingAtoms } from "@/lib/jotai/settings-atoms";
 import { DEFAULT_SETTINGS, SETTINGS, type SettingKey } from "@/lib/settings/definitions";
 import { cn } from "@/lib/utils";
@@ -115,7 +116,9 @@ export function SliderLabel({ settingKey, label }: { settingKey: SettingKey; lab
   const [value] = useSetting(settingKey);
   const definition = SETTINGS[settingKey];
 
-  return `${label ?? definition.label}: ${String(value)}${"unit" in definition ? definition.unit : ""}`;
+  const unit = "unit" in definition ? definition.unit : "";
+  const formatted = unit === "ms" ? formatMilliseconds(Number(value)) : `${String(value)}${unit}`;
+  return `${label ?? definition.label}: ${formatted}`;
 }
 
 type NumberInputProps = Omit<

@@ -18,6 +18,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { useRefreshModelList } from "@/hooks/use-refresh-model-list";
 import { modelListStatusAtom } from "@/lib/ai/models/model-list";
+import { collator, includesText } from "@/lib/intl";
 import { setCustomProviderApiKeyAtom } from "@/lib/jotai/custom-provider-api-key-atoms";
 import {
   addCustomProviderAtom,
@@ -101,10 +102,9 @@ export function Providers() {
       providers
         .filter(
           (provider) =>
-            matchesProviderFilter(provider, filter) &&
-            provider.name.toLowerCase().includes(normalizedQuery),
+            matchesProviderFilter(provider, filter) && includesText(provider.name, normalizedQuery),
         )
-        .sort((left, right) => left.name.localeCompare(right.name)),
+        .sort((left, right) => collator.compare(left.name, right.name)),
     [filter, normalizedQuery, providers],
   );
 

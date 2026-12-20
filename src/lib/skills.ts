@@ -5,6 +5,7 @@ import { VFile } from "vfile";
 import { matter } from "vfile-matter";
 
 import { resolvePath } from "@/lib/ai/tools/utils/path";
+import { collator } from "@/lib/intl";
 import { globalSkillsFoldersAtom } from "@/lib/jotai/device-atoms";
 import { getLogger } from "@/lib/logger";
 import type { Project } from "@/lib/storage/project-storage";
@@ -85,5 +86,5 @@ export async function loadSkills(project: Project | undefined): Promise<Skill[]>
   );
   const skills = new Map<string, Skill>();
   for (const skill of folders.flat()) skills.set(skill.name, skill);
-  return [...skills.values()].sort((a, b) => a.name.localeCompare(b.name));
+  return [...skills.values()].sort((a, b) => collator.compare(a.name, b.name));
 }
