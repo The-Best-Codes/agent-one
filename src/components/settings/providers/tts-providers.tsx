@@ -643,7 +643,7 @@ function TtsAdvancedDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Advanced Text-to-Speech</DialogTitle>
+          <DialogTitle>Advanced Text-to-Speech Settings</DialogTitle>
           <DialogDescription>Applies to every voice service.</DialogDescription>
         </DialogHeader>
         <FieldGroup>
