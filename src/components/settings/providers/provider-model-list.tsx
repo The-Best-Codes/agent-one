@@ -357,7 +357,7 @@ function ModelConfigDialog({ model, open, onOpenChange, onChange }: ModelConfigD
       return;
     }
 
-    onChange(draft);
+    onChange({ ...draft, name: draft.name?.trim() || undefined });
     onOpenChange(false);
   };
 
@@ -377,7 +377,7 @@ function ModelConfigDialog({ model, open, onOpenChange, onChange }: ModelConfigD
               onChange={(event) =>
                 setDraft({
                   ...draft,
-                  name: event.target.value.trim() || undefined,
+                  name: event.target.value,
                 })
               }
               placeholder="Optional label shown in the model picker"
