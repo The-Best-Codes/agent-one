@@ -57,6 +57,7 @@ import { Switch } from "@/components/ui/switch";
 import { fetchProviderModelMetadata } from "@/lib/ai/providers/custom-provider-factory";
 import {
   getProviderModelName,
+  haveModelsChanged,
   mergeDiscoveredModels,
   type ProviderModelMetadata,
 } from "@/lib/ai/providers/provider-models";
@@ -770,10 +771,7 @@ export function ProviderModelList({
         : models;
       const nextModels = mergeDiscoveredModels(keptModels, response, builtInModelIds);
 
-      if (
-        nextModels.length !== models.length ||
-        nextModels.some((model, index) => model !== models[index])
-      ) {
+      if (haveModelsChanged(models, nextModels)) {
         onChange(nextModels);
       }
 

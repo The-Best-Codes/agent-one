@@ -231,8 +231,17 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
           {
             id: "sync-api-keys",
             label: "API keys and providers",
-            description: "Encrypted with a passphrase only you know.",
-            keywords: ["sync", "api key", "provider", "encrypted", "passphrase", "recovery key"],
+            description:
+              "Encrypted with a passphrase only you know. Self-hosted providers stay on each device.",
+            keywords: [
+              "sync",
+              "api key",
+              "provider",
+              "encrypted",
+              "passphrase",
+              "recovery key",
+              "self-hosted",
+            ],
             layout: "row",
             control: EncryptedSyncControl,
           },

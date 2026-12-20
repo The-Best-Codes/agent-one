@@ -100,12 +100,7 @@ export function McpServerConfigForm({
           </Field>
           {stdioSupplement}
           {showTransportEditors ? (
-            <EnvVarsEditor
-              id={idPrefix}
-              env={values.env}
-              onChange={(env) => onChange({ env })}
-              labelClassName="text-sm"
-            />
+            <EnvVarsEditor id={idPrefix} env={values.env} onChange={(env) => onChange({ env })} />
           ) : null}
         </>
       ) : (
@@ -124,7 +119,6 @@ export function McpServerConfigForm({
               id={idPrefix}
               headers={values.headers}
               onChange={(headers) => onChange({ headers })}
-              labelClassName="text-sm"
             />
           ) : null}
           {httpSupplement}

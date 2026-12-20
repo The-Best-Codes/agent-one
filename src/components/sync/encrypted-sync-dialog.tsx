@@ -255,7 +255,8 @@ const CreateStep = ({
         <DialogTitle>Create a sync passphrase</DialogTitle>
         <DialogDescription>
           Everything is encrypted with this passphrase before it leaves this device. AgentOne can't
-          read it or reset the passphrase for you.
+          read it or reset the passphrase for you. Self-hosted providers, including their API keys,
+          aren't synced.
         </DialogDescription>
       </DialogHeader>
       <FieldGroup>

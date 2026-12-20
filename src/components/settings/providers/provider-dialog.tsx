@@ -153,7 +153,7 @@ function ProviderApiFields({
             <FieldDescription>
               Using the key from an environment variable. Enter one here to override it.
             </FieldDescription>
-          ) : state.kind === "custom" ? (
+          ) : state.kind !== "built-in" ? (
             <FieldDescription>Leave this empty if the provider does not need one.</FieldDescription>
           ) : null}
         </Field>
@@ -280,7 +280,7 @@ function ProviderDialogBody({
           <TabsTrigger value="models">Models</TabsTrigger>
           <TabsTrigger value="settings">Settings</TabsTrigger>
         </TabsList>
-        <div className="-mx-4 max-h-[60vh] overflow-y-auto px-4 pt-2">
+        <div className="-mx-4 max-h-[60vh] overflow-y-auto px-4 pt-2 pb-1">
           <TabsContent value="api">
             <ProviderApiFields
               state={state}

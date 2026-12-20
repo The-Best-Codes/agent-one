@@ -134,7 +134,7 @@ export function SettingsSections() {
         {section.label}
       </h2>
       {section.intro && (
-        <SettingsTarget id={`setting-${section.id}-intro`}>
+        <SettingsTarget id={`setting-${section.id}-intro`} className="empty:hidden">
           <section.intro />
         </SettingsTarget>
       )}

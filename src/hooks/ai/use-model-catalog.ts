@@ -33,6 +33,7 @@ import {
   normalizedCustomProvidersAtom,
 } from "@/lib/jotai/custom-provider-atoms";
 import { hideAgentOneModelsAtom } from "@/lib/jotai/device-atoms";
+import { localProviderApiKeysAtom } from "@/lib/jotai/local-provider-api-key-atoms";
 import { type LocalProvider, normalizedLocalProvidersAtom } from "@/lib/jotai/local-provider-atoms";
 import {
   providerEnabledAtomFamily,
@@ -249,8 +250,8 @@ function mapCustomProviderModels(provider: CustomProvider, apiKey: string): Mode
   return mapProviderModels("custom", provider, (modelId) => getInstance().languageModel(modelId));
 }
 
-function mapLocalProviderModels(provider: LocalProvider): ModelLists {
-  const getInstance = lazy(() => createLocalProvider(provider));
+function mapLocalProviderModels(provider: LocalProvider, apiKey: string): ModelLists {
+  const getInstance = lazy(() => createLocalProvider(provider, apiKey));
   return mapProviderModels("local", provider, (modelId) => getInstance().languageModel(modelId));
 }
 
@@ -288,12 +289,13 @@ const directoryProviderModelsAtomFamily = atomFamily((providerId: ProviderId) =>
 
 const availableModelListsAtom = atom((get): ModelLists => {
   const customProviderApiKeys = get(customProviderApiKeysAtom);
+  const localProviderApiKeys = get(localProviderApiKeysAtom);
 
   const lists = [
     ...PROVIDER_REGISTRY.map((provider) => get(directoryProviderModelsAtomFamily(provider.id))),
     ...get(normalizedLocalProvidersAtom)
       .filter((provider) => provider.enabled)
-      .map((provider) => mapLocalProviderModels(provider)),
+      .map((provider) => mapLocalProviderModels(provider, localProviderApiKeys[provider.id] ?? "")),
     ...get(normalizedCustomProvidersAtom)
       .filter((provider) => provider.enabled)
       .map((provider) =>

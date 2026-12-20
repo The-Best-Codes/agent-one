@@ -7,11 +7,11 @@ import {
   getBuiltInModelListUrl,
   getBuiltInProviderGuide,
   getDirectoryProviderInfo,
-  SELF_HOSTED_PROVIDER_GUIDES,
   type ProviderGuide,
 } from "@/lib/ai/providers/provider-info";
 import {
   getBuiltInProviderModels,
+  haveModelsChanged,
   mergeDiscoveredModels,
   type ProviderModelMetadata,
 } from "@/lib/ai/providers/provider-models";
@@ -34,6 +34,11 @@ import {
   updateCustomProviderAtom,
 } from "@/lib/jotai/custom-provider-atoms";
 import { providerSetupDismissedAtom } from "@/lib/jotai/device-atoms";
+import {
+  getLocalProviderApiKeyAtom,
+  localProviderApiKeysStorageAtom,
+  setLocalProviderApiKeyAtom,
+} from "@/lib/jotai/local-provider-api-key-atoms";
 import {
   getLocalProviderAtom,
   normalizedLocalProvidersAtom,
@@ -82,7 +87,7 @@ export interface ProviderUpdates {
 const DEFAULT_DISCOVER_MODELS_ON_STARTUP: Record<ProviderKind, boolean> = {
   "built-in": false,
   "self-hosted": true,
-  custom: true,
+  custom: false,
 };
 
 const EMPTY_MODELS: ProviderModelMetadata[] = [];
@@ -175,9 +180,8 @@ const providerStateAtomFamily = atomFamily((key: string) =>
       headers: provider.headers,
       models: provider.models,
       builtInModels: EMPTY_MODELS,
-      usesApiKey: kind === "custom",
+      usesApiKey: true,
       hasEnvKey: false,
-      guide: kind === "self-hosted" ? SELF_HOSTED_PROVIDER_GUIDES[id] : undefined,
     };
   }),
 );
@@ -186,14 +190,12 @@ export function getProviderStateAtom(ref: ProviderRef) {
   return providerStateAtomFamily(toKey(ref));
 }
 
-const emptyApiKeyAtom = atom("");
-
 export function getProviderApiKeyAtom({ kind, id }: ProviderRef): Atom<string> {
   if (kind === "built-in") {
     return getApiKeyAtom(id as ProviderId);
   }
 
-  return kind === "custom" ? getCustomProviderApiKeyAtom(id) : emptyApiKeyAtom;
+  return kind === "custom" ? getCustomProviderApiKeyAtom(id) : getLocalProviderApiKeyAtom(id);
 }
 
 export const updateProviderAtom = atom(
@@ -234,6 +236,8 @@ export const setProviderApiKeyAtom = atom(
       await set(getApiKeyAtom(id as ProviderId), apiKey);
     } else if (kind === "custom") {
       await set(setCustomProviderApiKeyAtom, id, apiKey);
+    } else {
+      await set(setLocalProviderApiKeyAtom, id, apiKey);
     }
   },
 );
@@ -250,7 +254,7 @@ async function loadProviderApiKey({ kind, id }: ProviderRef) {
     return (await store.get(customProviderApiKeysStorageAtom))[id] ?? "";
   }
 
-  return "";
+  return (await store.get(localProviderApiKeysStorageAtom))[id] ?? "";
 }
 
 export async function discoverProviderModels(ref: ProviderRef) {
@@ -276,13 +280,14 @@ export async function discoverProviderModels(ref: ProviderRef) {
     return;
   }
 
-  store.set(updateProviderAtom, ref, {
-    models: mergeDiscoveredModels(
-      current.models,
-      discoveredModels,
-      new Set(current.builtInModels.map((model) => model.id)),
-    ),
-  });
+  const models = mergeDiscoveredModels(
+    current.models,
+    discoveredModels,
+    new Set(current.builtInModels.map((model) => model.id)),
+  );
+  if (haveModelsChanged(current.models, models)) {
+    store.set(updateProviderAtom, ref, { models });
+  }
 }
 
 export async function discoverModelsOnStartup(kinds: ProviderKind[]) {

@@ -131,7 +131,7 @@ export function AddOpenAICompatibleDialog({
             <TabsTrigger value="models">Models</TabsTrigger>
             <TabsTrigger value="settings">Settings</TabsTrigger>
           </TabsList>
-          <div className="-mx-4 max-h-[60vh] overflow-y-auto px-4 pt-2">
+          <div className="-mx-4 max-h-[60vh] overflow-y-auto px-4 pt-2 pb-1">
             <TabsContent value="api">
               <FieldGroup>
                 <Field>

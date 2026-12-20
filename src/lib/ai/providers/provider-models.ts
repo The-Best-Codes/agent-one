@@ -72,6 +72,13 @@ export function mergeDiscoveredModels(
         return model;
       }
 
+      if (
+        (existing.contextWindow !== undefined || model.contextWindow === undefined) &&
+        (existing.maxOutputTokens !== undefined || model.maxOutputTokens === undefined)
+      ) {
+        return existing;
+      }
+
       return {
         ...existing,
         contextWindow: existing.contextWindow ?? model.contextWindow,
@@ -81,4 +88,11 @@ export function mergeDiscoveredModels(
   const mergedIds = new Set(merged.map((model) => model.id));
 
   return [...merged, ...existingModels.filter((model) => !mergedIds.has(model.id))];
+}
+
+export function haveModelsChanged(
+  previous: ProviderModelMetadata[],
+  next: ProviderModelMetadata[],
+) {
+  return next.length !== previous.length || next.some((model, index) => model !== previous[index]);
 }
