@@ -103,6 +103,7 @@ const DEFAULT_TOOL_CONFIGS: ToolConfigs = {
   searchChats: { requiresApproval: false, defaultMaxResults: 10 },
   readChat: { requiresApproval: false, defaultMaxChars: 25000, maxChars: 50000 },
   sendFeedback: { requiresApproval: true },
+  getAccountDetails: { requiresApproval: false },
   computerUseObserve: { requiresApproval: true, includeScreenshots: true },
   computerUseAct: { requiresApproval: true },
   browserObserve: { requiresApproval: false, defaultMaxLength: 15000 },

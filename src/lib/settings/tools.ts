@@ -14,6 +14,7 @@ export const APPROVAL_FREE_TOOLS: ToolId[] = [
   "listScheduledAgents",
   "searchChats",
   "readChat",
+  "getAccountDetails",
 ];
 
 const LEGACY_TOOL_IDS: Partial<Record<ToolId, string[]>> = {

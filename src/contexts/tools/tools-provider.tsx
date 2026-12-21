@@ -571,6 +571,9 @@ export const ToolsProvider: React.FC<ToolsProviderProps> = ({ children }) => {
       if (mergedEnabledTools.sendFeedback) {
         filteredStaticTools.sendFeedback = createSendFeedbackTool(chatContext);
       }
+      if (mergedEnabledTools.getAccountDetails) {
+        filteredStaticTools.getAccountDetails = createGetAccountDetailsTool();
+      }
 
       if (mergedEnabledTools.browserObserve) {
         filteredStaticTools.browserObserve = createBrowserObserveTool(
@@ -606,8 +609,6 @@ export const ToolsProvider: React.FC<ToolsProviderProps> = ({ children }) => {
           mergedToolConfigs.viewFile.requiresApproval,
         );
       }
-
-      filteredStaticTools.getAccountDetails = withApproval(createGetAccountDetailsTool(), false);
 
       if (options?.analyzeFile) {
         filteredStaticTools.analyzeFile = withApproval(

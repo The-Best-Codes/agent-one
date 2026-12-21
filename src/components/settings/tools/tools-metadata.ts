@@ -18,6 +18,7 @@ export const TOOL_SETS = {
   commands: ["executeCommand"],
   subAgents: ["subAgent"],
   feedback: ["sendFeedback"],
+  accountDetails: ["getAccountDetails"],
   computerUse: ["computerUseObserve", "computerUseAct"],
   browser: ["browserObserve", "browserAct"],
   browserActions: ["browserAct"],
@@ -70,11 +71,11 @@ export const BUILT_IN_TOOL_GROUPS: BuiltInToolGroup[] = [
       {
         id: "read-files",
         label: "Read files",
-        description: "Open and read files on your computer.",
-        keywords: ["view file", "open file"],
+        description: "Open and read files on your computer, including your skills.",
+        keywords: ["view file", "open file", "skills"],
         access: TOOL_SETS.readFiles,
         disableWarning:
-          "AgentOne won't be able to read files, so most coding and file tasks will stop working.",
+          "AgentOne won't be able to read files or use skills, so most coding and file tasks will stop working.",
       },
       {
         id: "change-files",
@@ -157,6 +158,13 @@ export const BUILT_IN_TOOL_GROUPS: BuiltInToolGroup[] = [
         keywords: ["settings", "configure", "preferences"],
         access: TOOL_SETS.settings,
         approval: TOOL_SETS.settingsChanges,
+      },
+      {
+        id: "account-details",
+        label: "Check account details",
+        description: "Look up your AgentOne plan, renewal date, and credits when you ask.",
+        keywords: ["account", "plan", "credits", "billing", "subscription", "usage"],
+        access: TOOL_SETS.accountDetails,
       },
       {
         id: "feedback",
