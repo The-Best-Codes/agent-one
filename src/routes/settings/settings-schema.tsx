@@ -1,4 +1,3 @@
-import { platform } from "@tauri-apps/plugin-os";
 import { atom, type Atom } from "jotai";
 import type { ComponentType } from "react";
 
@@ -26,26 +25,16 @@ import { FileAnalysisModelsControl } from "@/components/settings/file-analysis";
 import { AppUpdates, DebugTools, HelpLinks } from "@/components/settings/help-and-updates";
 import { ShortcutList } from "@/components/settings/keyboard-shortcuts";
 import { LongChatsControl } from "@/components/settings/long-chats";
-import {
-  ComputerUsePermissions,
-  NotificationSettingsButton,
-} from "@/components/settings/permissions";
+import { NotificationSettingsButton } from "@/components/settings/permissions";
 import { Providers, ProvidersIntro } from "@/components/settings/providers/provider-cards";
 import { TtsProviders } from "@/components/settings/providers/tts-providers";
 import type { SettingsLayout } from "@/components/settings/setting-controls";
 import { AutoModeModelControl } from "@/components/settings/tools/auto-mode-controls";
-import {
-  ComputerUseToolToggle,
-  type ToolSettingControlConfig,
-  ToolGroupHeading,
-  ToolGroupSeparator,
-} from "@/components/settings/tools/tool-controls";
-import { ToolsIntro } from "@/components/settings/tools/tools-intro";
-import { TOOL_SETS, toolsEnabledAtom } from "@/components/settings/tools/tools-metadata";
+import { BUILT_IN_TOOL_GROUPS } from "@/components/settings/tools/tools-metadata";
+import { ToolsSettings } from "@/components/settings/tools/tools-settings";
 import { ChatSyncStatus } from "@/components/sync/chat-sync-status";
 import { PROVIDER_REGISTRY } from "@/lib/ai/providers/registry";
 import { SYSTEM_TTS_OPTION, TTS_PROVIDER_OPTIONS } from "@/lib/ai/tts";
-import { isComputerUseSupported } from "@/lib/computer-use";
 import { updatesManagedExternallyAtom } from "@/lib/jotai/atoms";
 import { debugModeEnabledAtom } from "@/lib/jotai/device-atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
@@ -53,13 +42,7 @@ import { chatSyncAvailableAtom } from "@/lib/jotai/sync-atoms";
 import { composerShortcutSettings, keyboardShortcutDefinitions } from "@/lib/keyboard-shortcuts";
 import { SETTINGS, type SettingKey } from "@/lib/settings/definitions";
 
-const computerUseSupportedAtom = atom(() => isComputerUseSupported());
-
-const computerUsePermissionsVisibleAtom = atom(() => platform() === "macos");
-
 const updatesAutoInstallableAtom = atom((get) => !get(updatesManagedExternallyAtom));
-
-const computerUseEnabledAtom = toolsEnabledAtom(TOOL_SETS.computerUse);
 
 const isVirtualizationEnabledAtom = atom(
   (get) => get(settingAtoms.CHAT_VIRTUALIZATION_MODE) !== "off",
@@ -112,7 +95,6 @@ export interface SettingsItem {
   keywords?: string[];
   layout?: SettingsLayout;
   control?: ComponentType;
-  tool?: ToolSettingControlConfig;
   render?: ComponentType;
   visible?: Atom<boolean>;
   disabled?: Atom<boolean>;
@@ -139,7 +121,6 @@ export interface SettingsSection {
   label: string;
   searchPriority?: number;
   intro?: ComponentType;
-  introSearchEntries?: Omit<SettingsSearchEntry, "id">[];
   cards: SettingsCard[];
 }
 
@@ -390,17 +371,42 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
         ],
       },
       {
-        id: "computer-use",
-        title: "Computer Use",
-        description: "macOS needs these permissions before AgentOne can see and use other apps.",
-        visible: computerUsePermissionsVisibleAtom,
-        items: [
+        id: "tools",
+        title: "Tools",
+        description:
+          'Choose which built-in tools AgentOne can use and when it asks first. In Auto mode, a model makes the "Ask first" decisions for you.',
+        keywords: ["tools", "built-in tools", "approval", "permissions", "ask first", "limits"],
+        render: ToolsSettings,
+        searchEntries: [
+          ...BUILT_IN_TOOL_GROUPS.flatMap((group) => group.tools).map((tool) => ({
+            id: `tool-${tool.id}`,
+            label: tool.label,
+            description: tool.description,
+            keywords: ["tool", "built-in", ...tool.keywords],
+          })),
           {
-            id: "computer-use-permissions",
+            id: "tool-computer-use",
             label: "Computer use permissions",
-            description: "Allow AgentOne to see and control other apps on your Mac.",
-            keywords: ["accessibility", "screen recording", "permission", "privacy"],
-            render: ComputerUsePermissions,
+            description: "Allow Accessibility and Screen Recording so AgentOne can use other apps.",
+            keywords: ["accessibility", "screen recording", "permission", "privacy", "macos"],
+          },
+          {
+            id: "tools",
+            label: "Tool limits",
+            description: "How much AgentOne reads and runs at once.",
+            keywords: ["limits", "timeout", "characters", "results", "pages"],
+          },
+          {
+            id: "tool-scheduled-agents",
+            label: "Scheduled Agents page",
+            description: "Create, edit, and run your scheduled agents.",
+            keywords: ["schedule", "automation", "recurring", "cron", "routine"],
+          },
+          {
+            id: "tools-extensions",
+            label: "Extensions",
+            description: "Browse Extensions to add more tools and capabilities.",
+            keywords: ["mcp", "add tools", "integrations", "plugins", "servers"],
           },
         ],
       },
@@ -470,196 +476,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
                 keywords: ["keyboard shortcut", "hotkey"],
               })),
             ],
-          },
-        ],
-      },
-    ],
-  },
-  {
-    id: "tools",
-    label: "Tools",
-    searchPriority: 0.8,
-    intro: ToolsIntro,
-    introSearchEntries: [
-      {
-        label: "Extensions",
-        description: "Browse Extensions to add more tools and capabilities.",
-        keywords: ["mcp", "add tools", "integrations", "plugins", "servers"],
-      },
-    ],
-    cards: [
-      {
-        title: "Configure",
-        description: "Approval settings may not apply in Auto mode.",
-        items: [
-          {
-            id: "tools-web",
-            render: () => (
-              <ToolGroupHeading
-                title="Web"
-                description="Let AgentOne look things up online, read the pages it finds, and use the browser in the side panel."
-                first
-              />
-            ),
-          },
-          {
-            id: "allow-web-access",
-            label: "Allow web access",
-            description: "Search the web and read web pages.",
-            keywords: ["internet", "browse", "search", "tool", "online"],
-            tool: {
-              access: TOOL_SETS.web,
-              options: {
-                title: "Web access",
-                description: "Limits for searching the web and reading pages.",
-              },
-            },
-          },
-          {
-            id: "allow-browser",
-            label: "Allow AgentOne to use the browser",
-            description:
-              "See, open, and use the tabs in a chat's side panel, including sites you're signed in to.",
-            keywords: ["browser", "side panel", "tabs", "web page", "click", "form", "tool"],
-            tool: { access: TOOL_SETS.browser },
-          },
-          {
-            id: "ask-before-browser-actions",
-            label: "Ask before acting in the browser",
-            description: "Approve each click, form entry, and script before it runs.",
-            keywords: ["browser", "approval", "confirm", "side panel", "tool"],
-            visible: toolsEnabledAtom(TOOL_SETS.browser),
-            tool: { approval: TOOL_SETS.browserActions },
-          },
-          {
-            id: "tools-files",
-            render: () => (
-              <ToolGroupHeading
-                title="Files"
-                description="Read and change files on your computer."
-              />
-            ),
-          },
-          {
-            id: "allow-read-files",
-            label: "Allow AgentOne to read files",
-            keywords: ["view file", "open file", "tool"],
-            tool: {
-              access: TOOL_SETS.readFiles,
-              options: {
-                title: "Read files",
-                description: "How much of a file AgentOne reads at once.",
-              },
-            },
-          },
-          {
-            id: "allow-change-files",
-            label: "Allow AgentOne to change files",
-            description: "Create, edit, and delete files.",
-            keywords: ["edit file", "create file", "delete file", "write", "tool"],
-            tool: { access: TOOL_SETS.changeFiles },
-          },
-          {
-            id: "ask-before-file-changes",
-            label: "Ask before changing files",
-            keywords: ["approval", "confirm", "tool"],
-            visible: toolsEnabledAtom(TOOL_SETS.changeFiles),
-            tool: { approval: TOOL_SETS.changeFiles },
-          },
-          {
-            id: "tools-system",
-            render: () => (
-              <ToolGroupHeading
-                title="System"
-                description="Reach outside AgentOne by running commands or delegating to subagents."
-              />
-            ),
-          },
-          {
-            id: "allow-run-commands",
-            label: "Allow AgentOne to run commands",
-            description: "Run terminal commands on your computer.",
-            keywords: ["terminal", "shell", "execute", "command", "tool"],
-            tool: {
-              access: TOOL_SETS.commands,
-              options: {
-                title: "Run commands",
-                description: "Timeouts and output limits for terminal commands.",
-              },
-            },
-          },
-          {
-            id: "ask-before-commands",
-            label: "Ask before running commands",
-            keywords: ["approval", "confirm", "terminal", "tool"],
-            visible: toolsEnabledAtom(TOOL_SETS.commands),
-            tool: { approval: TOOL_SETS.commands },
-          },
-          {
-            id: "allow-subagents",
-            label: "Allow AgentOne to use subagents",
-            description:
-              "Hand focused work to a subagent that uses your current model and enabled tools.",
-            keywords: ["subagent", "delegate", "spawn", "tool"],
-            tool: { access: TOOL_SETS.subAgents },
-          },
-          {
-            id: "tools-computer-use",
-            visible: computerUseSupportedAtom,
-            render: () => (
-              <ToolGroupHeading
-                title="Computer Use"
-                description="Let AgentOne see and use the other apps on your computer, like a person at the keyboard."
-              />
-            ),
-          },
-          {
-            id: "allow-computer-use",
-            label: "Allow AgentOne to use apps",
-            description: "See what's on screen in other apps, and click, type, and scroll in them.",
-            keywords: ["computer use", "apps", "screen", "click", "type", "tool"],
-            layout: "row",
-            visible: computerUseSupportedAtom,
-            control: ComputerUseToolToggle,
-          },
-          {
-            id: "ask-before-computer-use",
-            label: "Ask before using apps",
-            keywords: ["computer use", "approval", "confirm", "tool"],
-            visible: atom((get) => get(computerUseSupportedAtom) && get(computerUseEnabledAtom)),
-            tool: { approval: TOOL_SETS.computerUse },
-          },
-          { id: "tools-other", render: ToolGroupSeparator },
-          {
-            id: "allow-settings-changes",
-            label: "Allow AgentOne to change settings",
-            description: "AgentOne can look up and change your AgentOne settings when you ask.",
-            keywords: ["settings", "tool", "configure", "preferences"],
-            tool: { access: TOOL_SETS.settings },
-          },
-          {
-            id: "ask-before-settings-changes",
-            label: "Ask before changing settings",
-            description:
-              "Confirm each change AgentOne wants to make to your settings, unless in Auto mode.",
-            keywords: ["settings", "approval", "confirm", "tool"],
-            visible: toolsEnabledAtom(TOOL_SETS.settings),
-            tool: { approval: TOOL_SETS.settingsChanges },
-          },
-          {
-            id: "allow-feedback",
-            label: "Allow AgentOne to report problems",
-            description:
-              "When something goes wrong, AgentOne can send a short report about it to the AgentOne developers.",
-            keywords: ["feedback", "bug", "report", "issue", "telemetry", "tool"],
-            tool: { access: TOOL_SETS.feedback },
-          },
-          {
-            id: "ask-before-feedback",
-            label: "Ask before reporting problems",
-            keywords: ["feedback", "bug", "report", "approval", "confirm", "tool"],
-            visible: toolsEnabledAtom(TOOL_SETS.feedback),
-            tool: { approval: TOOL_SETS.feedback },
           },
         ],
       },

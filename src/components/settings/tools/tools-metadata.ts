@@ -1,7 +1,3 @@
-import { atom } from "jotai";
-
-import { settingAtoms } from "@/lib/jotai/settings-atoms";
-import { getMergedEnabledTools } from "@/lib/settings/tools";
 import type { ToolId } from "@/lib/settings/types";
 
 export const TOOL_SETS = {
@@ -27,8 +23,150 @@ export const TOOL_SETS = {
   browserActions: ["browserAct"],
 } satisfies Record<string, ToolId[]>;
 
-export const toolsEnabledAtom = (toolIds: ToolId[]) =>
-  atom((get) => {
-    const enabled = getMergedEnabledTools(get(settingAtoms.ENABLED_TOOLS));
-    return toolIds.every((toolId) => enabled[toolId]);
-  });
+export interface BuiltInTool {
+  id: string;
+  label: string;
+  description: string;
+  keywords: string[];
+  access: ToolId[];
+  approval?: ToolId[];
+  disableWarning?: string;
+  page?: { label: string; to: string };
+}
+
+export interface BuiltInToolGroup {
+  title: string;
+  tools: BuiltInTool[];
+}
+
+export const BUILT_IN_TOOL_GROUPS: BuiltInToolGroup[] = [
+  {
+    title: "Web",
+    tools: [
+      {
+        id: "web",
+        label: "Search the web",
+        description: "Look things up online and read the pages it finds.",
+        keywords: ["internet", "browse", "web search", "online", "url"],
+        access: TOOL_SETS.web,
+        disableWarning: "AgentOne won't be able to look things up online or read links you share.",
+      },
+      {
+        id: "browser",
+        label: "Use the browser",
+        description:
+          "See, open, and use the tabs in a chat's side panel, including sites you're signed in to.",
+        keywords: ["browser", "side panel", "tabs", "web page", "click", "form"],
+        access: TOOL_SETS.browser,
+        disableWarning:
+          "AgentOne won't be able to use the browser in the side panel, so it can't work with pages that need clicks, forms, or signing in.",
+        approval: TOOL_SETS.browserActions,
+      },
+    ],
+  },
+  {
+    title: "Files",
+    tools: [
+      {
+        id: "read-files",
+        label: "Read files",
+        description: "Open and read files on your computer.",
+        keywords: ["view file", "open file"],
+        access: TOOL_SETS.readFiles,
+        disableWarning:
+          "AgentOne won't be able to read files, so most coding and file tasks will stop working.",
+      },
+      {
+        id: "change-files",
+        label: "Change files",
+        description: "Create, edit, and delete files.",
+        keywords: ["edit file", "create file", "delete file", "write"],
+        access: TOOL_SETS.changeFiles,
+        disableWarning:
+          "AgentOne won't be able to create or edit files, so it can only suggest changes for you to make.",
+        approval: TOOL_SETS.changeFiles,
+      },
+    ],
+  },
+  {
+    title: "Your Computer",
+    tools: [
+      {
+        id: "commands",
+        label: "Run commands",
+        description: "Run terminal commands on your computer.",
+        keywords: ["terminal", "shell", "execute", "command"],
+        access: TOOL_SETS.commands,
+        disableWarning:
+          "AgentOne won't be able to run commands, so it can't build, test, or install anything for you.",
+        approval: TOOL_SETS.commands,
+      },
+      {
+        id: "computer-use",
+        label: "Use other apps",
+        description: "See what's on screen in other apps, and click, type, and scroll in them.",
+        keywords: ["computer use", "apps", "screen", "click", "type"],
+        access: TOOL_SETS.computerUse,
+        approval: TOOL_SETS.computerUse,
+      },
+      {
+        id: "subagents",
+        label: "Use subagents",
+        description: "Hand focused work to a subagent that uses your current model and tools.",
+        keywords: ["subagent", "delegate", "spawn"],
+        access: TOOL_SETS.subAgents,
+        disableWarning:
+          "AgentOne won't be able to hand work to subagents, so big tasks may take longer and fill up the chat faster.",
+      },
+    ],
+  },
+  {
+    title: "AgentOne",
+    tools: [
+      {
+        id: "memory",
+        label: "Store memories",
+        description: "Remember things about you across chats, like your preferences or projects.",
+        keywords: ["memory", "remember", "personalize"],
+        access: TOOL_SETS.memory,
+      },
+      {
+        id: "chat-history",
+        label: "Read past chats",
+        description: "Search and read your earlier conversations for context.",
+        keywords: ["chat history", "recall", "search chats", "read chat", "past"],
+        access: TOOL_SETS.chatHistory,
+        disableWarning:
+          "AgentOne won't be able to read past chats, and long chats may lose earlier context when they're compacted.",
+      },
+      {
+        id: "scheduled-agents",
+        label: "Manage scheduled agents",
+        description: "View, create, and change your scheduled agents when you ask.",
+        keywords: ["scheduled agents", "schedule", "automation", "recurring"],
+        access: TOOL_SETS.scheduledAgents,
+        page: { label: "Scheduled Agents", to: "/scheduled-agents" },
+        disableWarning:
+          "AgentOne won't be able to view, create, or change your scheduled agents when you ask.",
+        approval: TOOL_SETS.scheduledAgentChanges,
+      },
+      {
+        id: "settings",
+        label: "Change settings",
+        description: "Look up and change your AgentOne settings when you ask.",
+        keywords: ["settings", "configure", "preferences"],
+        access: TOOL_SETS.settings,
+        approval: TOOL_SETS.settingsChanges,
+      },
+      {
+        id: "feedback",
+        label: "Report problems",
+        description:
+          "When something goes wrong, send a short report about it to the AgentOne developers.",
+        keywords: ["feedback", "bug", "report", "issue", "telemetry"],
+        access: TOOL_SETS.feedback,
+        approval: TOOL_SETS.feedback,
+      },
+    ],
+  },
+];

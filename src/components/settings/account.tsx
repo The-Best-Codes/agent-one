@@ -82,7 +82,7 @@ import { encryptedSyncManager } from "@/lib/sync/encrypted-sync-manager";
 import { settingsSyncManager } from "@/lib/sync/settings-sync-manager";
 
 import { SettingsTarget } from "./settings-target";
-import { ToolSettingControl } from "./tools/tool-controls";
+import { ToolAccessSwitch } from "./tools/tool-controls";
 import { TOOL_SETS } from "./tools/tools-metadata";
 
 function formatDate(date: string) {
@@ -437,10 +437,7 @@ export function MemoryControl() {
         <IconBrain data-icon="inline-start" />
         Memory
       </Button>
-      <ToolSettingControl
-        tool={{ access: TOOL_SETS.memory }}
-        label="Allow AgentOne to store memories"
-      />
+      <ToolAccessSwitch toolIds={TOOL_SETS.memory} label="Allow AgentOne to store memories" />
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>

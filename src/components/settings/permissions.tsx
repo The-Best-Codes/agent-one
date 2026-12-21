@@ -5,6 +5,7 @@ import {
   IconScreenShare,
   type TablerIcon,
 } from "@tabler/icons-react";
+import { Fragment } from "react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -14,10 +15,10 @@ import {
   ItemActions,
   ItemContent,
   ItemDescription,
-  ItemGroup,
   ItemMedia,
   ItemTitle,
 } from "@/components/ui/item";
+import { Separator } from "@/components/ui/separator";
 import { useComputerUsePermissions } from "@/hooks/use-computer-use-permissions";
 import { type ComputerUsePermission, requestComputerUsePermission } from "@/lib/computer-use";
 import { getLogger } from "@/lib/logger";
@@ -31,63 +32,62 @@ const PERMISSION_INFO: Record<
 > = {
   accessibility: {
     name: "Accessibility",
-    description: "Read, click, and type in other apps.",
+    description: "macOS permission to read, click, and type in other apps.",
     icon: IconAccessible,
   },
   screenRecording: {
     name: "Screen Recording",
     description:
-      "See app windows and take screenshots. You may need to restart AgentOne after allowing it.",
+      "macOS permission to see app windows. You may need to restart AgentOne after allowing it.",
     icon: IconScreenShare,
   },
 };
 
-export function ComputerUsePermissions() {
+export function ComputerUsePermissionRows() {
   const { permissions, refresh } = useComputerUsePermissions();
 
   if (!permissions) return null;
 
-  return (
-    <ItemGroup>
-      {(Object.keys(PERMISSION_INFO) as ComputerUsePermission[]).map((permission) => {
-        const { name, description, icon: Icon } = PERMISSION_INFO[permission];
-        return (
-          <Item key={permission} variant="outline" size="sm" role="listitem">
-            <ItemMedia variant="icon">
-              <Icon />
-            </ItemMedia>
-            <ItemContent>
-              <ItemTitle>{name}</ItemTitle>
-              <ItemDescription>{description}</ItemDescription>
-            </ItemContent>
-            <ItemActions>
-              {permissions[permission] ? (
-                <Badge variant="secondary">
-                  <IconCircleCheck data-icon="inline-start" />
-                  Allowed
-                </Badge>
-              ) : (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  aria-label={`Allow ${name}`}
-                  onClick={() => {
-                    requestComputerUsePermission(permission)
-                      .then(refresh)
-                      .catch((error: unknown) => {
-                        logger.error(`Failed to request ${permission} permission:`, error);
-                      });
-                  }}
-                >
-                  Allow
-                </Button>
-              )}
-            </ItemActions>
-          </Item>
-        );
-      })}
-    </ItemGroup>
-  );
+  return (Object.keys(PERMISSION_INFO) as ComputerUsePermission[]).map((permission) => {
+    const { name, description, icon: Icon } = PERMISSION_INFO[permission];
+    return (
+      <Fragment key={permission}>
+        <Separator />
+        <Item size="xs">
+          <ItemMedia variant="icon">
+            <Icon />
+          </ItemMedia>
+          <ItemContent>
+            <ItemTitle>{name}</ItemTitle>
+            <ItemDescription className="line-clamp-3">{description}</ItemDescription>
+          </ItemContent>
+          <ItemActions>
+            {permissions[permission] ? (
+              <Badge variant="secondary">
+                <IconCircleCheck data-icon="inline-start" />
+                Allowed
+              </Badge>
+            ) : (
+              <Button
+                size="sm"
+                variant="outline"
+                aria-label={`Allow ${name}`}
+                onClick={() => {
+                  requestComputerUsePermission(permission)
+                    .then(refresh)
+                    .catch((error: unknown) => {
+                      logger.error(`Failed to request ${permission} permission:`, error);
+                    });
+                }}
+              >
+                Allow
+              </Button>
+            )}
+          </ItemActions>
+        </Item>
+      </Fragment>
+    );
+  });
 }
 
 export function NotificationSettingsButton() {
