@@ -584,9 +584,12 @@ function TtsProviderItem({ id, selected }: { id: TtsOptionId; selected: boolean 
   return (
     <>
       <div className="relative">
-        <FieldLabel htmlFor={radioId}>
+        <FieldLabel
+          htmlFor={radioId}
+          className="has-focus-visible:border-ring has-focus-visible:ring-ring/50 has-focus-visible:ring-3"
+        >
           <Field orientation="horizontal">
-            <RadioGroupItem value={id} id={radioId} />
+            <RadioGroupItem value={id} id={radioId} className="sr-only absolute" />
             <TtsLogo id={id} />
             <FieldTitle className="min-w-0">
               <span className="truncate">{label}</span>
