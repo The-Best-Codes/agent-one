@@ -147,7 +147,7 @@ export function getProjectPromptSection(project: Project): string {
   }
   if (project.separateMemory) {
     sections.push(
-      "### Project memory\nThis project keeps its own memory, separate from the user's other chats. The memory tool reads and writes this project's memory, and the chat history tools only see chats in this project.",
+      "### Project memory\nThis project keeps its own memory, separate from the user's other chats. The memory tool updates this project's memory, and the chat history tools only see chats in this project.",
     );
   }
   return sections.join("\n");
