@@ -1,4 +1,4 @@
-import { IconPlus, IconX } from "@tabler/icons-react";
+import { IconFileText, IconFolder, IconPlus, IconX } from "@tabler/icons-react";
 import { homeDir, sep } from "@tauri-apps/api/path";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useEffect, useState } from "react";
@@ -22,12 +22,14 @@ const TEXT = {
   files: {
     hint: "Files that don't exist are skipped. Later files take priority.",
     empty: "No instruction files will be used.",
+    add: "Add file",
     removeTitle: "Remove this file?",
     removeDescription: "AgentOne will stop following it. The file itself won't be deleted.",
   },
   folders: {
     hint: "Each skill is a folder with a SKILL.md file. Later folders take priority.",
     empty: "No skill folders will be used.",
+    add: "Add folder",
     removeTitle: "Remove this folder?",
     removeDescription:
       "AgentOne will stop using the skills in it. The folder itself won't be deleted.",
@@ -85,28 +87,20 @@ export function PathListEditor({
     return entry;
   };
 
+  const EntryIcon = directory ? IconFolder : IconFileText;
+
   return (
-    <div className="rounded-md border p-3">
-      <div className="mb-3 flex items-start justify-between gap-2">
-        <div className="text-muted-foreground text-xs">{text.hint}</div>
-        <div className="flex shrink-0 items-center gap-1">
-          {action}
-          <Button type="button" variant="outline" size="sm" onClick={() => void addFiles()}>
-            <IconPlus data-icon="inline-start" />
-            Add
-          </Button>
-        </div>
-      </div>
+    <div className="overflow-hidden rounded-lg border">
       {files.length > 0 ? (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col divide-y">
           {files.map((entry) => (
-            <div key={entry} className="flex min-w-0 items-center gap-2">
-              <div
-                className="dark:bg-input/30 flex h-8 min-w-0 flex-1 items-center rounded-lg border px-2.5 text-sm"
-                title={getLabel(entry)}
-              >
-                <span className="truncate">{getLabel(entry)}</span>
-              </div>
+            <div
+              key={entry}
+              className="flex min-w-0 items-center gap-2 py-1 pr-1 pl-3 text-sm"
+              title={getLabel(entry)}
+            >
+              <EntryIcon className="text-muted-foreground size-4 shrink-0" />
+              <span className="min-w-0 flex-1 truncate">{getLabel(entry)}</span>
               <Popover
                 open={removingFile === entry}
                 onOpenChange={(isOpen) => setRemovingFile(isOpen ? entry : null)}
@@ -115,7 +109,7 @@ export function PathListEditor({
                   <Button
                     type="button"
                     variant="destructive"
-                    size="icon"
+                    size="icon-sm"
                     aria-label={text.removeTitle}
                   >
                     <IconX />
@@ -147,10 +141,18 @@ export function PathListEditor({
           ))}
         </div>
       ) : (
-        <p className="text-muted-foreground flex h-20 items-center justify-center rounded-md border border-dashed p-2 text-sm">
-          {text.empty}
-        </p>
+        <p className="text-muted-foreground p-3 text-center text-sm">{text.empty}</p>
       )}
+      <div className="bg-muted/50 flex items-center justify-between gap-2 border-t py-1.5 pr-1.5 pl-3">
+        <span className="text-muted-foreground text-xs">{text.hint}</span>
+        <div className="flex shrink-0 items-center gap-1">
+          {action}
+          <Button type="button" variant="outline" size="sm" onClick={() => void addFiles()}>
+            <IconPlus data-icon="inline-start" />
+            {text.add}
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }
