@@ -711,7 +711,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     cards: [
       {
         id: "app-updates",
-        title: "App",
         searchDescription: "Check for updates, see your current version, and find what's new.",
         keywords: ["updates", "version", "release notes", "changelog", "download", "install"],
         items: [
@@ -722,14 +721,19 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             layout: "row",
             visible: updatesAutoInstallableAtom,
           },
+          {
+            id: "help",
+            render: HelpLinks,
+            searchEntries: [
+              {
+                id: "help",
+                label: "Help",
+                description: "Take the tour, read the docs, ask on Discord, or report a bug.",
+                keywords: ["tour", "bug", "report", "discord", "docs", "support"],
+              },
+            ],
+          },
         ],
-      },
-      {
-        id: "help",
-        title: "Help",
-        searchDescription: "Take the tour, report a bug, get help on Discord, or read the docs.",
-        keywords: ["bug", "report", "discord", "docs", "support"],
-        render: HelpLinks,
       },
       {
         id: "debug",
