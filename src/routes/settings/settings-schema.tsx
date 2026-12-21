@@ -5,7 +5,6 @@ import {
   AccountStatus,
   GlobalAgentsFilesControl,
   GlobalSkillsFoldersControl,
-  MemoryControl,
   SyncControl,
   EncryptedSyncControl,
   ChatSyncControl,
@@ -25,6 +24,7 @@ import { FileAnalysisModelsControl } from "@/components/settings/file-analysis";
 import { AppUpdates, DebugTools, HelpLinks } from "@/components/settings/help-and-updates";
 import { ShortcutList } from "@/components/settings/keyboard-shortcuts";
 import { LongChatsControl } from "@/components/settings/long-chats";
+import { MemoryControl } from "@/components/settings/memory";
 import { NotificationSettingsButton } from "@/components/settings/permissions";
 import { Providers, ProvidersIntro } from "@/components/settings/providers/provider-cards";
 import { TtsProviders } from "@/components/settings/providers/tts-providers";

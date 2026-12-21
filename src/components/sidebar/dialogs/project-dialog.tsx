@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 
 import { PathListEditor } from "@/components/common/path-list-editor";
-import { MemoryEditor } from "@/components/settings/account";
+import { MemoryEditor } from "@/components/settings/memory";
 import {
   Accordion,
   AccordionContent,

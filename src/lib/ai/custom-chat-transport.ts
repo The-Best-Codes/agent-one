@@ -225,6 +225,9 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
     const project = this.getChatProject(options.chatId);
     const agentsSection = await getAgentsFilesPromptSection(project);
     const basePrompt = this.getSystemPrompt(project);
+    const promptMemory = project?.separateMemory
+      ? project.memory
+      : getDefaultStore().get(settingAtoms.MEMORY);
     const systemPrompt = agentsSection ? `${basePrompt}\n\n${agentsSection}` : basePrompt;
     const toolBehavior = getToolBehavior(modelConfig);
     const toolSearch = getToolSearchMode(modelConfig);
@@ -233,7 +236,11 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
     const instructions = mcpAppContextInstructions
       ? `${systemPrompt}\n\n${mcpAppContextInstructions}`
       : systemPrompt;
-    const chatContext: ChatToolsContext = { currentChatId: options.chatId, project };
+    const chatContext: ChatToolsContext = {
+      currentChatId: options.chatId,
+      project,
+      memory: promptMemory,
+    };
     const turnId = createAgentOneTurnId();
     const autoModeModel = this.autoModeModel ?? baseModel;
     const autoModeRules = getDefaultStore().get(settingAtoms.AUTO_MODE_RULES);

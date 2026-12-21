@@ -9,6 +9,7 @@ import { chatStorage } from "@/lib/storage/chat-storage";
 export interface ChatToolsContext {
   currentChatId?: string;
   project?: Project;
+  memory?: string[];
 }
 
 function reduceTranscript(messages: UIMessage[], includeToolCalls: boolean) {
