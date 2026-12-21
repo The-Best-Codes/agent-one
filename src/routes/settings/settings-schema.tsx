@@ -26,18 +26,21 @@ import { FileAnalysisModelsControl } from "@/components/settings/file-analysis";
 import { AppUpdates, DebugTools, HelpLinks } from "@/components/settings/help-and-updates";
 import { ShortcutList } from "@/components/settings/keyboard-shortcuts";
 import { LongChatsControl } from "@/components/settings/long-chats";
+import {
+  ComputerUsePermissions,
+  NotificationSettingsButton,
+} from "@/components/settings/permissions";
 import { Providers, ProvidersIntro } from "@/components/settings/providers/provider-cards";
 import { TtsProviders } from "@/components/settings/providers/tts-providers";
 import type { SettingsLayout } from "@/components/settings/setting-controls";
 import { AutoModeModelControl } from "@/components/settings/tools/auto-mode-controls";
-import { ComputerUsePermissions } from "@/components/settings/tools/computer-use-permissions";
 import {
   ComputerUseToolToggle,
   type ToolSettingControlConfig,
   ToolGroupHeading,
   ToolGroupSeparator,
 } from "@/components/settings/tools/tool-controls";
-import { ScheduledAgentsNote, ToolsIntro } from "@/components/settings/tools/tools-intro";
+import { ToolsIntro } from "@/components/settings/tools/tools-intro";
 import { TOOL_SETS, toolsEnabledAtom } from "@/components/settings/tools/tools-metadata";
 import { ChatSyncStatus } from "@/components/sync/chat-sync-status";
 import { PROVIDER_REGISTRY } from "@/lib/ai/providers/registry";
@@ -374,7 +377,54 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     cards: [
       {
         title: "Notifications",
-        items: [{ id: "completion-notification", key: "NOTIFICATION_SETTING" }],
+        items: [
+          { id: "completion-notification", key: "NOTIFICATION_SETTING" },
+          {
+            id: "notification-permissions",
+            label: "Notification permissions",
+            description:
+              "If notifications don't show up, make sure AgentOne is allowed to send them in your system settings.",
+            keywords: ["notification", "permission", "system settings", "alert", "privacy"],
+            control: NotificationSettingsButton,
+          },
+        ],
+      },
+      {
+        id: "computer-use",
+        title: "Computer Use",
+        description: "macOS needs these permissions before AgentOne can see and use other apps.",
+        visible: computerUsePermissionsVisibleAtom,
+        items: [
+          {
+            id: "computer-use-permissions",
+            label: "Computer use permissions",
+            description: "Allow AgentOne to see and control other apps on your Mac.",
+            keywords: ["accessibility", "screen recording", "permission", "privacy"],
+            render: ComputerUsePermissions,
+          },
+        ],
+      },
+      {
+        id: "auto-mode",
+        title: "Auto Mode",
+        description:
+          "When a chat's permission mode is set to Auto, a model checks each tool call that would need your approval and decides whether it can run.",
+        keywords: [
+          "auto mode",
+          "classifier",
+          "approval",
+          "tool approvals",
+          "permission mode",
+          "tool behavior",
+        ],
+        items: [
+          {
+            id: "auto-mode-model",
+            key: "AUTO_MODE_MODEL",
+            control: AutoModeModelControl,
+          },
+          { id: "auto-mode-rules", key: "AUTO_MODE_RULES" },
+        ],
       },
       {
         id: "attachments",
@@ -390,35 +440,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             layout: "stacked",
             visible: settingAtoms.FILE_ANALYSIS_ENABLED,
             control: FileAnalysisModelsControl,
-          },
-        ],
-      },
-      {
-        title: "Scheduled Agents",
-        description: "Agents that run on their own on a schedule.",
-        items: [
-          {
-            id: "manage-scheduled-agents",
-            label: "Scheduled agents",
-            description: "Create, edit, and run your scheduled agents.",
-            keywords: ["schedule", "cron", "automation", "recurring"],
-            render: ScheduledAgentsNote,
-          },
-          {
-            id: "allow-scheduled-agents",
-            label: "Allow AgentOne to manage scheduled agents",
-            description: "AgentOne can view, create, and change scheduled agents when you ask.",
-            keywords: ["schedule", "cron", "automation", "tool"],
-            tool: { access: TOOL_SETS.scheduledAgents },
-          },
-          {
-            id: "ask-before-scheduled-agent-changes",
-            label: "Ask before changing scheduled agents",
-            description:
-              "Confirm before AgentOne creates, changes, or deletes a scheduled agent, unless in Auto mode.",
-            keywords: ["schedule", "approval", "confirm", "tool"],
-            visible: toolsEnabledAtom(TOOL_SETS.scheduledAgents),
-            tool: { approval: TOOL_SETS.scheduledAgentChanges },
           },
         ],
       },
@@ -593,14 +614,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             ),
           },
           {
-            id: "computer-use-permissions",
-            label: "Computer use permissions",
-            description: "Allow AgentOne to see and control other apps on your Mac.",
-            keywords: ["accessibility", "screen recording", "permission", "privacy"],
-            visible: computerUsePermissionsVisibleAtom,
-            render: ComputerUsePermissions,
-          },
-          {
             id: "allow-computer-use",
             label: "Allow AgentOne to use apps",
             description: "See what's on screen in other apps, and click, type, and scroll in them.",
@@ -648,29 +661,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             visible: toolsEnabledAtom(TOOL_SETS.feedback),
             tool: { approval: TOOL_SETS.feedback },
           },
-          { id: "confirm-yolo-mode", key: "CONFIRM_YOLO_MODE" },
-        ],
-      },
-      {
-        id: "auto-mode",
-        title: "Auto Mode",
-        description:
-          "When a chat's permission mode is set to Auto, a model checks each tool call that would need your approval and decides whether it can run.",
-        keywords: [
-          "auto mode",
-          "classifier",
-          "approval",
-          "tool approvals",
-          "permission mode",
-          "tool behavior",
-        ],
-        items: [
-          {
-            id: "auto-mode-model",
-            key: "AUTO_MODE_MODEL",
-            control: AutoModeModelControl,
-          },
-          { id: "auto-mode-rules", key: "AUTO_MODE_RULES" },
         ],
       },
     ],
@@ -862,6 +852,11 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             visible: isVirtualizationEnabledAtom,
           },
           { id: "mcp-parallel-load-limit", key: "MCP_PARALLEL_LOAD_LIMIT" },
+          {
+            id: "confirm-yolo-mode",
+            key: "CONFIRM_YOLO_MODE",
+            label: "Confirm Before Turning On YOLO Mode",
+          },
         ],
       },
     ],

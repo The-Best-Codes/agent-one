@@ -147,7 +147,7 @@ function useMissingComputerUsePermissionsReason() {
     .filter((permission) => !permissions[permission])
     .map((permission) => PERMISSION_NAMES[permission]);
   if (missing.length === 0) return null;
-  return `Allow ${formatList(missing)} above first.`;
+  return `Allow ${formatList(missing)} in Chats > Computer Use first.`;
 }
 
 export function ComputerUseToolToggle() {
