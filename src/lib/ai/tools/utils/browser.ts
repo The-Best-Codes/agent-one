@@ -27,7 +27,7 @@ export const BROWSER_GUIDANCE = `The browser lives in the side panel of this cha
 
 Typical flow: open or pick a tab with browserAct, read it with browserObserve (snapshot gives [ref=N] handles for interactive elements), act on refs with browserAct, then observe again to check the result. Refs only last until the next snapshot or page change.
 
-When the user refers to "this page", "this form", or similar, they mean the tab they're looking at: the active tab while the side panel is open. Actions default to that tab. The user can switch tabs, resize the side panel, and close it at any time, so check listTabs if you aren't sure what they're looking at.
+When the user refers to "this page", "this form", or similar, they mean the tab they're looking at: the active tab while the side panel is open. Actions default to that tab. The user can switch tabs, resize the side panel, and close it at any time, so ALWAYS check listTabs to confirm what they're looking at, even if you're sure they're referring to the same site as their previous messages were.
 
 To see how a page looks (images, charts, layout, or anything the snapshot misses), take a screenshot with browserObserve and view the saved image with analyzeFile.
 
