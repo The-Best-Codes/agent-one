@@ -251,10 +251,11 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
     };
     const turnId = createAgentOneTurnId();
     const continuedMessage = options.messages.at(-1);
-    let additionalUsage =
+    const continuedMetadata =
       continuedMessage?.role === "assistant"
-        ? ((continuedMessage.metadata as ChatMessageMetadata | undefined)?.additionalUsage ?? [])
-        : [];
+        ? (continuedMessage.metadata as ChatMessageMetadata | undefined)
+        : undefined;
+    let additionalUsage = continuedMetadata?.additionalUsage ?? [];
     let hasUnsentUsage = false;
     const onUsage = (usedModelId: string | undefined, usage: LanguageModelUsage) => {
       additionalUsage = addModelTokenUsage(additionalUsage, usedModelId, usage);
@@ -540,7 +541,11 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
       },
     });
 
-    let totalUsage = createEmptyMessageTokenUsage();
+    const continuesWithSameModel = continuedMetadata?.modelId === (modelId ?? undefined);
+    let totalUsage =
+      (continuesWithSameModel ? continuedMetadata?.totalUsage : undefined) ??
+      createEmptyMessageTokenUsage();
+    let previousModelUsage = continuesWithSameModel ? undefined : continuedMetadata?.totalUsage;
 
     return toUIMessageStream({
       stream: result.stream,
@@ -553,6 +558,15 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
         }
 
         hasUnsentUsage = false;
+
+        if (previousModelUsage) {
+          additionalUsage = addModelTokenUsage(
+            additionalUsage,
+            continuedMetadata?.modelId,
+            previousModelUsage,
+          );
+          previousModelUsage = undefined;
+        }
 
         totalUsage = addMessageTokenUsage(totalUsage, part.usage);
 
