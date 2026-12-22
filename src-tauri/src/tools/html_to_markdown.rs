@@ -1,4 +1,8 @@
-use htmd::{Element, HtmlToMarkdown, element_handler::Handlers, options::Options};
+use htmd::{
+    Element, HtmlToMarkdown,
+    element_handler::Handlers,
+    options::{NestingDepthLimit, Options},
+};
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -13,6 +17,7 @@ pub fn convert_html_to_markdown(html: &str) -> Result<String, String> {
         .options(Options {
             bare_pre_as_code_block: true,
             pad_table_cells: false,
+            nesting_depth_limit: NestingDepthLimit::Omit(256),
             ..Default::default()
         })
         .skip_tags(vec!["script", "style", "link", "meta"])
