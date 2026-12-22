@@ -3,11 +3,16 @@ name: "release"
 on:
   push:
     branches:
-      - release
+      - main
   schedule:
     - cron: "22 4 * * *"
   workflow_dispatch:
     inputs:
+      prerelease:
+        description: "Create the release as a prerelease"
+        required: false
+        type: boolean
+        default: false
       snap-only:
         description: "Skip full build and only rebuild the snap from the release .deb"
         required: false
@@ -21,29 +26,88 @@ on:
 
 jobs:
   create-release:
-    if: ${{ github.event_name != 'schedule' && !inputs.snap-only && !inputs.warm-cache }}
+    if: >-
+      ${{
+        (github.event_name == 'push' && contains(github.event.head_commit.message, 'Release:')) ||
+        (github.event_name == 'workflow_dispatch' && !inputs.snap-only && !inputs.warm-cache)
+      }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+    outputs:
+      channel: ${{ steps.channel.outputs.channel }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Resolve release channel
+        id: channel
+        env:
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            CHANNEL=$([ "$PRERELEASE" = "true" ] && echo prerelease || echo stable)
+          else
+            CHANNEL=$(git log -1 --format='%(trailers:key=Release,valueonly)' | sed '/^[[:space:]]*$/d')
+          fi
+
+          if [ -z "$CHANNEL" ]; then
+            echo "::notice::No Release trailer on the pushed commit, skipping release"
+            exit 0
+          fi
+
+          VERSION=$(head -n1 .version | tr -d '[:space:]')
+          case "$CHANNEL" in
+            stable)
+              if [[ "$VERSION" == *-* ]]; then
+                echo "::error::Stable releases can't use the prerelease version $VERSION"
+                exit 1
+              fi
+              ;;
+            prerelease)
+              if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]]; then
+                echo "::error::Prereleases need a numeric prerelease version like 1.4.0-1, got $VERSION"
+                exit 1
+              fi
+              ;;
+            *)
+              echo "::error::Unknown release channel '$CHANNEL', expected 'stable' or 'prerelease'"
+              exit 1
+              ;;
+          esac
+
+          echo "channel=$CHANNEL" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
       - name: Create release draft
+        if: steps.channel.outputs.channel != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.channel.outputs.version }}
+          IS_PRERELEASE: ${{ steps.channel.outputs.channel == 'prerelease' }}
         run: |
-          VERSION=$(head -n1 .version | tr -d '[:space:]')
           TAG="agent-one-v${VERSION}"
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
+          IS_DRAFT=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null || true)
+          if [ "$IS_DRAFT" = "false" ]; then
+            echo "::error::$TAG is already published, bump the version first"
+            exit 1
+          elif [ "$IS_DRAFT" = "true" ]; then
+            gh release edit "$TAG" --target "$GITHUB_SHA" --prerelease="$IS_PRERELEASE"
+          else
             gh release create "$TAG" \
               --draft \
+              --target "$GITHUB_SHA" \
+              --prerelease="$IS_PRERELEASE" \
               --title "AgentOne v${VERSION}" \
               --notes "# [Click to Download AgentOne](https://www.agent-one.dev/download)"
           fi
 
   release-tauri:
     needs: create-release
-    if: ${{ !failure() && !cancelled() && !inputs.snap-only }}
+    if: >-
+      ${{
+        !failure() && !cancelled() &&
+        (github.event_name == 'schedule' || inputs.warm-cache || needs.create-release.outputs.channel != '')
+      }}
     permissions:
       contents: write
     env:
@@ -206,7 +270,7 @@ jobs:
           releaseName: "AgentOne v__VERSION__"
           releaseBody: "# [Click to Download AgentOne](https://www.agent-one.dev/download)"
           releaseDraft: true
-          prerelease: false
+          prerelease: ${{ needs.create-release.outputs.channel == 'prerelease' }}
           args: ${{ matrix.args }}
           updaterJsonPreferNsis: true
 

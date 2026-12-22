@@ -119,9 +119,9 @@ jobs:
           TITLE="${{ steps.meta.outputs.title }}"
           IS_PRERELEASE="${{ steps.meta.outputs.is_prerelease }}"
 
-          PRERELEASE_FLAG=""
+          CHANNEL_FLAG="--latest"
           if [ "$IS_PRERELEASE" = "true" ]; then
-            PRERELEASE_FLAG="--prerelease"
+            CHANNEL_FLAG="--prerelease"
           fi
 
           # Check if the release already exists on the target
@@ -131,15 +131,14 @@ jobs:
               --repo "$TARGET_REPO" \
               --title "$TITLE" \
               --notes-file /tmp/release-notes.md \
-              --latest
+              "$CHANNEL_FLAG"
           else
             echo "Creating target release $TAG..."
             gh release create "$TAG" \
               --repo "$TARGET_REPO" \
               --title "$TITLE" \
               --notes-file /tmp/release-notes.md \
-              --latest \
-              $PRERELEASE_FLAG
+              "$CHANNEL_FLAG"
           fi
 
           echo "Uploading assets..."

@@ -113,6 +113,18 @@ snapcraft export-login --snaps=agent-one --channels=stable -
 
 Every new version needs a matching update deployed to the website (www.agent-one.dev) before the release goes out, or AgentOne models will stop working for people on that version. Ask before publishing a release if you aren't sure the website is ready.
 
+Releases are triggered by a `Release` [Git trailer](https://git-scm.com/docs/git-interpret-trailers) on the last commit of a push to `main`:
+
+```bash
+git commit -s -m "chore: bump version (1.4.0)" --trailer "Release: stable"
+git commit -s -m "chore: bump version (1.4.0-1)" --trailer "Release: prerelease"
+```
+
+- Both build a draft release. Nothing ships until the draft is published on GitHub.
+- Prerelease versions must look like `1.4.0-1`, since the Windows MSI bundler only accepts numeric prerelease identifiers.
+- Published prereleases are mirrored to the public repo, but they aren't marked as latest (so the updater ignores them) and aren't sent to the Microsoft Store, AUR, or Snap Store.
+- To release without a commit, run the `release` workflow manually on `main`.
+
 ## Updating Dependencies
 
 - `bun update` and `cargo update` to update dependencies (safe)
