@@ -10,6 +10,7 @@ import { getProject, updateProject } from "@/lib/projects";
 
 const logger = getLogger(import.meta.url);
 
+const MAX_PENDING_REWRITES = 50;
 const memorySeenByRewrite = new Map<string, string>();
 
 const memoryOperationSchema = z.object({
@@ -81,7 +82,12 @@ export const createMemoryTool = (context: ChatToolsContext) => {
     description: `Update your memory, plain text that you see in every chat. Use edit to replace part of it, or rewrite to replace all of it. It can be at most ${MAX_MEMORY_CHARS} characters.`,
     inputSchema: memoryOperationSchema,
     onInputAvailable: ({ input, toolCallId }) => {
-      if (input.operation === "rewrite") memorySeenByRewrite.set(toolCallId, lastSeen);
+      if (input.operation !== "rewrite") return;
+      memorySeenByRewrite.set(toolCallId, lastSeen);
+      if (memorySeenByRewrite.size > MAX_PENDING_REWRITES) {
+        const [oldestToolCallId] = memorySeenByRewrite.keys();
+        memorySeenByRewrite.delete(oldestToolCallId);
+      }
     },
     execute: async ({ operation, oldText, newText }, { toolCallId }) => {
       logger.verbose("Executing memory tool with operation:", operation);

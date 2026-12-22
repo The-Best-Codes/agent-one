@@ -1,6 +1,7 @@
 import { atom, type Atom } from "jotai";
 import { atomWithStorage, unwrap } from "jotai/utils";
 
+import { loadable } from "@/lib/jotai/loadable";
 import { keyringStorage } from "@/lib/storage/keyring-storage";
 
 const STORAGE_KEY = "agent-one-local-provider-api-keys";
@@ -18,6 +19,8 @@ export const localProviderApiKeysAtom = unwrap(
   localProviderApiKeysStorageAtom,
   (prev) => prev ?? {},
 );
+
+export const localProviderApiKeysLoadableAtom = loadable(localProviderApiKeysStorageAtom);
 
 const localProviderApiKeyAtomCache = new Map<string, Atom<string>>();
 

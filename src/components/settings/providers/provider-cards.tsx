@@ -1,6 +1,6 @@
 import { IconFilter, IconInfoCircle } from "@tabler/icons-react";
 import { useAtomValue, useSetAtom } from "jotai";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { SearchInput } from "@/components/common/search-input";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -24,11 +24,15 @@ import {
   addCustomProviderAtom,
   type NewCustomProviderData,
 } from "@/lib/jotai/custom-provider-atoms";
-import { providerListItemsAtom, type ProviderKind } from "@/lib/jotai/providers-atoms";
+import {
+  providerListItemsAtom,
+  type ProviderKind,
+  type ProviderRef,
+} from "@/lib/jotai/providers-atoms";
 
 import { ModelListMenu } from "./model-list-menu";
 import { AddProviderButton } from "./provider-actions";
-import { ProviderListItem } from "./provider-list-item";
+import { ProviderItemDialogs, ProviderListItem } from "./provider-list-item";
 import { VirtualizedProviderList } from "./virtualized-provider-list";
 
 export function ProvidersIntro() {
@@ -92,6 +96,11 @@ function matchesProviderFilter(
 export function Providers() {
   const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState<ProviderFilter>("all");
+  const [activeProvider, setActiveProvider] = useState<{
+    provider: ProviderRef;
+    mode: "setup" | "edit";
+  } | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
   const providers = useAtomValue(providerListItemsAtom);
   const addCustomProvider = useSetAtom(addCustomProviderAtom);
   const setCustomProviderApiKey = useSetAtom(setCustomProviderApiKeyAtom);
@@ -107,6 +116,11 @@ export function Providers() {
         .sort((left, right) => collator.compare(left.name, right.name)),
     [filter, normalizedQuery, providers],
   );
+
+  const handleOpenProvider = useCallback((provider: ProviderRef, mode: "setup" | "edit") => {
+    setActiveProvider({ provider, mode });
+    setDialogOpen(true);
+  }, []);
 
   const handleAddProvider = (data: NewCustomProviderData, apiKey: string) => {
     const providerId = addCustomProvider(data);
@@ -175,11 +189,23 @@ export function Providers() {
           getKey={(provider) => `${provider.kind}:${provider.id}`}
           label="Providers"
           searchQuery={normalizedQuery}
-          renderItem={(provider) => <ProviderListItem kind={provider.kind} id={provider.id} />}
+          renderItem={(provider) => (
+            <ProviderListItem kind={provider.kind} id={provider.id} onOpen={handleOpenProvider} />
+          )}
         />
       ) : (
         <p className="text-muted-foreground py-4 text-center text-sm">No providers found.</p>
       )}
+
+      {activeProvider ? (
+        <ProviderItemDialogs
+          key={`${activeProvider.provider.kind}:${activeProvider.provider.id}`}
+          provider={activeProvider.provider}
+          mode={activeProvider.mode}
+          open={dialogOpen}
+          onOpenChange={setDialogOpen}
+        />
+      ) : null}
     </>
   );
 }

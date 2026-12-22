@@ -23,15 +23,27 @@ import {
 import { DeleteProviderDialog } from "./provider-actions";
 import { ProviderDialog } from "./provider-dialog";
 
-export const ProviderListItem = memo(function ProviderListItem({ kind, id }: ProviderRef) {
+type ProviderDialogMode = "setup" | "edit";
+
+interface ProviderListItemProps extends ProviderRef {
+  onOpen: (provider: ProviderRef, mode: ProviderDialogMode) => void;
+}
+
+interface ProviderItemDialogsProps {
+  provider: ProviderRef;
+  mode: ProviderDialogMode;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+export const ProviderListItem = memo(function ProviderListItem({
+  kind,
+  id,
+  onOpen,
+}: ProviderListItemProps) {
   const state = useAtomValue(getProviderStateAtom({ kind, id }));
   const apiKey = useAtomValue(getProviderApiKeyAtom({ kind, id }));
   const updateProvider = useSetAtom(updateProviderAtom);
-  const deleteCustomProvider = useSetAtom(deleteCustomProviderAtom);
-  const deleteCustomProviderApiKey = useSetAtom(deleteCustomProviderApiKeyAtom);
-  const [dialogMode, setDialogMode] = useState<"setup" | "edit">("edit");
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
   if (!state) {
     return null;
@@ -40,69 +52,84 @@ export const ProviderListItem = memo(function ProviderListItem({ kind, id }: Pro
   const showMissingKeyWarning =
     state.kind === "built-in" && state.isSetUp && state.enabled && !apiKey && !state.hasEnvKey;
 
-  const openDialog = () => {
-    setDialogMode(state.isSetUp ? "edit" : "setup");
-    setDialogOpen(true);
-  };
+  const openDialog = () => onOpen({ kind, id }, state.isSetUp ? "edit" : "setup");
+
+  return (
+    <Item size="xs" className="py-1.5 pr-0 pl-0.5">
+      <ItemMedia>
+        <ProviderLogo id={state.id} title={state.name} />
+      </ItemMedia>
+      <ItemContent>
+        <ItemTitle>
+          <button
+            type="button"
+            className="cursor-pointer truncate text-left outline-none"
+            onClick={openDialog}
+          >
+            {state.name}
+          </button>
+          {showMissingKeyWarning ? (
+            <AdaptiveTooltip>
+              <AdaptiveTooltipTrigger asChild>
+                <span className="text-muted-foreground inline-flex">
+                  <IconAlertTriangle className="size-4" />
+                </span>
+              </AdaptiveTooltipTrigger>
+              <AdaptiveTooltipContent>No API key set</AdaptiveTooltipContent>
+            </AdaptiveTooltip>
+          ) : null}
+        </ItemTitle>
+      </ItemContent>
+      <ItemActions>
+        {state.isSetUp ? (
+          <>
+            <Button
+              variant="outline"
+              size="icon-xs"
+              aria-label={`Configure ${state.name}`}
+              onClick={openDialog}
+            >
+              <IconSettings />
+            </Button>
+            <Switch
+              className="after:inset-y-0"
+              checked={state.enabled}
+              onCheckedChange={(enabled) => updateProvider(state, { enabled })}
+              aria-label={`Use ${state.name}`}
+            />
+          </>
+        ) : (
+          <Button variant="outline" size="xs" onClick={openDialog}>
+            Set up
+          </Button>
+        )}
+      </ItemActions>
+    </Item>
+  );
+});
+
+export function ProviderItemDialogs({
+  provider,
+  mode,
+  open,
+  onOpenChange,
+}: ProviderItemDialogsProps) {
+  const state = useAtomValue(getProviderStateAtom(provider));
+  const deleteCustomProvider = useSetAtom(deleteCustomProviderAtom);
+  const deleteCustomProviderApiKey = useSetAtom(deleteCustomProviderApiKeyAtom);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+
+  if (!state) {
+    return null;
+  }
 
   return (
     <>
-      <Item size="xs" className="py-1.5 pr-0 pl-0.5">
-        <ItemMedia>
-          <ProviderLogo id={state.id} title={state.name} />
-        </ItemMedia>
-        <ItemContent>
-          <ItemTitle>
-            <button
-              type="button"
-              className="cursor-pointer truncate text-left outline-none"
-              onClick={openDialog}
-            >
-              {state.name}
-            </button>
-            {showMissingKeyWarning ? (
-              <AdaptiveTooltip>
-                <AdaptiveTooltipTrigger asChild>
-                  <span className="text-muted-foreground inline-flex">
-                    <IconAlertTriangle className="size-4" />
-                  </span>
-                </AdaptiveTooltipTrigger>
-                <AdaptiveTooltipContent>No API key set</AdaptiveTooltipContent>
-              </AdaptiveTooltip>
-            ) : null}
-          </ItemTitle>
-        </ItemContent>
-        <ItemActions>
-          {state.isSetUp ? (
-            <>
-              <Button
-                variant="outline"
-                size="icon-xs"
-                aria-label={`Configure ${state.name}`}
-                onClick={openDialog}
-              >
-                <IconSettings />
-              </Button>
-              <Switch
-                className="after:inset-y-0"
-                checked={state.enabled}
-                onCheckedChange={(enabled) => updateProvider(state, { enabled })}
-                aria-label={`Use ${state.name}`}
-              />
-            </>
-          ) : (
-            <Button variant="outline" size="xs" onClick={openDialog}>
-              Set up
-            </Button>
-          )}
-        </ItemActions>
-      </Item>
-
       <ProviderDialog
         provider={state}
-        mode={dialogMode}
-        open={dialogOpen}
-        onOpenChange={setDialogOpen}
+        mode={mode}
+        open={open}
+        onOpenChange={onOpenChange}
         onDelete={state.kind === "custom" ? () => setDeleteDialogOpen(true) : undefined}
       />
 
@@ -113,7 +140,7 @@ export const ProviderListItem = memo(function ProviderListItem({ kind, id }: Pro
           providerName={state.name}
           onConfirm={() => {
             setDeleteDialogOpen(false);
-            setDialogOpen(false);
+            onOpenChange(false);
             deleteCustomProvider(state.id);
             void deleteCustomProviderApiKey(state.id);
           }}
@@ -121,4 +148,4 @@ export const ProviderListItem = memo(function ProviderListItem({ kind, id }: Pro
       ) : null}
     </>
   );
-});
+}

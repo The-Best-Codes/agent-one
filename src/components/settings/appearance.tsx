@@ -9,7 +9,7 @@ import {
   IconX,
 } from "@tabler/icons-react";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
 
@@ -179,6 +179,14 @@ export function FontControl() {
   const setActiveCustomFontId = useSetAtom(appearanceAtoms.CUSTOM_FONT_ID);
   const removeCustomFont = useSetAtom(removeCustomFontAtom);
   const [pendingRemoveId, setPendingRemoveId] = useState<string | null>(null);
+  const mountedRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const resolvedFont = resolveFontSetting(font);
   const fonts = Array.isArray(customFonts) ? customFonts : [];
@@ -194,7 +202,7 @@ export function FontControl() {
       const { fonts: added, failed } = await importCustomFonts();
       if (added.length > 0) {
         setCustomFonts([...fonts, ...added]);
-        selectFont(added[0].id);
+        if (mountedRef.current) selectFont(added[0].id);
       }
       if (failed.length > 0) {
         toast.error("Couldn't add font", { description: `Not a valid font: ${failed.join(", ")}` });

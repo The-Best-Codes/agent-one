@@ -254,18 +254,18 @@ function TtsApiKeyField({ id }: { id: TtsProviderId }) {
   );
 }
 
-function OpenAiVoiceFields() {
+function InstructedVoiceFields({ id }: { id: "openai" | "google" }) {
   const [ttsSettings, updateTtsSettings] = useTtsSettings();
-  const settings = ttsSettings.openai;
-  const option = TTS_PROVIDER_OPTIONS.find((provider) => provider.id === "openai");
-  const update = (openai: Partial<TtsSettings["openai"]>) =>
-    updateTtsSettings({ openai: { ...settings, ...openai } });
+  const settings = ttsSettings[id];
+  const option = TTS_PROVIDER_OPTIONS.find((provider) => provider.id === id);
+  const update = (updates: Partial<typeof settings>) =>
+    updateTtsSettings({ ...ttsSettings, [id]: { ...settings, ...updates } });
 
   return (
     <FieldGroup>
       <div className="grid gap-4 sm:grid-cols-2">
         <OptionSelect
-          id="tts-openai-voice"
+          id={`tts-${id}-voice`}
           label="Voice"
           value={settings.voice}
           options={option?.voices ?? []}
@@ -273,7 +273,7 @@ function OpenAiVoiceFields() {
           onValueChange={(voice) => update({ voice })}
         />
         <OptionSelect
-          id="tts-openai-model"
+          id={`tts-${id}-model`}
           label="Voice Model"
           value={settings.model}
           options={option?.models ?? []}
@@ -282,9 +282,9 @@ function OpenAiVoiceFields() {
         />
       </div>
       <Field>
-        <FieldLabel htmlFor="tts-openai-speed">Speech Rate</FieldLabel>
+        <FieldLabel htmlFor={`tts-${id}-speed`}>Speech Rate</FieldLabel>
         <NumberInput
-          id="tts-openai-speed"
+          id={`tts-${id}-speed`}
           min={0.25}
           max={4}
           step="0.05"
@@ -293,60 +293,9 @@ function OpenAiVoiceFields() {
         />
       </Field>
       <Field>
-        <FieldLabel htmlFor="tts-openai-instructions">How It Should Sound</FieldLabel>
+        <FieldLabel htmlFor={`tts-${id}-instructions`}>How It Should Sound</FieldLabel>
         <Textarea
-          id="tts-openai-instructions"
-          value={settings.instructions}
-          onChange={(event) => update({ instructions: event.target.value })}
-          placeholder="Optional, for example: warm, calm, and conversational"
-        />
-      </Field>
-    </FieldGroup>
-  );
-}
-
-function GoogleVoiceFields() {
-  const [ttsSettings, updateTtsSettings] = useTtsSettings();
-  const settings = ttsSettings.google;
-  const option = TTS_PROVIDER_OPTIONS.find((provider) => provider.id === "google");
-  const update = (google: Partial<TtsSettings["google"]>) =>
-    updateTtsSettings({ google: { ...settings, ...google } });
-
-  return (
-    <FieldGroup>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <OptionSelect
-          id="tts-google-voice"
-          label="Voice"
-          value={settings.voice}
-          options={option?.voices ?? []}
-          placeholder="Choose a voice"
-          onValueChange={(voice) => update({ voice })}
-        />
-        <OptionSelect
-          id="tts-google-model"
-          label="Voice Model"
-          value={settings.model}
-          options={option?.models ?? []}
-          placeholder="Choose a voice model"
-          onValueChange={(model) => update({ model })}
-        />
-      </div>
-      <Field>
-        <FieldLabel htmlFor="tts-google-speed">Speech Rate</FieldLabel>
-        <NumberInput
-          id="tts-google-speed"
-          min={0.25}
-          max={4}
-          step="0.05"
-          value={settings.speed}
-          onValueChange={(speed) => update({ speed })}
-        />
-      </Field>
-      <Field>
-        <FieldLabel htmlFor="tts-google-instructions">How It Should Sound</FieldLabel>
-        <Textarea
-          id="tts-google-instructions"
+          id={`tts-${id}-instructions`}
           value={settings.instructions}
           onChange={(event) => update({ instructions: event.target.value })}
           placeholder="Optional, for example: warm, calm, and conversational"
@@ -498,11 +447,10 @@ function TtsVoiceFields({ id }: { id: TtsOptionId }) {
         />
       );
     case "openai":
-      return <OpenAiVoiceFields />;
+    case "google":
+      return <InstructedVoiceFields id={id} />;
     case "elevenlabs":
       return <ElevenLabsVoiceFields />;
-    case "google":
-      return <GoogleVoiceFields />;
   }
 }
 

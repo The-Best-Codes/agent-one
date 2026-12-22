@@ -577,7 +577,7 @@ const ModelRow = memo(function ModelRow({
   );
 });
 
-interface ModelListMenuProps {
+interface ProviderModelActionsMenuProps {
   canRefresh: boolean;
   canDeleteAll: boolean;
   hasBuiltInModels: boolean;
@@ -585,13 +585,13 @@ interface ModelListMenuProps {
   onDeleteAll: () => void;
 }
 
-function ModelListMenu({
+function ProviderModelActionsMenu({
   canRefresh,
   canDeleteAll,
   hasBuiltInModels,
   onRefresh,
   onDeleteAll,
-}: ModelListMenuProps) {
+}: ProviderModelActionsMenuProps) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const deleteAllLabel = hasBuiltInModels ? "Remove All Changes" : "Delete All Models";
 
@@ -868,7 +868,7 @@ export function ProviderModelList({
         />
         {findModelsButton}
         {addModelButton}
-        <ModelListMenu
+        <ProviderModelActionsMenu
           canRefresh={Boolean(baseUrl) && fetchState === "idle"}
           canDeleteAll={models.length > 0}
           hasBuiltInModels={hasBuiltInModels}

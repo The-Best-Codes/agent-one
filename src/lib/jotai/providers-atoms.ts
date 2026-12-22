@@ -142,12 +142,12 @@ const providerStateAtomFamily = atomFamily((key: string) =>
         modelListUrl,
         enabled: config.enabled,
         isSetUp:
-          config.setUp ??
-          (config.enabled ||
-            config.models.length > 0 ||
-            Object.keys(config.headers).length > 0 ||
-            Boolean(get(getApiKeyAtom(id as ProviderId))) ||
-            Boolean(get(providerSetupDismissedAtom)[id])),
+          config.enabled ||
+          (config.setUp ??
+            (config.models.length > 0 ||
+              Object.keys(config.headers).length > 0 ||
+              Boolean(get(getApiKeyAtom(id as ProviderId))) ||
+              Boolean(get(providerSetupDismissedAtom)[id]))),
         discoverModelsOnStartup:
           Boolean(modelListUrl) &&
           (config.discoverModelsOnStartup ?? DEFAULT_DISCOVER_MODELS_ON_STARTUP[kind]),
@@ -197,11 +197,12 @@ export function getProviderApiKeyAtom({ kind, id }: ProviderRef): Atom<string> {
 
 export const updateProviderAtom = atom(
   null,
-  (_get, set, { kind, id }: ProviderRef, updates: ProviderUpdates) => {
+  (get, set, { kind, id }: ProviderRef, updates: ProviderUpdates) => {
     const { name, baseUrl, setUp, ...sharedUpdates } = updates;
 
     if (kind === "built-in") {
-      const nextSetUp = setUp ?? (sharedUpdates.enabled === undefined ? undefined : true);
+      const setUpAfterEdit = get(getProviderStateAtom({ kind, id }))?.isSetUp ? undefined : false;
+      const nextSetUp = setUp ?? (sharedUpdates.enabled === undefined ? setUpAfterEdit : true);
       set(getProviderConfigAtom(id as ProviderId), (previous) => ({
         ...previous,
         ...sharedUpdates,
@@ -273,7 +274,7 @@ export async function discoverProviderModels(ref: ProviderRef) {
     state.id,
   );
   const current = store.get(getProviderStateAtom(ref));
-  if (!current) {
+  if (!current || current.modelListUrl !== state.modelListUrl) {
     return;
   }
 

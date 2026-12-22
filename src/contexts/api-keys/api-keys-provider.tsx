@@ -3,6 +3,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef } from "react";
 
 import { apiKeysLoadingAtom } from "@/lib/jotai/api-key-atoms";
 import { customProviderApiKeysLoadableAtom } from "@/lib/jotai/custom-provider-api-key-atoms";
+import { localProviderApiKeysLoadableAtom } from "@/lib/jotai/local-provider-api-key-atoms";
 import { getLogger } from "@/lib/logger";
 
 import { ApiKeysContext } from "./api-keys-context";
@@ -12,7 +13,11 @@ const logger = getLogger(import.meta.url);
 export const ApiKeysProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const isBuiltInKeysLoading = useAtomValue(apiKeysLoadingAtom);
   const customKeysLoadable = useAtomValue(customProviderApiKeysLoadableAtom);
-  const isApiKeysLoading = isBuiltInKeysLoading || customKeysLoadable.state === "loading";
+  const localKeysLoadable = useAtomValue(localProviderApiKeysLoadableAtom);
+  const isApiKeysLoading =
+    isBuiltInKeysLoading ||
+    customKeysLoadable.state === "loading" ||
+    localKeysLoadable.state === "loading";
 
   const deferredRef = useRef<{
     promise: Promise<void>;

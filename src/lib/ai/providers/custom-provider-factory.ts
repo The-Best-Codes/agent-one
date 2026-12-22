@@ -85,7 +85,7 @@ export async function fetchProviderModelMetadata(
 ): Promise<ProviderModelMetadata[]> {
   if (providerId === LM_STUDIO_PROVIDER_ID) {
     try {
-      return await fetchLmStudioModels(baseUrl, headers);
+      return await fetchLmStudioModels(baseUrl, buildRequestHeaders(apiKey, headers));
     } catch (error) {
       logger.warn("LM Studio v1 models API unavailable, falling back to /v1/models", error);
     }

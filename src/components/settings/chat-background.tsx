@@ -10,7 +10,7 @@ import { appLocalDataDir, extname, join } from "@tauri-apps/api/path";
 import { open } from "@tauri-apps/plugin-dialog";
 import { BaseDirectory, mkdir, readFile, remove, writeFile } from "@tauri-apps/plugin-fs";
 import { useAtom, useSetAtom } from "jotai";
-import { type ComponentProps, useRef, useState } from "react";
+import { type ComponentProps, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -132,6 +132,14 @@ export function ChatBackgroundPicker() {
   >([]);
   const [removingCustomUrl, setRemovingCustomUrl] = useState<string | null>(null);
   const addingCustomBackgroundRef = useRef(false);
+  const mountedRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const removeManagedBackgroundFile = async (url: string) => {
     const thumbnailUrl = chatBackground.customThumbnails?.[url];
@@ -211,7 +219,9 @@ export function ChatBackgroundPicker() {
 
         return { ...chatBackgroundDefaults, ...prev, customUrls };
       });
-      updateChatBackground({ preset: "custom", customUrl: imageAbsolutePath });
+      if (mountedRef.current) {
+        updateChatBackground({ preset: "custom", customUrl: imageAbsolutePath });
+      }
 
       try {
         await createThumbnailFile(imageUrl, thumbnailRelativePath);
