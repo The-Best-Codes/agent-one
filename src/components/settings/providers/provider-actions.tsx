@@ -1,4 +1,4 @@
-import { IconArrowRight } from "@tabler/icons-react";
+import { IconArrowRight, IconPlus } from "@tabler/icons-react";
 import { useState } from "react";
 
 import { HttpHeadersEditor } from "@/components/common/key-value-editor";
@@ -70,11 +70,7 @@ function getDefaultProviderName(baseUrl: string) {
   }
 }
 
-export function AddOpenAICompatibleDialog({
-  open,
-  onOpenChange,
-  onAdd,
-}: AddOpenAICompatibleDialogProps) {
+function AddOpenAICompatibleDialog({ open, onOpenChange, onAdd }: AddOpenAICompatibleDialogProps) {
   const [draft, setDraft] = useState<ProviderDraftState>(EMPTY_PROVIDER_DRAFT);
   const [tab, setTab] = useState("api");
 
@@ -222,6 +218,30 @@ export function AddOpenAICompatibleDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+interface AddProviderButtonProps {
+  onAddProvider: (data: NewCustomProviderData, apiKey: string) => void;
+}
+
+export function AddProviderButton({ onAddProvider }: AddProviderButtonProps) {
+  const [dialogOpen, setDialogOpen] = useState(false);
+
+  return (
+    <>
+      <Button variant="outline" aria-label="Add Provider" onClick={() => setDialogOpen(true)}>
+        <IconPlus data-icon="inline-start" />
+        <span className="sm:hidden">Add</span>
+        <span className="hidden sm:inline">Add Provider</span>
+      </Button>
+
+      <AddOpenAICompatibleDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        onAdd={onAddProvider}
+      />
+    </>
   );
 }
 

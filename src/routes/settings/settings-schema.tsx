@@ -20,16 +20,18 @@ import {
   TitleMethodControl,
   TitleModelControl,
 } from "@/components/settings/chat-titles";
-import { FileAnalysisModelsControl } from "@/components/settings/file-analysis";
 import { AppUpdates, DebugTools, HelpLinks } from "@/components/settings/help-and-updates";
 import { ShortcutList } from "@/components/settings/keyboard-shortcuts";
 import { LongChatsControl } from "@/components/settings/long-chats";
 import { MemoryControl } from "@/components/settings/memory";
+import {
+  AutoModeModelControl,
+  FileAnalysisModelsControl,
+} from "@/components/settings/model-controls";
 import { NotificationSettingsButton } from "@/components/settings/permissions";
 import { Providers, ProvidersIntro } from "@/components/settings/providers/provider-cards";
 import { TtsProviders } from "@/components/settings/providers/tts-providers";
 import type { SettingsLayout } from "@/components/settings/setting-controls";
-import { AutoModeModelControl } from "@/components/settings/tools/auto-mode-controls";
 import { BUILT_IN_TOOL_GROUPS } from "@/components/settings/tools/tools-metadata";
 import { ToolsSettings } from "@/components/settings/tools/tools-settings";
 import { ChatSyncStatus } from "@/components/sync/chat-sync-status";
@@ -436,10 +438,10 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
         id: "attachments",
         title: "Attachments",
         description:
-          "The model gets the path of each file you attach. When it needs to know what's in a file it can't read, like an image or a PDF, it can ask another model to analyze it.",
+          "When AgentOne can't read a file itself, like an image or a PDF, it can ask another model to analyze it.",
         keywords: ["attachments", "files", "images", "pdf", "upload"],
         items: [
-          { id: "file-analysis-enabled", key: "FILE_ANALYSIS_ENABLED" },
+          { id: "file-analysis-enabled", key: "FILE_ANALYSIS_ENABLED", description: "" },
           {
             id: "file-analysis-models",
             key: "FILE_ANALYSIS_MODELS",

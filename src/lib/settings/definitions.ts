@@ -225,8 +225,7 @@ export const SETTINGS = {
   FILE_ANALYSIS_MODELS: data<FileAnalysisModelSettings>({
     keywords: ["attachments", "images", "video", "audio", "pdf", "vision", "files", "model"],
     label: "Models for analyzing files",
-    description:
-      "The model AgentOne uses to analyze each type of file. Pick a model that can read that type of file. By default, the chat's own model is used.",
+    description: "Pick a model that can read each type of file.",
     default: {},
   }),
   COLLAPSED_SIDEBAR_LAYOUT: select({

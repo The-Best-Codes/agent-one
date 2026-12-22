@@ -26,8 +26,8 @@ import {
 } from "@/lib/jotai/custom-provider-atoms";
 import { providerListItemsAtom, type ProviderKind } from "@/lib/jotai/providers-atoms";
 
-import { AddProviderButton } from "./add-provider-button";
 import { ModelListMenu } from "./model-list-menu";
+import { AddProviderButton } from "./provider-actions";
 import { ProviderListItem } from "./provider-list-item";
 import { VirtualizedProviderList } from "./virtualized-provider-list";
 

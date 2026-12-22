@@ -41,7 +41,7 @@ export function useChat(
 ) {
   const extractReasoningEnabled = useAtomValue(settingAtoms.EXTRACT_REASONING_ENABLED);
   const autoModeModelId = useAtomValue(settingAtoms.AUTO_MODE_MODEL);
-  const { getChatModelById } = useModelCatalog();
+  const { AVAILABLE_ENABLED_CHAT_MODELS, getChatModelById } = useModelCatalog();
   const autoModeModelData = autoModeModelId ? getChatModelById(autoModeModelId) : undefined;
   const autoModeModel = useMemo(
     () => autoModeModelData?.getLanguageModel() ?? null,
@@ -98,6 +98,10 @@ export function useChat(
   useEffect(() => {
     transport.updateAnalyzeFileModels(analyzeFileModels);
   }, [analyzeFileModels, transport]);
+
+  useEffect(() => {
+    transport.updateAvailableModels(AVAILABLE_ENABLED_CHAT_MODELS);
+  }, [AVAILABLE_ENABLED_CHAT_MODELS, transport]);
 
   useEffect(() => {
     transport.updateModelId(modelId);
@@ -163,6 +167,7 @@ export function useChat(
     transport.updateModel(model, providerName);
     transport.updateAutoModeModel(autoModeModel);
     transport.updateAnalyzeFileModels(analyzeFileModels);
+    transport.updateAvailableModels(AVAILABLE_ENABLED_CHAT_MODELS);
     transport.updateModelId(modelId);
     transport.updateModelConfig(modelConfig);
     transport.updateContextWindow(contextWindow);
@@ -171,6 +176,7 @@ export function useChat(
     model,
     autoModeModel,
     analyzeFileModels,
+    AVAILABLE_ENABLED_CHAT_MODELS,
     modelId,
     providerName,
     modelConfig,

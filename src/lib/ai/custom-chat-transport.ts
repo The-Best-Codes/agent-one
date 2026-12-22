@@ -24,6 +24,7 @@ import {
   getDisabledExtensions,
   getToolSearchMode,
   type ModelConfig,
+  type ModelData,
   type ToolBehavior,
   type ToolSearchMode,
 } from "@/hooks/ai/use-model-catalog";
@@ -66,6 +67,7 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
   private model: LanguageModel | null;
   private autoModeModel: LanguageModel | null = null;
   private analyzeFileModels: Partial<Record<FileKind, LanguageModel>> = {};
+  private availableModels: ModelData[] = [];
   private modelId: string | null;
   private providerName: string | null;
   private modelConfig: ModelConfig;
@@ -128,6 +130,10 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
 
   updateAnalyzeFileModels(models: Partial<Record<FileKind, LanguageModel>>) {
     this.analyzeFileModels = models;
+  }
+
+  updateAvailableModels(models: ModelData[]) {
+    this.availableModels = models;
   }
 
   updateModelId(modelId: string | null) {
@@ -275,6 +281,7 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
       parentTurnId: turnId,
       model: baseModel,
       modelConfig,
+      availableModels: this.availableModels,
       systemPrompt,
       extractReasoningEnabled,
       getTools: () =>

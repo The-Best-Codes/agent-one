@@ -113,7 +113,8 @@ export const BUILT_IN_TOOL_GROUPS: BuiltInToolGroup[] = [
       {
         id: "subagents",
         label: "Use subagents",
-        description: "Hand focused work to a subagent that uses your current model and tools.",
+        description:
+          "Hand focused work to a subagent that uses the same tools, with your current model or another one.",
         keywords: ["subagent", "delegate", "spawn"],
         access: TOOL_SETS.subAgents,
         disableWarning:

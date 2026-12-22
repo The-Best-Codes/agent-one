@@ -12,12 +12,14 @@ import {
   type UIMessage,
   wrapLanguageModel,
 } from "ai";
+import fuzzysort from "fuzzysort";
 import { z } from "zod";
 
 import {
   getReasoningEffort,
   getToolCallConcurrency,
   type ModelConfig,
+  type ModelData,
 } from "@/hooks/ai/use-model-catalog";
 import { getAgentOneRequestHeaders } from "@/lib/ai/providers/agent-one-headers";
 import { prepareToolCatalog } from "@/lib/ai/tool-catalog";
@@ -29,6 +31,7 @@ const logger = getLogger(import.meta.url);
 
 const SUBAGENT_TOOL_NAME = "subAgent";
 const DEFAULT_SUBAGENT_MAX_STEPS = 20;
+const MAX_SUGGESTED_MODELS = 20;
 const LIVE_STATE_EMIT_INTERVAL_MS = 100;
 
 export interface SubAgentToolConfig {
@@ -37,6 +40,7 @@ export interface SubAgentToolConfig {
 
 export interface SubAgentInput {
   task: string;
+  model?: string;
   maxSteps?: number;
 }
 
@@ -45,6 +49,7 @@ export interface SubAgentExecutionContext {
   parentTurnId?: string;
   model: LanguageModel;
   modelConfig: ModelConfig;
+  availableModels: ModelData[];
   systemPrompt: string;
   extractReasoningEnabled: boolean;
   getTools: () => Promise<ToolSet>;
@@ -66,6 +71,8 @@ type NestedStreamingOutput = {
 type NestedCompleteOutput = {
   kind: "complete";
   message: UIMessage;
+  error?: string;
+  withoutTools?: boolean;
 };
 
 export type SubAgentOutput = NestedStreamingOutput | NestedCompleteOutput;
@@ -89,8 +96,11 @@ const subAgentApprovalWaiters = new Map<
   }
 >();
 
-function buildSubAgentInstructions(systemPrompt: string): string {
-  return `${systemPrompt}\n\n## Subagent Instructions\nYou are a subagent working for AgentOne. Complete the assigned task autonomously. Use the available tools when helpful. You have the same tool permissions as the main agent, except you cannot spawn more subagents. When you finish, provide a concise but complete summary of the outcome as your final response.`;
+function buildSubAgentInstructions(systemPrompt: string, supportsTools: boolean): string {
+  const toolInstructions = supportsTools
+    ? "Use the available tools when helpful. You have the same tool permissions as the main agent, except you cannot spawn more subagents."
+    : "You don't have any tools, even if the instructions above mention them. If you can't complete part of the task without tools, say so.";
+  return `${systemPrompt}\n\n## Subagent Instructions\nYou are a subagent working for AgentOne. Complete the assigned task autonomously. ${toolInstructions} When you finish, provide a concise but complete summary of the outcome as your final response.`;
 }
 
 function cloneMessage(message: UIMessage): UIMessage {
@@ -280,21 +290,34 @@ export function respondToSubAgentApproval(
 }
 
 const NO_FINAL_RESPONSE_TEXT = "The subagent finished without writing a final response.";
+const WITHOUT_TOOLS_TEXT =
+  "The subagent had no tools, because the model you picked doesn't support them.";
 
 function extractSummaryText(message: UIMessage | undefined): string {
   if (!message) {
-    return NO_FINAL_RESPONSE_TEXT;
+    return "";
   }
 
   const lastStepStart = message.parts.map((part) => part.type).lastIndexOf("step-start");
-  const text = message.parts
+  return message.parts
     .slice(lastStepStart + 1)
     .filter((part) => part.type === "text")
     .map((part) => part.text)
     .join("\n")
     .trim();
+}
 
-  return text || NO_FINAL_RESPONSE_TEXT;
+function getModelOutputText(output: SubAgentOutput | undefined): string {
+  const summary = extractSummaryText(output?.message);
+  if (output?.kind !== "complete") return summary || NO_FINAL_RESPONSE_TEXT;
+
+  return [
+    output.withoutTools && WITHOUT_TOOLS_TEXT,
+    output.error && `The subagent stopped because of an error: ${output.error}`,
+    summary || (!output.error && NO_FINAL_RESPONSE_TEXT),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 function getSubAgentMaxSteps(requested: number | undefined, configured: number | undefined) {
@@ -304,37 +327,70 @@ function getSubAgentMaxSteps(requested: number | undefined, configured: number |
   return Math.min(requested ?? configured, configured);
 }
 
+function resolveSubAgentModel(
+  requested: string | undefined,
+  { availableModels, model: currentModel, modelConfig }: SubAgentExecutionContext,
+) {
+  const id = requested?.trim();
+  const current = { model: currentModel, modelConfig, supportsTools: true };
+  if (!id) return current;
+
+  const match = availableModels.find((model) => model.id === id);
+  if (!match) {
+    const similar = fuzzysort
+      .go(id, availableModels, { keys: ["id", "name"], limit: MAX_SUGGESTED_MODELS })
+      .map((result) => result.obj.id);
+    throw new Error(
+      similar.length > 0
+        ? `There's no available model with the ID "${id}". Similar models: ${similar.join(", ")}`
+        : `No available model matches "${id}". Try a shorter name, or leave out model to use the current one.`,
+    );
+  }
+
+  const model = match.getLanguageModel();
+  if (model === currentModel) return current;
+
+  const { maxSteps, toolCallConcurrency } = modelConfig;
+  const limits: ModelConfig = { maxSteps, toolCallConcurrency };
+  return { model, modelConfig: limits, supportsTools: match.supportsToolUse };
+}
+
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  return typeof error === "string" ? error : JSON.stringify(error);
+}
+
 function excludeSubAgentTool(tools: ToolSet): ToolSet {
   return Object.fromEntries(Object.entries(tools).filter(([name]) => name !== SUBAGENT_TOOL_NAME));
 }
 
 async function* streamSubAgentRun({
-  task,
-  maxSteps,
+  input: { task, model: requestedModel, maxSteps },
   abortSignal,
   toolCallId,
   context,
 }: {
-  task: string;
-  maxSteps?: number;
+  input: SubAgentInput;
   abortSignal?: AbortSignal;
   toolCallId: string;
   context: SubAgentExecutionContext;
 }): AsyncGenerator<SubAgentOutput, UIMessage | undefined, undefined> {
-  const tools = excludeSubAgentTool(await context.getTools());
+  const { model, modelConfig, supportsTools } = resolveSubAgentModel(requestedModel, context);
+  const tools = supportsTools ? excludeSubAgentTool(await context.getTools()) : {};
   const subAgentMessages: UIMessage[] = [
     { id: generateId(), role: "user", parts: [{ type: "text", text: task }] },
   ];
+  let streamError: string | undefined;
   let finalMessage: UIMessage | undefined;
   const subAgentToolApproval = context.createToolApproval?.(abortSignal) ?? toolApproval;
 
   const wrappedModel =
-    context.extractReasoningEnabled && typeof context.model !== "string"
+    context.extractReasoningEnabled && typeof model !== "string"
       ? wrapLanguageModel({
-          model: context.model as Parameters<typeof wrapLanguageModel>[0]["model"],
+          model: model as Parameters<typeof wrapLanguageModel>[0]["model"],
           middleware: extractReasoningMiddleware({ tagName: "think" }),
         })
-      : context.model;
+      : model;
 
   while (true) {
     abortSignal?.throwIfAborted();
@@ -348,14 +404,14 @@ async function* streamSubAgentRun({
 
     const result = streamText({
       model: wrappedModel,
-      temperature: context.modelConfig.temperature,
-      maxOutputTokens: context.modelConfig.maxTokens,
-      topP: context.modelConfig.topP,
-      topK: context.modelConfig.topK,
-      frequencyPenalty: context.modelConfig.frequencyPenalty,
-      presencePenalty: context.modelConfig.presencePenalty,
-      seed: context.modelConfig.seed,
-      reasoning: getReasoningEffort(context.modelConfig),
+      temperature: modelConfig.temperature,
+      maxOutputTokens: modelConfig.maxTokens,
+      topP: modelConfig.topP,
+      topK: modelConfig.topK,
+      frequencyPenalty: modelConfig.frequencyPenalty,
+      presencePenalty: modelConfig.presencePenalty,
+      seed: modelConfig.seed,
+      reasoning: getReasoningEffort(modelConfig),
       messages: promptMessages,
       abortSignal,
       headers: getAgentOneRequestHeaders(wrappedModel, {
@@ -366,17 +422,25 @@ async function* streamSubAgentRun({
       tools: toolCatalog.tools,
       toolApproval: subAgentToolApproval,
       toolChoice: "auto",
-      stopWhen: isStepCount(getSubAgentMaxSteps(maxSteps, context.modelConfig.maxSteps)),
-      toolCallConcurrency: getToolCallConcurrency(context.modelConfig),
-      instructions: buildSubAgentInstructions(context.systemPrompt),
+      stopWhen: isStepCount(getSubAgentMaxSteps(maxSteps, modelConfig.maxSteps)),
+      toolCallConcurrency: getToolCallConcurrency(modelConfig),
+      instructions: buildSubAgentInstructions(context.systemPrompt, supportsTools),
       prepareStep: () => ({ activeTools: toolCatalog.getActiveTools() }),
     });
 
     let latestMessage: UIMessage | undefined;
 
     for await (const message of readUIMessageStream({
-      stream: toUIMessageStream({ stream: result.stream, tools: toolCatalog.tools }),
+      stream: toUIMessageStream({
+        stream: result.stream,
+        tools: toolCatalog.tools,
+        onError: getErrorMessage,
+        redactToolErrors: false,
+      }),
       message: lastMessage?.role === "assistant" ? lastMessage : undefined,
+      onError: (error) => {
+        streamError = getErrorMessage(error);
+      },
     })) {
       latestMessage = cloneMessage(message);
       setLiveState(toolCallId, {
@@ -389,6 +453,10 @@ async function* streamSubAgentRun({
         kind: "streaming",
         message: latestMessage,
       };
+    }
+
+    if (streamError && !latestMessage?.parts.some((part) => part.type !== "step-start")) {
+      throw new Error(streamError);
     }
 
     if (!latestMessage) {
@@ -441,6 +509,7 @@ async function* streamSubAgentRun({
       ),
     );
 
+    streamError = undefined;
     const patchedMessage = patchApprovalResponses(latestMessage, responses);
     subAgentMessages[subAgentMessages.length - 1] = patchedMessage;
     setLiveState(toolCallId, {
@@ -467,6 +536,8 @@ async function* streamSubAgentRun({
     yield {
       kind: "complete",
       message: finalMessage,
+      error: streamError,
+      withoutTools: !supportsTools || undefined,
     };
   }
 
@@ -482,6 +553,12 @@ export const createSubAgentTool = (context: SubAgentExecutionContext) => {
         .string()
         .min(1)
         .describe("The task for the subagent to complete, with all the context it needs"),
+      model: z
+        .string()
+        .optional()
+        .describe(
+          "The ID of the model the subagent uses. Defaults to this chat's model. If you don't know a model's ID, enter its name to get a list of similar IDs.",
+        ),
       maxSteps: z
         .number()
         .int()
@@ -503,8 +580,7 @@ export const createSubAgentTool = (context: SubAgentExecutionContext) => {
 
       try {
         for await (const value of streamSubAgentRun({
-          task: input.task,
-          maxSteps: input.maxSteps,
+          input,
           abortSignal: options.abortSignal,
           toolCallId: options.toolCallId,
           context,
@@ -524,7 +600,7 @@ export const createSubAgentTool = (context: SubAgentExecutionContext) => {
     },
     toModelOutput: ({ output }: { output: SubAgentOutput | undefined }) => ({
       type: "text" as const,
-      value: extractSummaryText(output?.message),
+      value: getModelOutputText(output),
     }),
   } satisfies Tool<SubAgentInput, SubAgentOutput | undefined>;
 };

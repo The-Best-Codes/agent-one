@@ -21,6 +21,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { ChatApprovalHandlerContext } from "@/contexts/chat/chat-context";
 import { useChatApprovalHandler, useChatStatus } from "@/contexts/chat/chat-hooks";
+import { useModelCatalog } from "@/hooks/ai/use-model-catalog";
 import {
   getSubAgentLiveState,
   respondToSubAgentApproval,
@@ -47,6 +48,16 @@ function getDisplayedMessage(part: ToolUIPart) {
   return undefined;
 }
 
+function SubAgentModel({ modelId }: { modelId: string }) {
+  const { getModelById } = useModelCatalog();
+
+  return (
+    <div className="text-muted-foreground text-xs">
+      {`Model: ${getModelById(modelId)?.name ?? modelId}`}
+    </div>
+  );
+}
+
 export const MessagePartToolSubAgent = ({ part }: SubAgentToolPartProps) => {
   const callId = part.toolCallId;
   const input = part.input as SubAgentInput | undefined;
@@ -70,6 +81,9 @@ export const MessagePartToolSubAgent = ({ part }: SubAgentToolPartProps) => {
   const displayedMessage = liveState?.message ?? getDisplayedMessage(part);
   const isStreaming =
     part.state === "output-available" && (part as { preliminary?: boolean }).preliminary === true;
+  const output = part.output as SubAgentOutput | undefined;
+  const errorText =
+    part.state === "output-available" && output?.kind === "complete" ? output.error : undefined;
   const pendingApprovals = liveState?.pendingApprovalIds ?? [];
   const hasPendingApprovals = pendingApprovals.length > 0;
   const isExpanded = Boolean(isAccordionOpen || hasPendingApprovals);
@@ -104,10 +118,11 @@ export const MessagePartToolSubAgent = ({ part }: SubAgentToolPartProps) => {
       return "Subagent running";
     }
     if (part.state === "output-available") {
+      if (errorText) return "Subagent error";
       return "Subagent finished";
     }
     return "Preparing subagent";
-  }, [isStreaming, liveState?.status, part, pendingApprovals.length]);
+  }, [errorText, isStreaming, liveState?.status, part, pendingApprovals.length]);
 
   switch (part.state) {
     case "approval-requested":
@@ -120,6 +135,7 @@ export const MessagePartToolSubAgent = ({ part }: SubAgentToolPartProps) => {
             </span>
           </div>
           <div className="bg-secondary rounded-sm px-2 py-1 text-xs wrap-break-word">{task}</div>
+          {input?.model && <SubAgentModel modelId={input.model} />}
           <div className="flex items-center justify-end gap-2">
             <Button
               size="sm"
@@ -225,11 +241,13 @@ export const MessagePartToolSubAgent = ({ part }: SubAgentToolPartProps) => {
             <AccordionContent className="p-0 pt-2">
               <div className="flex flex-col gap-3">
                 <div className="text-muted-foreground text-xs">{`Task: ${task}`}</div>
+                {input?.model && <SubAgentModel modelId={input.model} />}
                 {displayedMessage ? (
                   <ChatApprovalHandlerContext.Provider value={nestedApprovalHandler}>
                     <SubagentTranscript message={displayedMessage} />
                   </ChatApprovalHandlerContext.Provider>
                 ) : null}
+                {errorText && <div className="text-destructive text-xs">{errorText}</div>}
               </div>
             </AccordionContent>
           </AccordionItem>

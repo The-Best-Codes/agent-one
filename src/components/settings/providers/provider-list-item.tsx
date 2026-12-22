@@ -20,8 +20,8 @@ import {
   type ProviderRef,
 } from "@/lib/jotai/providers-atoms";
 
+import { DeleteProviderDialog } from "./provider-actions";
 import { ProviderDialog } from "./provider-dialog";
-import { DeleteProviderDialog } from "./provider-dialogs";
 
 export const ProviderListItem = memo(function ProviderListItem({ kind, id }: ProviderRef) {
   const state = useAtomValue(getProviderStateAtom({ kind, id }));
