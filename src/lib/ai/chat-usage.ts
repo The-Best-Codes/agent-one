@@ -107,8 +107,13 @@ export function normalizeUsage(usage: MessageTokenUsage | LanguageModelUsage | u
   const inputTokens = sanitizeNumber(usage?.inputTokens);
   const outputTokens = sanitizeNumber(usage?.outputTokens);
   const totalTokens = sanitizeNumber(usage?.totalTokens ?? inputTokens + outputTokens);
-  const noCacheInputTokens = sanitizeNumber(usage?.inputTokenDetails?.noCacheTokens);
-  const textTokens = sanitizeNumber(usage?.outputTokenDetails?.textTokens);
+  const noCacheInputTokens = sanitizeNumber(
+    usage?.inputTokenDetails?.noCacheTokens ??
+      Math.max(0, inputTokens - cacheReadTokens - cacheWriteTokens),
+  );
+  const textTokens = sanitizeNumber(
+    usage?.outputTokenDetails?.textTokens ?? Math.max(0, outputTokens - reasoningTokens),
+  );
 
   return {
     inputTokens,
