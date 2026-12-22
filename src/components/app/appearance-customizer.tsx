@@ -1,5 +1,6 @@
 import { IconPalette, IconRestore } from "@tabler/icons-react";
 import { useAtomValue, useSetAtom } from "jotai";
+import { Dialog as DialogPrimitive } from "radix-ui";
 import { type ReactNode, useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router";
 
@@ -19,17 +20,12 @@ import {
   AdaptiveTooltipTrigger,
 } from "@/components/ui/adaptive-tooltip";
 import { Button } from "@/components/ui/button";
-import {
-  Popover,
-  PopoverAnchor,
-  PopoverContent,
-  PopoverHeader,
-  PopoverTitle,
-} from "@/components/ui/popover";
+import { Dialog, DialogHeader, DialogPortal, DialogTitle } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
 import {
   appearanceAtoms,
   finishAppearanceCustomizerAtom,
+  isCustomizerMountedAtom,
   isCustomizingAppearanceAtom,
   isAppearanceDefaultAtom,
   resetAllAppearanceAtom,
@@ -108,7 +104,18 @@ function TintSection() {
   );
 }
 
-function CustomizerPanel() {
+function CustomizerPresence() {
+  const setIsMounted = useSetAtom(isCustomizerMountedAtom);
+
+  useEffect(() => {
+    setIsMounted(true);
+    return () => setIsMounted(false);
+  }, [setIsMounted]);
+
+  return null;
+}
+
+function CustomizerSidebar({ open }: { open: boolean }) {
   const navigate = useNavigate();
   const finish = useSetAtom(finishAppearanceCustomizerAtom);
   const resetAll = useSetAtom(resetAllAppearanceAtom);
@@ -122,30 +129,27 @@ function CustomizerPanel() {
   };
 
   return (
-    <>
-      <div
-        className="pointer-events-auto fixed inset-0 z-50 cursor-not-allowed"
-        aria-hidden="true"
-      />
-      <Popover open modal>
-        <PopoverAnchor asChild>
-          <div className="pointer-events-none fixed top-2 right-2 size-7" />
-        </PopoverAnchor>
-        <PopoverContent
-          side="bottom"
-          align="end"
-          sideOffset={6}
-          collisionPadding={8}
-          className="h-128 max-h-(--radix-popover-content-available-height) w-80 gap-0 p-0"
-          aria-label="Customize appearance"
+    <Dialog open={open}>
+      <DialogPortal>
+        {open && (
+          <div
+            className="pointer-events-auto fixed inset-0 z-50 cursor-not-allowed"
+            aria-hidden="true"
+          />
+        )}
+        <DialogPrimitive.Content
+          inert={!open}
+          className="bg-background dark:bg-sidebar border-sidebar-border data-open:animate-in data-open:slide-in-from-right data-closed:animate-out data-closed:slide-out-to-right fixed inset-y-0 right-0 z-50 flex w-80 max-w-full flex-col border-l text-sm duration-200 outline-none"
+          aria-describedby={undefined}
           onInteractOutside={(event) => event.preventDefault()}
           onEscapeKeyDown={() => close(false)}
           onOpenAutoFocus={(event) => event.preventDefault()}
           onCloseAutoFocus={(event) => event.preventDefault()}
         >
-          <PopoverHeader className="px-4 py-3">
-            <PopoverTitle>Customize appearance</PopoverTitle>
-          </PopoverHeader>
+          <CustomizerPresence />
+          <DialogHeader className="px-4 py-3">
+            <DialogTitle>Customize appearance</DialogTitle>
+          </DialogHeader>
           <Separator />
           <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
             <CustomizerSection id="theme" title="Theme">
@@ -194,9 +198,9 @@ function CustomizerPanel() {
               </Button>
             </div>
           </div>
-        </PopoverContent>
-      </Popover>
-    </>
+        </DialogPrimitive.Content>
+      </DialogPortal>
+    </Dialog>
   );
 }
 
@@ -211,11 +215,15 @@ export function AppearanceCustomizer() {
     wasOnChatRef.current = isOnChat;
   }, [isOnChat, isCustomizing, finish]);
 
-  return isCustomizing && isOnChat ? <CustomizerPanel /> : null;
+  return <CustomizerSidebar open={isCustomizing && isOnChat} />;
 }
 
 export function CustomizeAppearanceButton() {
+  const isCustomizing = useAtomValue(isCustomizingAppearanceAtom);
+  const isMounted = useAtomValue(isCustomizerMountedAtom);
   const startCustomizer = useSetAtom(startAppearanceCustomizerAtom);
+
+  if (isCustomizing || isMounted) return null;
 
   return (
     <AdaptiveTooltip>
@@ -223,6 +231,7 @@ export function CustomizeAppearanceButton() {
         <Button
           variant="ghost"
           size="icon-sm"
+          className="animate-in fade-in-0 animation-duration-300"
           aria-label="Customize appearance"
           onClick={() => startCustomizer()}
         >
