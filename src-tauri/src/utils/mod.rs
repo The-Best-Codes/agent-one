@@ -8,6 +8,7 @@ pub mod cron;
 pub mod mcpb;
 
 pub mod device;
+pub mod notification_settings;
 pub mod project_files;
 pub mod update_management;
 
@@ -18,5 +19,6 @@ pub use cron::*;
 pub use headless_webview::*;
 
 pub use device::*;
+pub use notification_settings::*;
 pub use project_files::*;
 pub use update_management::*;

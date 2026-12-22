@@ -24,6 +24,7 @@ import {
   getDisabledExtensions,
   getToolSearchMode,
   type ModelConfig,
+  type ModelData,
   type ToolBehavior,
   type ToolSearchMode,
 } from "@/hooks/ai/use-model-catalog";
@@ -66,6 +67,7 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
   private model: LanguageModel | null;
   private autoModeModel: LanguageModel | null = null;
   private analyzeFileModels: Partial<Record<FileKind, LanguageModel>> = {};
+  private availableModels: ModelData[] = [];
   private modelId: string | null;
   private providerName: string | null;
   private modelConfig: ModelConfig;
@@ -128,6 +130,10 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
 
   updateAnalyzeFileModels(models: Partial<Record<FileKind, LanguageModel>>) {
     this.analyzeFileModels = models;
+  }
+
+  updateAvailableModels(models: ModelData[]) {
+    this.availableModels = models;
   }
 
   updateModelId(modelId: string | null) {
@@ -225,6 +231,9 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
     const project = this.getChatProject(options.chatId);
     const agentsSection = await getAgentsFilesPromptSection(project);
     const basePrompt = this.getSystemPrompt(project);
+    const promptMemory = project?.separateMemory
+      ? project.memory
+      : getDefaultStore().get(settingAtoms.MEMORY);
     const systemPrompt = agentsSection ? `${basePrompt}\n\n${agentsSection}` : basePrompt;
     const toolBehavior = getToolBehavior(modelConfig);
     const toolSearch = getToolSearchMode(modelConfig);
@@ -233,7 +242,11 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
     const instructions = mcpAppContextInstructions
       ? `${systemPrompt}\n\n${mcpAppContextInstructions}`
       : systemPrompt;
-    const chatContext: ChatToolsContext = { currentChatId: options.chatId, project };
+    const chatContext: ChatToolsContext = {
+      currentChatId: options.chatId,
+      project,
+      memory: promptMemory,
+    };
     const turnId = createAgentOneTurnId();
     const autoModeModel = this.autoModeModel ?? baseModel;
     const autoModeRules = getDefaultStore().get(settingAtoms.AUTO_MODE_RULES);
@@ -268,6 +281,7 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
       parentTurnId: turnId,
       model: baseModel,
       modelConfig,
+      availableModels: this.availableModels,
       systemPrompt,
       extractReasoningEnabled,
       getTools: () =>

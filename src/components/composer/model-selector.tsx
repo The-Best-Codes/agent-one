@@ -11,7 +11,7 @@ import {
 } from "@tabler/icons-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import fuzzysort from "fuzzysort";
-import { useAtomValue } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
 import { type FC, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
 import { ProviderLogo } from "@/components/common/provider-logo";
@@ -35,15 +35,25 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuGroup,
+  DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { InputGroupButton } from "@/components/ui/input-group";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
 import { useModel } from "@/contexts/model/model-hooks";
-import { type ModelData, useModelCatalog } from "@/hooks/ai/use-model-catalog";
+import { useWebAuth } from "@/contexts/web-auth/web-auth-hooks";
+import {
+  hasNonAgentOneChatModelsAtom,
+  type ModelData,
+  useModelCatalog,
+} from "@/hooks/ai/use-model-catalog";
 import { modelListStatusAtom } from "@/lib/ai/models/model-list";
 import { CHAT_LOADING_DELAY_MS } from "@/lib/constants";
+import { formatList } from "@/lib/intl";
+import { hideAgentOneModelsAtom } from "@/lib/jotai/device-atoms";
 import { hasEnabledProviderAtom } from "@/lib/jotai/provider-atoms";
 import { cn } from "@/lib/utils";
 
@@ -117,6 +127,9 @@ const ModelList: FC<ModelListProps> = ({
   setCapabilityFilters,
   showDirectoryLink,
 }) => {
+  const { user } = useWebAuth();
+  const [hideAgentOneModels, setHideAgentOneModels] = useAtom(hideAgentOneModelsAtom);
+  const hasNonAgentOneChatModels = useAtomValue(hasNonAgentOneChatModelsAtom);
   const parentRef = useRef<HTMLDivElement>(null);
   const [stickyState, setStickyState] = useState<{
     provider: string;
@@ -232,8 +245,9 @@ const ModelList: FC<ModelListProps> = ({
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <InputGroupButton
-                variant={capabilityFilters.length > 0 ? "default" : "ghost"}
+                variant="ghost"
                 size="icon-xs"
+                className="relative"
                 aria-label={
                   capabilityFilters.length > 0
                     ? `Filter models (${capabilityFilters.length} active)`
@@ -241,6 +255,9 @@ const ModelList: FC<ModelListProps> = ({
                 }
               >
                 <IconFilter />
+                {capabilityFilters.length > 0 && (
+                  <span className="bg-primary absolute top-0.5 right-0.5 size-1.5 rounded-full" />
+                )}
               </InputGroupButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-fit max-w-full">
@@ -268,6 +285,30 @@ const ModelList: FC<ModelListProps> = ({
                   );
                 })}
               </DropdownMenuGroup>
+              {user && hasNonAgentOneChatModels && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
+                    <DropdownMenuItem
+                      role="menuitemcheckbox"
+                      aria-checked={!hideAgentOneModels}
+                      onSelect={(event) => {
+                        event.preventDefault();
+                        setHideAgentOneModels(!hideAgentOneModels);
+                      }}
+                    >
+                      Show AgentOne models
+                      <Switch
+                        size="sm"
+                        checked={!hideAgentOneModels}
+                        tabIndex={-1}
+                        aria-hidden
+                        className="pointer-events-none ml-auto"
+                      />
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         }
@@ -323,6 +364,9 @@ const ModelList: FC<ModelListProps> = ({
                   const supportedCapabilities = MODEL_CAPABILITIES.filter((capability) =>
                     capability.supports(model),
                   );
+                  const capabilitiesLabel = `Supports ${formatList(
+                    supportedCapabilities.map((capability) => capability.label.toLowerCase()),
+                  )}`;
                   return (
                     <CommandItem
                       key={virtualItem.key}
@@ -355,12 +399,8 @@ const ModelList: FC<ModelListProps> = ({
                         {supportedCapabilities.length > 0 && (
                           <div
                             className="text-muted-foreground flex shrink-0 items-center gap-0"
-                            title={`Supports ${supportedCapabilities
-                              .map((capability) => capability.label.toLowerCase())
-                              .join(", ")}`}
-                            aria-label={`Supports ${supportedCapabilities
-                              .map((capability) => capability.label.toLowerCase())
-                              .join(", ")}`}
+                            title={capabilitiesLabel}
+                            aria-label={capabilitiesLabel}
                           >
                             {supportedCapabilities.map((capability) => {
                               const CapabilityIcon = capability.icon;
@@ -386,7 +426,7 @@ const ModelList: FC<ModelListProps> = ({
           <div className="p-1">
             {showDirectoryLink && (
               <Button asChild variant="outline" size="sm" className="mb-1 w-full justify-start">
-                <SettingsLink id="setting-model-directory">
+                <SettingsLink id="setting-providers">
                   <IconDownload data-icon="inline-start" />
                   Download model list
                 </SettingsLink>
@@ -555,7 +595,7 @@ export const ModelSelector: FC<ModelSelectorProps> = ({
     )
   ) : (
     <>
-      <div className="min-w-0 flex-1 text-left">
+      <div className={cn("min-w-0 flex-1 text-left", variant !== "ghost" && "truncate")}>
         <span className="text-muted-foreground">{placeholder}</span>
       </div>
       <IconSelector className="size-4 shrink-0 opacity-50" />

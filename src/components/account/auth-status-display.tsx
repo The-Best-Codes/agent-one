@@ -61,7 +61,7 @@ export function AuthStatusDisplay({ className, signedInAction }: AuthStatusDispl
         description={
           <a
             href={deviceFlow.authUrl}
-            className="flex flex-row items-center justify-center gap-1 hover:underline"
+            className="inline-link flex flex-row items-center justify-center gap-1"
             target="_blank"
             rel="noopener noreferrer"
           >

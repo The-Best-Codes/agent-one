@@ -1,9 +1,16 @@
-import { IconCheck, IconPhotoOff, IconPhotoPlus, IconRestore, IconX } from "@tabler/icons-react";
+import {
+  IconAdjustmentsHorizontal,
+  IconCheck,
+  IconPhotoOff,
+  IconPhotoPlus,
+  IconRestore,
+  IconX,
+} from "@tabler/icons-react";
 import { appLocalDataDir, extname, join } from "@tauri-apps/api/path";
 import { open } from "@tauri-apps/plugin-dialog";
 import { BaseDirectory, mkdir, readFile, remove, writeFile } from "@tauri-apps/plugin-fs";
-import { useAtom } from "jotai";
-import { type ComponentProps, useRef, useState } from "react";
+import { useAtom, useSetAtom } from "jotai";
+import { type ComponentProps, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -15,7 +22,6 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Slider } from "@/components/ui/slider";
 import {
@@ -23,12 +29,11 @@ import {
   cssImageUrl,
   resolveChatBackgroundAssetUrl,
 } from "@/lib/chat-backgrounds";
-import { settingAtoms } from "@/lib/jotai/settings-atoms";
+import { formatPercent } from "@/lib/intl";
+import { appearanceAtoms, updateChatBackgroundLibraryAtom } from "@/lib/jotai/appearance-atoms";
 import { getLogger } from "@/lib/logger";
 import { DEFAULT_SETTINGS } from "@/lib/settings/definitions";
 import type { ChatBackgroundPresetOption, ChatBackgroundSettings } from "@/lib/settings/types";
-
-import { SettingsRow } from "./setting-controls";
 
 const logger = getLogger(import.meta.url);
 
@@ -110,26 +115,31 @@ async function createThumbnailFile(sourceUrl: string, destinationPath: string) {
 }
 
 function useChatBackground() {
-  const [chatBackground, setChatBackground] = useAtom(settingAtoms.CHAT_BACKGROUND);
+  const [chatBackground, setChatBackground] = useAtom(appearanceAtoms.CHAT_BACKGROUND);
 
   const updateChatBackground = (updates: Partial<ChatBackgroundSettings>) => {
     setChatBackground((prev) => ({ ...chatBackgroundDefaults, ...prev, ...updates }));
   };
 
-  return { chatBackground, setChatBackground, updateChatBackground };
+  return { chatBackground, updateChatBackground };
 }
 
 export function ChatBackgroundPicker() {
-  const { chatBackground, setChatBackground, updateChatBackground } = useChatBackground();
+  const { chatBackground, updateChatBackground } = useChatBackground();
+  const updateLibrary = useSetAtom(updateChatBackgroundLibraryAtom);
   const [pendingCustomBackgrounds, setPendingCustomBackgrounds] = useState<
     PendingCustomBackground[]
   >([]);
   const [removingCustomUrl, setRemovingCustomUrl] = useState<string | null>(null);
   const addingCustomBackgroundRef = useRef(false);
+  const mountedRef = useRef(false);
 
-  const isEffectsDefault = EFFECT_KEYS.every(
-    (key) => (chatBackground[key] ?? chatBackgroundDefaults[key]) === chatBackgroundDefaults[key],
-  );
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const removeManagedBackgroundFile = async (url: string) => {
     const thumbnailUrl = chatBackground.customThumbnails?.[url];
@@ -146,7 +156,7 @@ export function ChatBackgroundPicker() {
 
   const removeCustomBackground = (url: string) => {
     void removeManagedBackgroundFile(url);
-    setChatBackground((prev) => {
+    updateLibrary((prev) => {
       const customUrls = (prev.customUrls ?? []).filter((customUrl) => customUrl !== url);
       const customThumbnails = { ...prev.customThumbnails };
       delete customThumbnails[url];
@@ -201,29 +211,23 @@ export function ChatBackgroundPicker() {
 
       setPendingCustomBackgrounds((prev) => [{ url: imageAbsolutePath }, ...prev]);
 
-      setChatBackground((prev) => {
+      updateLibrary((prev) => {
         const currentUrls = prev.customUrls ?? [];
         const customUrls = currentUrls.includes(imageAbsolutePath)
           ? currentUrls
           : [imageAbsolutePath, ...currentUrls];
 
-        return {
-          ...chatBackgroundDefaults,
-          ...prev,
-          customUrl: imageAbsolutePath,
-          customUrls,
-          customThumbnails: {
-            ...prev.customThumbnails,
-          },
-          preset: "custom",
-        };
+        return { ...chatBackgroundDefaults, ...prev, customUrls };
       });
+      if (mountedRef.current) {
+        updateChatBackground({ preset: "custom", customUrl: imageAbsolutePath });
+      }
 
       try {
         await createThumbnailFile(imageUrl, thumbnailRelativePath);
       } catch (error) {
         logger.warn("Failed to create chat background thumbnail", error);
-        setChatBackground((prev) => ({
+        updateLibrary((prev) => ({
           ...chatBackgroundDefaults,
           ...prev,
           customThumbnails: {
@@ -242,149 +246,122 @@ export function ChatBackgroundPicker() {
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      <SettingsRow
-        label="Background Image"
-        description="Pick a preset or add your own image behind the main chat area."
-        action={
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => {
-              updateChatBackground(
-                Object.fromEntries(EFFECT_KEYS.map((key) => [key, chatBackgroundDefaults[key]])),
-              );
-            }}
-            disabled={isEffectsDefault}
-            aria-label="Reset chat background"
-          >
-            <IconRestore />
-          </Button>
-        }
-      />
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+    <div className="grid grid-cols-3 gap-2">
+      <Button
+        type="button"
+        variant="outline"
+        className="flex aspect-video h-auto flex-col gap-0.5 p-1 text-xs"
+        onClick={() => void handleAddCustomBackground()}
+      >
+        <IconPhotoPlus data-icon="inline-start" />
+        Add Custom
+      </Button>
+
+      <Button
+        type="button"
+        variant="outline"
+        className="relative flex aspect-video h-auto flex-col gap-0.5 overflow-hidden p-1 text-xs"
+        onClick={() => updateChatBackground({ preset: "none" })}
+      >
+        <IconPhotoOff data-icon="inline-start" />
+        None
+        {chatBackground.preset === "none" && (
+          <span className="absolute inset-0 flex items-center justify-center bg-black/55 text-white">
+            <IconCheck className="size-8" data-icon="inline-start" />
+          </span>
+        )}
+      </Button>
+
+      {(chatBackground.customUrls ?? []).map((url) => (
         <Button
+          key={url}
           type="button"
           variant="outline"
-          className="flex aspect-video h-auto flex-col gap-1"
-          onClick={() => void handleAddCustomBackground()}
+          className="relative aspect-video h-auto overflow-hidden bg-cover bg-center p-0"
+          style={{
+            backgroundImage: cssImageUrl(
+              resolveChatBackgroundAssetUrl(chatBackground.customThumbnails?.[url] ?? url),
+            ),
+          }}
+          onClick={() => updateChatBackground({ preset: "custom", customUrl: url })}
+          title="Custom background"
         >
-          <IconPhotoPlus data-icon="inline-start" />
-          Add Custom
-        </Button>
-
-        <Button
-          type="button"
-          variant="outline"
-          className="relative flex aspect-video h-auto flex-col gap-1 overflow-hidden"
-          onClick={() => updateChatBackground({ preset: "none" })}
-        >
-          <IconPhotoOff data-icon="inline-start" />
-          None
-          {chatBackground.preset === "none" && (
-            <span className="absolute inset-0 flex items-center justify-center bg-black/55 text-white">
-              <IconCheck className="size-8" data-icon="inline-start" />
-            </span>
-          )}
-        </Button>
-
-        {(chatBackground.customUrls ?? []).map((url) => (
-          <Button
-            key={url}
-            type="button"
-            variant="outline"
-            className="relative aspect-video h-auto overflow-hidden bg-cover bg-center p-0"
-            style={{
-              backgroundImage: cssImageUrl(
-                resolveChatBackgroundAssetUrl(chatBackground.customThumbnails?.[url] ?? url),
-              ),
-            }}
-            onClick={() => updateChatBackground({ preset: "custom", customUrl: url })}
-            title="Custom background"
+          <Popover
+            open={removingCustomUrl === url}
+            onOpenChange={(open) => setRemovingCustomUrl(open ? url : null)}
           >
-            <Popover
-              open={removingCustomUrl === url}
-              onOpenChange={(open) => setRemovingCustomUrl(open ? url : null)}
-            >
-              <PopoverTrigger asChild>
+            <PopoverTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="bg-background/80 hover:bg-background absolute top-1 left-1"
+                aria-label="Remove custom background"
+                onMouseDown={(event) => event.stopPropagation()}
+                onClick={(event) => event.stopPropagation()}
+              >
+                <IconX data-icon="inline-start" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="end">
+              <PopoverHeader>
+                <PopoverTitle>Delete this background?</PopoverTitle>
+                <PopoverDescription>This removes it from your custom list.</PopoverDescription>
+              </PopoverHeader>
+              <div className="flex justify-end gap-2">
                 <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="bg-background/80 hover:bg-background absolute top-1 right-1"
-                  aria-label="Remove custom background"
-                  onMouseDown={(event) => event.stopPropagation()}
-                  onClick={(event) => event.stopPropagation()}
+                  size="sm"
+                  variant="outline"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setRemovingCustomUrl(null);
+                  }}
                 >
-                  <IconX data-icon="inline-start" />
+                  Cancel
                 </Button>
-              </PopoverTrigger>
-              <PopoverContent align="end">
-                <PopoverHeader>
-                  <PopoverTitle>Delete this background?</PopoverTitle>
-                  <PopoverDescription>This removes it from your custom list.</PopoverDescription>
-                </PopoverHeader>
-                <div className="flex justify-end gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      setRemovingCustomUrl(null);
-                    }}
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="destructive"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      removeCustomBackground(url);
-                      setRemovingCustomUrl(null);
-                    }}
-                  >
-                    Delete
-                  </Button>
-                </div>
-              </PopoverContent>
-            </Popover>
-            {pendingCustomBackgrounds.some((background) => background.url === url) ? (
-              <span className="absolute inset-0">
-                <Skeleton className="h-full w-full rounded-[inherit]" />
-              </span>
-            ) : null}
-            {chatBackground.preset === "custom" && chatBackground.customUrl === url && (
-              <span className="absolute inset-0 flex items-center justify-center bg-black/55 text-white">
-                <IconCheck className="size-8" data-icon="inline-start" />
-              </span>
-            )}
-            <span className="absolute right-2 bottom-2 text-xs font-medium text-white drop-shadow-sm">
-              Custom
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    removeCustomBackground(url);
+                    setRemovingCustomUrl(null);
+                  }}
+                >
+                  Delete
+                </Button>
+              </div>
+            </PopoverContent>
+          </Popover>
+          {pendingCustomBackgrounds.some((background) => background.url === url) ? (
+            <span className="absolute inset-0">
+              <Skeleton className="h-full w-full rounded-[inherit]" />
             </span>
-          </Button>
-        ))}
+          ) : null}
+          {chatBackground.preset === "custom" && chatBackground.customUrl === url && (
+            <SelectedImageOverlay />
+          )}
+          <span className="absolute right-1.5 bottom-1.5 text-[0.625rem] leading-none font-medium text-white drop-shadow-sm">
+            Custom
+          </span>
+        </Button>
+      ))}
 
-        {Object.entries(chatBackgroundPresets).map(([value, preset]) => (
-          <Button
-            key={value}
-            type="button"
-            variant="outline"
-            className="relative aspect-video h-auto overflow-hidden bg-cover bg-center p-0"
-            style={{ backgroundImage: cssImageUrl(preset.thumbnailUrl) }}
-            onClick={() => updateChatBackground({ preset: value as ChatBackgroundPresetOption })}
-            title={preset.label}
-          >
-            {chatBackground.preset === value && (
-              <span className="absolute inset-0 flex items-center justify-center bg-black/55 text-white">
-                <IconCheck className="size-8" data-icon="inline-start" />
-              </span>
-            )}
-            <span className="absolute right-2 bottom-2 text-xs font-medium text-white drop-shadow-sm">
-              {preset.label}
-            </span>
-          </Button>
-        ))}
-      </div>
+      {Object.entries(chatBackgroundPresets).map(([value, preset]) => (
+        <Button
+          key={value}
+          type="button"
+          variant="outline"
+          className="relative aspect-video h-auto overflow-hidden bg-cover bg-center p-0"
+          style={{ backgroundImage: cssImageUrl(preset.thumbnailUrl) }}
+          onClick={() => updateChatBackground({ preset: value as ChatBackgroundPresetOption })}
+          title={preset.label}
+        >
+          {chatBackground.preset === value && <SelectedImageOverlay />}
+          <span className="absolute right-1.5 bottom-1.5 text-[0.625rem] leading-none font-medium text-white drop-shadow-sm">
+            {preset.label}
+          </span>
+        </Button>
+      ))}
     </div>
   );
 }
@@ -392,66 +369,124 @@ export function ChatBackgroundPicker() {
 const ChatBackgroundSlider = ({
   label,
   field,
-  suffix,
+  unit,
   ...props
 }: {
   label: string;
   field: (typeof EFFECT_KEYS)[number];
-  suffix: string;
+  unit: "percent" | "px";
 } & Omit<
   ComponentProps<typeof Slider>,
   "defaultValue" | "value" | "onValueChange" | "onValueCommit"
 >) => {
   const { chatBackground, updateChatBackground } = useChatBackground();
-  const [draggingValue, setDraggingValue] = useState<number | null>(null);
-  const displayValue = [draggingValue ?? chatBackground[field] ?? chatBackgroundDefaults[field]];
+  const value = chatBackground[field] ?? chatBackgroundDefaults[field];
 
   return (
-    <div className="flex flex-col gap-2">
-      <Label className="text-sm tabular-nums">
-        {label}: {displayValue[0]}
-        {suffix}
+    <div className="flex flex-col gap-1.5">
+      <Label className="text-xs tabular-nums">
+        {label}: {unit === "percent" ? formatPercent(value / 100) : `${value}px`}
       </Label>
       <Slider
-        value={displayValue}
-        onValueChange={(nextValue) => setDraggingValue(nextValue[0])}
-        onValueCommit={(nextValue) => {
-          setDraggingValue(null);
-          updateChatBackground({ [field]: nextValue[0] });
-        }}
-        aria-label={`Chat background ${label.toLowerCase()}`}
-        disabled={chatBackground.preset === "none"}
+        value={[value]}
+        onValueChange={([next]) => updateChatBackground({ [field]: next })}
+        aria-label={`Background ${label.toLowerCase()}`}
         {...props}
       />
     </div>
   );
 };
 
-export function ChatBackgroundEffects() {
+function ChatBackgroundAdjustments() {
+  const { chatBackground, updateChatBackground } = useChatBackground();
+  const isEffectsDefault = EFFECT_KEYS.every(
+    (key) => (chatBackground[key] ?? chatBackgroundDefaults[key]) === chatBackgroundDefaults[key],
+  );
+
   return (
-    <div className="flex flex-col gap-6">
-      <div className="grid gap-4 md:grid-cols-3">
-        <ChatBackgroundSlider label="Opacity" field="tint" suffix="%" min={0} max={70} step={5} />
-        <ChatBackgroundSlider label="Blur" field="blur" suffix="px" min={0} max={20} step={1} />
-        <ChatBackgroundSlider label="Dim" field="dim" suffix="%" min={0} max={70} step={5} />
-        <ChatBackgroundSlider label="X" field="x" suffix="%" min={0} max={100} step={1} />
-        <ChatBackgroundSlider label="Y" field="y" suffix="%" min={0} max={100} step={1} />
-        <ChatBackgroundSlider label="Zoom" field="zoom" suffix="%" min={100} max={200} step={5} />
+    <div className="flex flex-col gap-3">
+      <div className="flex items-start justify-between gap-2">
+        <PopoverHeader>
+          <PopoverTitle>Adjust image</PopoverTitle>
+          <PopoverDescription className="text-xs">
+            Applies to every background image.
+          </PopoverDescription>
+        </PopoverHeader>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          onClick={() =>
+            updateChatBackground(
+              Object.fromEntries(EFFECT_KEYS.map((key) => [key, chatBackgroundDefaults[key]])),
+            )
+          }
+          disabled={isEffectsDefault}
+          aria-label="Reset adjustments"
+          title="Reset adjustments"
+        >
+          <IconRestore />
+        </Button>
       </div>
-      <Separator orientation="horizontal" />
+      <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
+        <ChatBackgroundSlider
+          label="Opacity"
+          field="tint"
+          unit="percent"
+          min={0}
+          max={70}
+          step={5}
+        />
+        <ChatBackgroundSlider label="Blur" field="blur" unit="px" min={0} max={20} step={1} />
+        <ChatBackgroundSlider label="Dim" field="dim" unit="percent" min={0} max={70} step={5} />
+        <ChatBackgroundSlider
+          label="Zoom"
+          field="zoom"
+          unit="percent"
+          min={100}
+          max={200}
+          step={5}
+        />
+        <ChatBackgroundSlider label="X" field="x" unit="percent" min={0} max={100} step={1} />
+        <ChatBackgroundSlider label="Y" field="y" unit="percent" min={0} max={100} step={1} />
+        <ChatBackgroundSlider
+          label="Chat shade"
+          field="backgroundShade"
+          unit="percent"
+          min={0}
+          max={100}
+          step={5}
+        />
+      </div>
     </div>
   );
 }
 
-export function ChatBackgroundShade() {
+function SelectedImageOverlay() {
   return (
-    <ChatBackgroundSlider
-      label="Shade Opacity"
-      field="backgroundShade"
-      suffix="%"
-      min={0}
-      max={100}
-      step={5}
-    />
+    <>
+      <span className="absolute inset-0 flex items-center justify-center bg-black/55 text-white">
+        <IconCheck className="size-6" data-icon="inline-start" />
+      </span>
+      <Popover modal>
+        <PopoverTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className="bg-background/80 hover:bg-background absolute top-1 right-1"
+            aria-label="Adjust image"
+            title="Adjust image"
+            onMouseDown={(event) => event.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <IconAdjustmentsHorizontal />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent side="top" className="w-64">
+          <div onClick={(event) => event.stopPropagation()}>
+            <ChatBackgroundAdjustments />
+          </div>
+        </PopoverContent>
+      </Popover>
+    </>
   );
 }

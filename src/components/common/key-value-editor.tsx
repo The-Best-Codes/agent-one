@@ -4,13 +4,13 @@ import {
   IconEyeClosed,
   IconPlus,
   IconRestore,
-  IconTrash,
+  IconX,
 } from "@tabler/icons-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 
 type DraftEntry = [string, string];
 
@@ -18,10 +18,14 @@ function toDraft(record: Record<string, string>): DraftEntry[] {
   return Object.entries(record);
 }
 
+function isBlank([key, value]: DraftEntry): boolean {
+  return !key.trim() && !value.trim();
+}
+
 function toRecord(draft: DraftEntry[]): Record<string, string> {
   const result: Record<string, string> = {};
-  for (const [key, value] of draft) {
-    result[key] = value;
+  for (const entry of draft) {
+    if (!isBlank(entry)) result[entry[0]] = entry[1];
   }
   return result;
 }
@@ -42,44 +46,44 @@ function getDuplicateKeys(draft: DraftEntry[]): Set<number> {
   return dupes;
 }
 
+function isMissingKey(entry: DraftEntry): boolean {
+  return !entry[0].trim() && !isBlank(entry);
+}
+
 function hasEmptyKeys(draft: DraftEntry[]): boolean {
-  return draft.some(([key]) => !key.trim());
+  return draft.some(isMissingKey);
 }
 
 interface KeyValueEditorCopy {
   label: string;
   keyName: string;
   keyPrefix: string;
-  empty: string;
+  addLabel: string;
+  emptyLabel: string;
   maskValues: boolean;
-  saveVariant: "outline" | "default";
-  revertVariant: "outline" | "destructive";
 }
 
 const ENV_VARS_COPY: KeyValueEditorCopy = {
   label: "Environment Variables",
   keyName: "Variable name",
   keyPrefix: "env",
-  empty: "No environment variables configured.",
+  addLabel: "Add Variable",
+  emptyLabel: "No environment variables will be set.",
   maskValues: true,
-  saveVariant: "outline",
-  revertVariant: "outline",
 };
 
 const HTTP_HEADERS_COPY: KeyValueEditorCopy = {
   label: "HTTP Headers",
   keyName: "Header name",
   keyPrefix: "header",
-  empty: "No headers configured.",
+  addLabel: "Add Header",
+  emptyLabel: "No headers will be sent.",
   maskValues: false,
-  saveVariant: "default",
-  revertVariant: "destructive",
 };
 
 interface KeyValueEditorProps {
   id: string;
   onChange: (record: Record<string, string>) => void;
-  labelClassName?: string;
 }
 
 export function EnvVarsEditor({
@@ -100,12 +104,12 @@ function KeyValueEditor({
   id,
   record,
   onChange,
-  labelClassName,
   copy,
 }: KeyValueEditorProps & { record: Record<string, string>; copy: KeyValueEditorCopy }) {
   const [syncedRecord, setSyncedRecord] = useState(record);
   const [draft, setDraft] = useState<DraftEntry[]>(() => toDraft(record));
   const [visibleValues, setVisibleValues] = useState<Set<number>>(new Set());
+  const keyInputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   if (syncedRecord !== record) {
     setSyncedRecord(record);
@@ -120,6 +124,11 @@ function KeyValueEditor({
   const canSave = hasChanges && !emptyKeys && duplicateKeys.size === 0;
 
   const addEntry = () => {
+    const blankIndex = draft.findIndex(isBlank);
+    if (blankIndex !== -1) {
+      keyInputRefs.current[blankIndex]?.focus();
+      return;
+    }
     setDraft((prev) => [...prev, ["", ""]]);
   };
 
@@ -142,9 +151,7 @@ function KeyValueEditor({
       }
       return updated;
     });
-    const nextDupes = getDuplicateKeys(next);
-    const nextEmpty = next.some(([key]) => !key.trim());
-    if (!nextEmpty && nextDupes.size === 0) {
+    if (!hasEmptyKeys(next) && getDuplicateKeys(next).size === 0) {
       onChange(toRecord(next));
     }
   };
@@ -172,109 +179,99 @@ function KeyValueEditor({
   };
 
   return (
-    <div className="rounded-md border p-3">
-      <div className="mb-3 flex items-start justify-between gap-2">
-        <Label className={labelClassName || "text-xs"}>{copy.label}</Label>
-        <div className="flex gap-1.5">
-          {hasChanges && (
-            <>
-              <Button
-                type="button"
-                variant={copy.saveVariant}
-                size="sm"
-                onClick={handleSave}
-                disabled={!canSave}
-                title="Save changes"
-              >
-                <IconDeviceFloppy data-icon="inline-start" />
-                Save
-              </Button>
-              <Button
-                type="button"
-                variant={copy.revertVariant}
-                size="sm"
-                onClick={handleRevert}
-                title="Revert changes"
-              >
-                <IconRestore data-icon="inline-start" />
-                Revert
-              </Button>
-            </>
-          )}
-          <Button type="button" variant="outline" size="sm" onClick={addEntry}>
-            <IconPlus data-icon="inline-start" />
-            Add
-          </Button>
-        </div>
-      </div>
-      {draft.length > 0 ? (
-        <div className="flex flex-col gap-2">
-          {draft.map(([key, value], idx) => {
-            const isDupe = duplicateKeys.has(idx);
-            const isEmpty = !key.trim();
-            const hasError = isDupe || isEmpty;
-            const isVisible = visibleValues.has(idx);
-            return (
-              <div key={`${id}-${copy.keyPrefix}-${idx}`}>
-                <div className="flex gap-2">
-                  <Input
-                    placeholder={copy.keyName}
-                    value={key}
-                    onChange={(e) => updateKey(idx, e.target.value)}
-                    aria-invalid={hasError}
-                    className="flex-1"
-                  />
-
-                  <Input
-                    placeholder="Value"
-                    type={copy.maskValues ? (isVisible ? "text" : "password") : undefined}
-                    autoComplete={copy.maskValues ? "off" : undefined}
-                    value={value}
-                    onChange={(e) => updateValue(idx, e.target.value)}
-                    className="flex-1"
-                  />
-
-                  {copy.maskValues && (
+    <Field>
+      <FieldLabel>{copy.label}</FieldLabel>
+      <div className="overflow-hidden rounded-lg border">
+        {draft.length > 0 ? (
+          <div className="flex flex-col gap-2 p-2">
+            {draft.map(([key, value], idx) => {
+              const isDupe = duplicateKeys.has(idx);
+              const isEmpty = isMissingKey([key, value]);
+              const isVisible = visibleValues.has(idx);
+              return (
+                <div key={`${id}-${copy.keyPrefix}-${idx}`} className="flex flex-col gap-1">
+                  <div className="flex gap-2">
+                    <Input
+                      ref={(element) => {
+                        keyInputRefs.current[idx] = element;
+                      }}
+                      placeholder={copy.keyName}
+                      aria-label={copy.keyName}
+                      value={key}
+                      onChange={(e) => updateKey(idx, e.target.value)}
+                      aria-invalid={isDupe || isEmpty}
+                      className="flex-1"
+                      autoCapitalize="off"
+                      autoCorrect="off"
+                      spellCheck={false}
+                    />
+                    <Input
+                      placeholder="Value"
+                      aria-label="Value"
+                      type={copy.maskValues ? (isVisible ? "text" : "password") : undefined}
+                      autoComplete={copy.maskValues ? "off" : undefined}
+                      value={value}
+                      onChange={(e) => updateValue(idx, e.target.value)}
+                      className="flex-1"
+                      autoCapitalize="off"
+                      autoCorrect="off"
+                      spellCheck={false}
+                    />
+                    {copy.maskValues && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        onClick={() => toggleVisibility(idx)}
+                        aria-label={isVisible ? "Hide value" : "Show value"}
+                      >
+                        {isVisible ? <IconEyeClosed /> : <IconEye />}
+                      </Button>
+                    )}
                     <Button
                       type="button"
-                      variant="outline"
+                      variant="destructive"
                       size="icon"
-                      onClick={() => toggleVisibility(idx)}
-                      title={isVisible ? "Hide value" : "Show value"}
+                      onClick={() => removeEntry(idx)}
+                      aria-label={`Remove ${copy.keyName.toLowerCase()}`}
                     >
-                      {isVisible ? (
-                        <IconEyeClosed data-icon="inline-start" />
-                      ) : (
-                        <IconEye data-icon="inline-start" />
-                      )}
+                      <IconX />
                     </Button>
-                  )}
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    size="icon"
-                    onClick={() => removeEntry(idx)}
-                  >
-                    <IconTrash data-icon="inline-start" />
-                  </Button>
+                  </div>
+                  {isDupe ? (
+                    <FieldError>{`Duplicate ${copy.keyName.toLowerCase()}`}</FieldError>
+                  ) : isEmpty ? (
+                    <FieldError>{`${copy.keyName} cannot be empty`}</FieldError>
+                  ) : null}
                 </div>
-                {isDupe && (
-                  <p className="text-destructive mt-1 ml-0.5 text-xs">{`Duplicate ${copy.keyName.toLowerCase()}`}</p>
-                )}
-                {isEmpty && !isDupe && (
-                  <p className="text-destructive mt-1 ml-0.5 text-xs">
-                    {`${copy.keyName} cannot be empty`}
-                  </p>
-                )}
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
+        ) : (
+          <p className="text-muted-foreground p-3 text-center text-sm">{copy.emptyLabel}</p>
+        )}
+        <div className="bg-muted/50 flex items-center justify-between gap-2 border-t py-1.5 pr-1.5 pl-3">
+          <span className="text-muted-foreground text-xs">Blank rows are ignored.</span>
+          <div className="flex shrink-0 items-center gap-1">
+            {hasChanges && (
+              <>
+                <Button type="button" variant="outline" size="sm" onClick={handleRevert}>
+                  <IconRestore data-icon="inline-start" />
+                  Revert
+                </Button>
+                <Button type="button" size="sm" onClick={handleSave} disabled={!canSave}>
+                  <IconDeviceFloppy data-icon="inline-start" />
+                  Save
+                </Button>
+              </>
+            )}
+            <Button type="button" variant="outline" size="sm" onClick={addEntry}>
+              <IconPlus data-icon="inline-start" />
+              {copy.addLabel}
+            </Button>
+          </div>
         </div>
-      ) : (
-        <p className="text-muted-foreground flex h-9 flex-col items-center justify-center rounded-md border border-dashed p-2 text-sm">
-          {copy.empty}
-        </p>
-      )}
-    </div>
+      </div>
+    </Field>
   );
 }

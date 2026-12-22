@@ -6,6 +6,7 @@ import debounce from "lodash.debounce";
 
 import type { ChatMetadata } from "@/contexts/persistence/persistence-provider";
 import { getAuthToken, SERVER_URL, USER_AGENT } from "@/lib/auth/auth-client";
+import { formatCount } from "@/lib/intl";
 import { chatStatusIndicatorsAtom } from "@/lib/jotai/atoms";
 import { skipPlanChecksAtom } from "@/lib/jotai/device-atoms";
 import {
@@ -173,10 +174,6 @@ class HttpError extends Error {
 class SyncStoppedError extends Error {}
 
 class NetworkError extends Error {}
-
-function count(n: number, noun: string): string {
-  return `${n} ${noun}${n === 1 ? "" : "s"}`;
-}
 
 function userMessage(error: unknown): string {
   if (error instanceof NetworkError) return "Couldn't reach the sync server.";
@@ -641,7 +638,7 @@ class ChatSyncManager {
       const error =
         this.lastError ??
         (failures.length > 0
-          ? `${count(failures.length, "chat")} couldn't sync: ${failures.at(-1)?.reason}`
+          ? `${formatCount(failures.length, { one: "chat", other: "chats" })} couldn't sync: ${failures.at(-1)?.reason}`
           : null);
       let phase: ChatSyncPhase = "idle";
       if (this.running) phase = "syncing";

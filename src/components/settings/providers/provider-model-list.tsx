@@ -6,6 +6,8 @@ import {
   IconRobot,
   IconSettings,
   IconSparkles,
+  IconDots,
+  IconRefresh,
   IconTrash,
 } from "@tabler/icons-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -13,6 +15,16 @@ import fuzzysort from "fuzzysort";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 
 import { SearchInput } from "@/components/common/search-input";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,6 +35,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Empty,
   EmptyContent,
@@ -38,8 +57,11 @@ import { Switch } from "@/components/ui/switch";
 import { fetchProviderModelMetadata } from "@/lib/ai/providers/custom-provider-factory";
 import {
   getProviderModelName,
+  haveModelsChanged,
+  mergeDiscoveredModels,
   type ProviderModelMetadata,
 } from "@/lib/ai/providers/provider-models";
+import { collator } from "@/lib/intl";
 import { getLogger } from "@/lib/logger";
 
 const logger = getLogger(import.meta.url);
@@ -49,12 +71,10 @@ interface ProviderModelListProps {
   builtInModels?: ProviderModelMetadata[];
   providerId?: string;
   baseUrl?: string;
-  apiKey?: string;
-  headers?: Record<string, string>;
-  autoFetchOnMount?: boolean;
-  addButtonLabel?: string;
-  emptyTitle?: string;
-  emptyDescription?: string;
+  apiKey: string;
+  headers: Record<string, string>;
+  autoFetchOnMount: boolean;
+  emptyDescription: string;
   onChange: (models: ProviderModelMetadata[]) => void;
 }
 
@@ -216,6 +236,7 @@ function AddModelForm({ existingIds, builtInModelIds, onAdd, onCancel }: AddMode
                 value={contextWindow}
                 onChange={(event) => setContextWindow(event.target.value)}
                 placeholder="e.g. 200000"
+                type="number"
                 inputMode="numeric"
                 aria-invalid={parsedContextWindow === null}
               />
@@ -234,6 +255,7 @@ function AddModelForm({ existingIds, builtInModelIds, onAdd, onCancel }: AddMode
                 value={maxOutputTokens}
                 onChange={(event) => setMaxOutputTokens(event.target.value)}
                 placeholder="e.g. 8192"
+                type="number"
                 inputMode="numeric"
                 aria-invalid={parsedMaxOutputTokens === null}
               />
@@ -329,16 +351,19 @@ function ModelConfigDialog({ model, open, onOpenChange, onChange }: ModelConfigD
   const isContextWindowInvalid = parsedContextWindow === null;
   const isMaxOutputTokensInvalid = parsedMaxOutputTokens === null;
 
-  const handleOpenChange = (nextOpen: boolean) => {
-    if (!nextOpen) {
-      onChange(draft);
+  const isInvalid = isContextWindowInvalid || isMaxOutputTokensInvalid;
+
+  const handleSave = () => {
+    if (isInvalid) {
+      return;
     }
 
-    onOpenChange(nextOpen);
+    onChange({ ...draft, name: draft.name?.trim() || undefined });
+    onOpenChange(false);
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{getProviderModelName(draft)}</DialogTitle>
@@ -353,7 +378,7 @@ function ModelConfigDialog({ model, open, onOpenChange, onChange }: ModelConfigD
               onChange={(event) =>
                 setDraft({
                   ...draft,
-                  name: event.target.value.trim() || undefined,
+                  name: event.target.value,
                 })
               }
               placeholder="Optional label shown in the model picker"
@@ -378,6 +403,7 @@ function ModelConfigDialog({ model, open, onOpenChange, onChange }: ModelConfigD
                     });
                   }
                 }}
+                type="number"
                 inputMode="numeric"
                 placeholder="Optional"
                 aria-invalid={isContextWindowInvalid}
@@ -405,6 +431,7 @@ function ModelConfigDialog({ model, open, onOpenChange, onChange }: ModelConfigD
                     });
                   }
                 }}
+                type="number"
                 inputMode="numeric"
                 placeholder="Optional"
                 aria-invalid={isMaxOutputTokensInvalid}
@@ -458,6 +485,15 @@ function ModelConfigDialog({ model, open, onOpenChange, onChange }: ModelConfigD
             </Field>
           </div>
         </FieldGroup>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button onClick={handleSave} disabled={isInvalid}>
+            Save
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -541,23 +577,83 @@ const ModelRow = memo(function ModelRow({
   );
 });
 
+interface ProviderModelActionsMenuProps {
+  canRefresh: boolean;
+  canDeleteAll: boolean;
+  hasBuiltInModels: boolean;
+  onRefresh: () => void;
+  onDeleteAll: () => void;
+}
+
+function ProviderModelActionsMenu({
+  canRefresh,
+  canDeleteAll,
+  hasBuiltInModels,
+  onRefresh,
+  onDeleteAll,
+}: ProviderModelActionsMenuProps) {
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const deleteAllLabel = hasBuiltInModels ? "Remove All Changes" : "Delete All Models";
+
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button type="button" variant="outline" size="icon" aria-label="More model actions">
+            <IconDots />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-auto min-w-max">
+          <DropdownMenuGroup>
+            <DropdownMenuItem variant="destructive" disabled={!canRefresh} onSelect={onRefresh}>
+              <IconRefresh />
+              Find Models and Remove Missing
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              variant="destructive"
+              disabled={!canDeleteAll}
+              onSelect={() => setConfirmOpen(true)}
+            >
+              <IconTrash />
+              {deleteAllLabel}
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{deleteAllLabel}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {hasBuiltInModels
+                ? "Models you added and changes you made to built-in models will be removed."
+                : "Every model for this provider will be removed."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={onDeleteAll}>
+              {hasBuiltInModels ? "Remove" : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}
+
 export function ProviderModelList({
   models,
   builtInModels = [],
   providerId,
   baseUrl,
-  apiKey = "",
-  headers = {},
-  autoFetchOnMount = false,
-  addButtonLabel,
-  emptyTitle,
+  apiKey,
+  headers,
+  autoFetchOnMount,
   emptyDescription,
   onChange,
 }: ProviderModelListProps) {
-  const resolvedAddButtonLabel = addButtonLabel ?? "Add Model";
-  const resolvedEmptyTitle = emptyTitle ?? "No models configured";
-  const resolvedEmptyDescription =
-    emptyDescription ?? "Add a model to make it available in the model picker.";
   const [isAdding, setIsAdding] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [fetchState, setFetchState] = useState<"idle" | "fetching" | "success" | "error">("idle");
@@ -594,7 +690,7 @@ export function ProviderModelList({
     }
 
     return merged.sort((left, right) =>
-      getProviderModelName(left.model).localeCompare(getProviderModelName(right.model)),
+      collator.compare(getProviderModelName(left.model), getProviderModelName(right.model)),
     );
   }, [builtInModelIds, builtInModels, models]);
 
@@ -657,7 +753,7 @@ export function ProviderModelList({
     onChange(models.filter((model) => model.id !== modelId));
   };
 
-  const handleFetchModels = async () => {
+  const handleFetchModels = async (removeMissing = false) => {
     if (!baseUrl || fetchState !== "idle") {
       return;
     }
@@ -666,11 +762,14 @@ export function ProviderModelList({
 
     try {
       const response = await fetchProviderModelMetadata(baseUrl, apiKey, headers, providerId);
-      const existingIds = new Set(models.map((model) => model.id));
-      const fetchedModels = response.filter((model) => !existingIds.has(model.id));
+      const foundIds = new Set(response.map((model) => model.id));
+      const keptModels = removeMissing
+        ? models.filter((model) => foundIds.has(model.id) || builtInModelIds.has(model.id))
+        : models;
+      const nextModels = mergeDiscoveredModels(keptModels, response, builtInModelIds);
 
-      if (fetchedModels.length > 0) {
-        onChange([...fetchedModels, ...models]);
+      if (haveModelsChanged(models, nextModels)) {
+        onChange(nextModels);
       }
 
       setFetchStateWithReset("success");
@@ -701,58 +800,87 @@ export function ProviderModelList({
       <IconSparkles />
     );
 
+  const findModelsButton = baseUrl ? (
+    <Button
+      type="button"
+      variant="outline"
+      onClick={() => void handleFetchModels()}
+      disabled={fetchState !== "idle"}
+    >
+      {fetchIcon}
+      Find Models
+    </Button>
+  ) : null;
+
+  const addModelButton = (
+    <Button
+      type="button"
+      variant="outline"
+      onClick={() => {
+        setIsAdding(true);
+      }}
+    >
+      <IconPlus data-icon="inline-start" />
+      Add Model
+    </Button>
+  );
+
+  const addModelDialog = (
+    <AddModelDialog
+      open={isAdding}
+      onOpenChange={setIsAdding}
+      existingIds={models.map((model) => model.id)}
+      builtInModelIds={builtInModelIds}
+      onAdd={handleAddModel}
+    />
+  );
+
+  if (displayModels.length === 0) {
+    return (
+      <>
+        <Empty className="min-h-72 border">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <IconRobot />
+            </EmptyMedia>
+            <EmptyTitle>No models configured</EmptyTitle>
+            <EmptyDescription>{emptyDescription}</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent className="flex-row justify-center">
+            {findModelsButton}
+            {addModelButton}
+          </EmptyContent>
+        </Empty>
+        {addModelDialog}
+      </>
+    );
+  }
+
   return (
-    <div className="rounded-md border p-3">
-      <div className="flex items-center justify-between gap-2">
-        <div className="text-sm font-medium">Models</div>
-
-        <div className="flex gap-2">
-          {baseUrl ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleFetchModels}
-              disabled={fetchState !== "idle"}
-            >
-              {fetchIcon}
-              Auto
-            </Button>
-          ) : null}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setIsAdding(true);
-            }}
-          >
-            <IconPlus data-icon="inline-start" />
-            {resolvedAddButtonLabel}
-          </Button>
-        </div>
-      </div>
-
-      <AddModelDialog
-        open={isAdding}
-        onOpenChange={setIsAdding}
-        existingIds={models.map((model) => model.id)}
-        builtInModelIds={builtInModelIds}
-        onAdd={handleAddModel}
-      />
-
-      {displayModels.length > 0 ? (
+    <div className="flex flex-col gap-3">
+      <div className="flex gap-2">
         <SearchInput
-          containerClassName="mt-3"
+          containerClassName="flex-1"
           value={searchQuery}
           onChange={(event) => setSearchQuery(event.target.value)}
           placeholder="Search models..."
           aria-label="Search models"
         />
-      ) : null}
+        {findModelsButton}
+        {addModelButton}
+        <ProviderModelActionsMenu
+          canRefresh={Boolean(baseUrl) && fetchState === "idle"}
+          canDeleteAll={models.length > 0}
+          hasBuiltInModels={hasBuiltInModels}
+          onRefresh={() => void handleFetchModels(true)}
+          onDeleteAll={() => onChange([])}
+        />
+      </div>
+
+      {addModelDialog}
 
       {sortedModels.length > 0 ? (
-        <div ref={parentRef} className="mt-3 max-h-80 overflow-y-auto">
+        <div ref={parentRef} className="max-h-[50vh] min-h-61 overflow-y-auto">
           <div
             style={{
               height: `${virtualizer.getTotalSize()}px`,
@@ -783,32 +911,13 @@ export function ProviderModelList({
             })}
           </div>
         </div>
-      ) : displayModels.length > 0 ? (
-        <p className="text-muted-foreground mt-3 text-center text-sm">No models found.</p>
       ) : (
-        <div className="mt-4">
-          <Empty className="bg-muted/20 border">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <IconRobot />
-              </EmptyMedia>
-              <EmptyTitle>{resolvedEmptyTitle}</EmptyTitle>
-              <EmptyDescription>{resolvedEmptyDescription}</EmptyDescription>
-            </EmptyHeader>
-            <EmptyContent>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setIsAdding(true);
-                }}
-              >
-                <IconPlus data-icon="inline-start" />
-                {resolvedAddButtonLabel}
-              </Button>
-            </EmptyContent>
-          </Empty>
-        </div>
+        <Empty className="min-h-61 border">
+          <EmptyHeader>
+            <EmptyTitle>No models found</EmptyTitle>
+            <EmptyDescription>Try a different search.</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       )}
     </div>
   );

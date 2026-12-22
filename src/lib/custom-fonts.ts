@@ -1,7 +1,6 @@
 import { basename } from "@tauri-apps/api/path";
 import { open } from "@tauri-apps/plugin-dialog";
 import { BaseDirectory, mkdir, readFile, remove, writeFile } from "@tauri-apps/plugin-fs";
-import { atom } from "jotai";
 import { atomWithStorage } from "jotai/utils";
 
 import { getLogger } from "@/lib/logger";
@@ -38,12 +37,6 @@ export const activeCustomFontIdAtom = atomWithStorage<string | null>(
   undefined,
   { getOnInit: true },
 );
-
-export const activeCustomFontAtom = atom((get) => {
-  const fonts = get(customFontsAtom);
-  const activeId = get(activeCustomFontIdAtom);
-  return (Array.isArray(fonts) && fonts.find((font) => font?.id === activeId)) || null;
-});
 
 export function resolveFontSetting(font: unknown): SettingValue<"FONT"> {
   return typeof font === "string" && Object.hasOwn(FONT_CLASSES, font)

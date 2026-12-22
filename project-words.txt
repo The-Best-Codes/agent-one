@@ -607,3 +607,4 @@ menuitemradio
 spinbutton
 contentinfo
 labelledby
+customizer

@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import {
   isPermissionGranted,
   requestPermission,
@@ -24,6 +25,15 @@ export async function requestNotificationPermission(): Promise<boolean> {
     return permission === "granted";
   } catch (error) {
     logger.error("Failed to request notification permission:", error);
+    return false;
+  }
+}
+
+export async function openNotificationSettings(): Promise<boolean> {
+  try {
+    return await invoke<boolean>("open_notification_settings");
+  } catch (error) {
+    logger.error("Failed to open notification settings:", error);
     return false;
   }
 }

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Layout, LayoutChangedMeta } from "react-resizable-panels";
 import { useLocation, useParams, useSearchParams } from "react-router";
 
-import { GuidedTour } from "@/components/app/guided-tour";
+import { CustomizeAppearanceButton } from "@/components/app/appearance-customizer";
 import {
   AutoScrollContainer,
   type AutoScrollHandle,
@@ -28,6 +28,7 @@ import { useChatSidePanel } from "@/hooks/use-chat-side-panel";
 import { useKeyboardShortcut } from "@/hooks/use-keyboard-shortcut";
 import { cssImageUrl, getChatBackgroundUrl } from "@/lib/chat-backgrounds";
 import { CHAT_LOADING_DELAY_MS } from "@/lib/constants";
+import { appearanceAtoms } from "@/lib/jotai/appearance-atoms";
 import { clearEditingMessagesAtom, editingMessageIdsAtom } from "@/lib/jotai/message-editing-atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 import { chatSyncDownloadingIdsAtom } from "@/lib/jotai/sync-atoms";
@@ -46,7 +47,7 @@ const ChatContent = ({ chatId }: { chatId: string | undefined }) => {
   const [delayPassed, setDelayPassed] = useState(false);
   const [isInitialLoad, setIsInitialLoad] = useState(true);
   const editingMessageIds = useAtomValue(editingMessageIdsAtom);
-  const chatBackground = useAtomValue(settingAtoms.CHAT_BACKGROUND);
+  const chatBackground = useAtomValue(appearanceAtoms.CHAT_BACKGROUND);
   const chatVirtualizationMode = useAtomValue(settingAtoms.CHAT_VIRTUALIZATION_MODE);
   const chatVirtualizationThreshold = useAtomValue(settingAtoms.CHAT_VIRTUALIZATION_THRESHOLD);
   const showMessagePreviewRail = useAtomValue(settingAtoms.SHOW_MESSAGE_PREVIEW_RAIL);
@@ -143,6 +144,7 @@ const ChatContent = ({ chatId }: { chatId: string | undefined }) => {
             backgroundSize: "cover",
             filter: `blur(${chatBackgroundBlur}px) brightness(${100 - chatBackgroundDim}%) opacity(${100 - chatBackgroundTint}%)`,
             transform: `scale(${chatBackgroundZoom / 100})`,
+            transformOrigin: `${chatBackgroundX}% ${chatBackgroundY}%`,
           }}
         />
       )}
@@ -152,11 +154,9 @@ const ChatContent = ({ chatId }: { chatId: string | undefined }) => {
           style={{ opacity: chatBackgroundShade / 100 }}
         />
       )}
-      {chatId && (
-        <div className="absolute top-2 right-2 z-30">
-          <SidePanelToggle chatId={chatId} />
-        </div>
-      )}
+      <div className="absolute top-2 right-2 z-30">
+        {chatId ? <SidePanelToggle chatId={chatId} /> : <CustomizeAppearanceButton />}
+      </div>
       <div className="relative flex h-full w-full flex-1 flex-col items-center">
         {isChatLoading && showSpinner ? (
           <div className="flex flex-1 items-center justify-center">
@@ -298,7 +298,6 @@ const ChatInterface = ({ chatId }: { chatId: string | undefined }) => (
     <Sidebar />
     {chatId && <ChatUsageStatus />}
     <ChatPanels chatId={chatId} />
-    <GuidedTour />
   </main>
 );
 

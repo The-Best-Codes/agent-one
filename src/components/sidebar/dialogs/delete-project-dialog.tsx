@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { usePersistence } from "@/contexts/persistence/persistence-hooks";
+import { formatCount } from "@/lib/intl";
 import { chatIdsAtom } from "@/lib/jotai/atoms";
 import { deleteProject, type Project } from "@/lib/projects";
 
@@ -75,7 +76,9 @@ export const DeleteProjectDialog = ({ isOpen, onClose, project }: DeleteProjectD
               onCheckedChange={(checked) => setDeleteChats(checked === true)}
             />
             <FieldLabel htmlFor="delete-project-chats">
-              {`Also delete ${projectChatIds.length === 1 ? "its chat" : `its ${projectChatIds.length} chats`}`}
+              {projectChatIds.length === 1
+                ? "Also delete its chat"
+                : `Also delete its ${formatCount(projectChatIds.length, { one: "chat", other: "chats" })}`}
             </FieldLabel>
           </Field>
         )}

@@ -15,10 +15,12 @@ import { SETTING_PREFIX } from "./settings-atoms";
 
 export type { ProviderId } from "@/lib/ai/providers/registry";
 
-export interface ProviderConfig {
+interface ProviderConfig {
   enabled: boolean;
   headers: Record<string, string>;
   models: ProviderModelMetadata[];
+  setUp?: boolean;
+  discoverModelsOnStartup?: boolean;
 }
 
 const DEFAULT_PROVIDER_CONFIG: ProviderConfig = {
@@ -27,11 +29,23 @@ const DEFAULT_PROVIDER_CONFIG: ProviderConfig = {
   models: [],
 };
 
-function normalizeProviderConfig(config: Partial<ProviderConfig> | undefined): ProviderConfig {
+export function normalizeProviderConfig(
+  config: Partial<ProviderConfig> | undefined,
+): ProviderConfig {
   return {
-    enabled: config?.enabled ?? DEFAULT_PROVIDER_CONFIG.enabled,
-    headers: config?.headers ?? DEFAULT_PROVIDER_CONFIG.headers,
-    models: (config?.models ?? DEFAULT_PROVIDER_CONFIG.models).map(normalizeProviderModelMetadata),
+    enabled: config?.enabled === true,
+    headers:
+      config?.headers && typeof config.headers === "object"
+        ? config.headers
+        : DEFAULT_PROVIDER_CONFIG.headers,
+    models: (Array.isArray(config?.models) ? config.models : DEFAULT_PROVIDER_CONFIG.models)
+      .filter((model) => typeof model?.id === "string")
+      .map(normalizeProviderModelMetadata),
+    setUp: typeof config?.setUp === "boolean" ? config.setUp : undefined,
+    discoverModelsOnStartup:
+      typeof config?.discoverModelsOnStartup === "boolean"
+        ? config.discoverModelsOnStartup
+        : undefined,
   };
 }
 

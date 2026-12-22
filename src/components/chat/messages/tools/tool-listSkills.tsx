@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useChatApprovalHandler } from "@/contexts/chat/chat-hooks";
 import { TOOL_CANCELLED_BY_USER_SYMBOL } from "@/lib/constants";
+import { formatCount } from "@/lib/intl";
 
 import { ToolErrorAccordion } from "./tool-error-accordion";
 
@@ -81,9 +82,7 @@ export const MessagePartToolListSkills = ({ part }: { part: ToolUIPart }) => {
           <span className="text-foreground text-sm font-bold">
             {count === 0
               ? "No skills found"
-              : count === 1
-                ? "Found 1 skill"
-                : `Found ${count} skills`}
+              : `Found ${formatCount(count, { one: "skill", other: "skills" })}`}
           </span>
         </div>
       );

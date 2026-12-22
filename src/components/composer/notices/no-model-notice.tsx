@@ -30,15 +30,14 @@ export const ComposerNoModelNotice = () => {
       <div className="flex max-h-24 w-full flex-col items-start overflow-auto">
         <span className="text-lg font-bold">No Models Available</span>
         <span className="text-base">
-          <SettingsLink id="setting-hide-agentone-models" className="underline">
-            Sign in and ensure "Hide AgentOne models" is disabled,
-          </SettingsLink>{" "}
-          or configure a provider in settings to start chatting.
+          {user
+            ? "Set up a provider in settings to start chatting."
+            : "Sign in to use AgentOne models, or set up a provider in settings to start chatting."}
         </span>
       </div>
       <div className="flex flex-row items-center gap-2">
         <Button asChild variant="default">
-          <SettingsLink id="setting-built-in-providers" data-icon="inline-start">
+          <SettingsLink id="setting-providers" data-icon="inline-start">
             <IconKey data-icon="inline-start" />
             Settings
           </SettingsLink>

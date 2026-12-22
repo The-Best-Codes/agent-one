@@ -3,9 +3,7 @@ import {
   IconExternalLink,
   IconInfoCircle,
   IconLogout,
-  IconPlus,
   IconRocket,
-  IconX,
 } from "@tabler/icons-react";
 import { useAtom, useAtomValue } from "jotai";
 import { useEffect, useMemo, useState } from "react";
@@ -24,14 +22,6 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import {
-  Popover,
-  PopoverContent,
-  PopoverDescription,
-  PopoverHeader,
-  PopoverTitle,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import { Progress } from "@/components/ui/progress";
 import {
   Select,
@@ -58,12 +48,8 @@ import {
   AGENT_ONE_DASHBOARD_URL,
   AGENT_ONE_UPGRADE_URL,
 } from "@/lib/constants";
-import {
-  globalAgentsFilesAtom,
-  globalSkillsFoldersAtom,
-  hideAgentOneModelsAtom,
-} from "@/lib/jotai/device-atoms";
-import { settingAtoms } from "@/lib/jotai/settings-atoms";
+import { formatNumber, formatPercent } from "@/lib/intl";
+import { globalAgentsFilesAtom, globalSkillsFoldersAtom } from "@/lib/jotai/device-atoms";
 import {
   type ChatSyncMode,
   chatSyncModeAtom,
@@ -72,15 +58,10 @@ import {
   encryptedSyncStatusAtom,
   syncEnabledAtom,
 } from "@/lib/jotai/sync-atoms";
-import { MAX_MEMORY_ENTRIES, MAX_MEMORY_ENTRY_CHARS } from "@/lib/memory";
 import { encryptedSyncManager } from "@/lib/sync/encrypted-sync-manager";
 import { settingsSyncManager } from "@/lib/sync/settings-sync-manager";
 
 import { SettingsTarget } from "./settings-target";
-
-function formatNumber(value: number) {
-  return new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(value);
-}
 
 function formatDate(date: string) {
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(date));
@@ -239,8 +220,8 @@ export function AccountStatus() {
                     <span>Monthly credits used</span>
                     <span className="text-muted-foreground ml-auto">
                       {usageSummary.credited > 0
-                        ? `${formatNumber((usageSummary.consumed / usageSummary.credited) * 100)}%`
-                        : "0%"}
+                        ? formatPercent(usageSummary.consumed / usageSummary.credited)
+                        : formatPercent(0)}
                     </span>
                   </FieldLabel>
                   <Progress
@@ -285,7 +266,7 @@ function AccountSwitch({
   return (
     <AdaptiveTooltip>
       <AdaptiveTooltipTrigger asChild>
-        <span>
+        <span className="flex">
           <Switch
             checked={checked}
             onCheckedChange={onCheckedChange}
@@ -414,19 +395,6 @@ export function DeviceNameControl() {
   );
 }
 
-export function HideAgentOneModelsControl() {
-  const [hideAgentOneModels, setHideAgentOneModels] = useAtom(hideAgentOneModelsAtom);
-
-  return (
-    <AccountSwitch
-      label="Hide AgentOne models"
-      checked={hideAgentOneModels}
-      onCheckedChange={setHideAgentOneModels}
-      signedOutHint="You won't see AgentOne models unless signed-in"
-    />
-  );
-}
-
 export function GlobalAgentsFilesControl() {
   const [files, setFiles] = useAtom(globalAgentsFilesAtom);
   return <PathListEditor files={files} setFiles={setFiles} />;
@@ -435,128 +403,4 @@ export function GlobalAgentsFilesControl() {
 export function GlobalSkillsFoldersControl() {
   const [folders, setFolders] = useAtom(globalSkillsFoldersAtom);
   return <PathListEditor files={folders} setFiles={setFolders} directory />;
-}
-
-export function MemoryControl() {
-  const [memory, setMemory] = useAtom(settingAtoms.MEMORY);
-  return <MemoryEditor memory={memory} setMemory={setMemory} inputId="memory-control" />;
-}
-
-export function MemoryEditor({
-  memory,
-  setMemory,
-  inputId,
-}: {
-  memory: string[];
-  setMemory: (update: (prev: string[]) => string[]) => void;
-  inputId?: string;
-}) {
-  const [removingIndex, setRemovingIndex] = useState<number | null>(null);
-
-  const addMemoryEntry = () => {
-    if (memory.length >= MAX_MEMORY_ENTRIES) return;
-    if (memory.length > 0 && memory[memory.length - 1] === "") return;
-
-    setMemory((prev) => [...prev, ""]);
-  };
-
-  const updateMemoryEntry = (index: number, value: string) => {
-    setMemory((prev) => prev.map((entry, entryIndex) => (entryIndex === index ? value : entry)));
-  };
-
-  const removeMemoryEntry = (index: number) => {
-    setMemory((prev) => prev.filter((_, entryIndex) => entryIndex !== index));
-  };
-
-  return (
-    <div className="rounded-md border p-3">
-      <div className="mb-3 flex items-start justify-between gap-2">
-        <p className="text-muted-foreground text-xs">
-          Keep each item short and specific so AgentOne can reuse it well.
-        </p>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={addMemoryEntry}
-          disabled={
-            memory.length >= MAX_MEMORY_ENTRIES ||
-            (memory.length > 0 && memory[memory.length - 1] === "")
-          }
-        >
-          <IconPlus data-icon="inline-start" />
-          Add
-        </Button>
-      </div>
-      {memory.length > 0 ? (
-        <div className="flex flex-col gap-2">
-          {memory.map((entry, index) => (
-            <div key={`memory-entry-${index}`} className="flex items-center gap-2">
-              <Input
-                id={index === 0 ? inputId : undefined}
-                value={entry}
-                onChange={(e) => updateMemoryEntry(index, e.target.value)}
-                placeholder="e.g. I prefer concise technical answers"
-                maxLength={MAX_MEMORY_ENTRY_CHARS}
-                className="flex-1"
-              />
-
-              {entry ? (
-                <Popover
-                  open={removingIndex === index}
-                  onOpenChange={(open) => setRemovingIndex(open ? index : null)}
-                >
-                  <PopoverTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      size="icon"
-                      aria-label="Remove memory entry"
-                    >
-                      <IconX />
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent align="end">
-                    <PopoverHeader>
-                      <PopoverTitle>Delete this memory?</PopoverTitle>
-                      <PopoverDescription>This cannot be undone.</PopoverDescription>
-                    </PopoverHeader>
-                    <div className="flex justify-end gap-2">
-                      <Button size="sm" variant="outline" onClick={() => setRemovingIndex(null)}>
-                        Cancel
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        onClick={() => {
-                          removeMemoryEntry(index);
-                          setRemovingIndex(null);
-                        }}
-                      >
-                        Delete
-                      </Button>
-                    </div>
-                  </PopoverContent>
-                </Popover>
-              ) : (
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="icon"
-                  onClick={() => removeMemoryEntry(index)}
-                  aria-label="Remove memory entry"
-                >
-                  <IconX />
-                </Button>
-              )}
-            </div>
-          ))}
-        </div>
-      ) : (
-        <p className="text-muted-foreground flex h-20 items-center justify-center rounded-md border border-dashed p-2 text-sm">
-          Nothing saved yet.
-        </p>
-      )}
-    </div>
-  );
 }

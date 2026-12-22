@@ -15,7 +15,13 @@ export interface OpenAIModelsResponse {
     object?: string;
     created?: number;
     owned_by?: string;
+    context_window_tokens?: unknown;
+    max_output_tokens?: unknown;
   }>;
+}
+
+function toTokenLimit(value: unknown) {
+  return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : undefined;
 }
 
 function buildModelsUrl(baseUrl: string) {
@@ -79,7 +85,7 @@ export async function fetchProviderModelMetadata(
 ): Promise<ProviderModelMetadata[]> {
   if (providerId === LM_STUDIO_PROVIDER_ID) {
     try {
-      return await fetchLmStudioModels(baseUrl, headers);
+      return await fetchLmStudioModels(baseUrl, buildRequestHeaders(apiKey, headers));
     } catch (error) {
       logger.warn("LM Studio v1 models API unavailable, falling back to /v1/models", error);
     }
@@ -92,5 +98,7 @@ export async function fetchProviderModelMetadata(
     supportsTools: true,
     supportsImages: false,
     supportsAttachments: false,
+    contextWindow: toTokenLimit(model.context_window_tokens),
+    maxOutputTokens: toTokenLimit(model.max_output_tokens),
   }));
 }

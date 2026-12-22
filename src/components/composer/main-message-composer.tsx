@@ -27,7 +27,6 @@ import {
 } from "@/components/ui/adaptive-tooltip";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
-import { Separator } from "@/components/ui/separator";
 import { useChatFunctions, useChatLoading, useChatStatus } from "@/contexts/chat/chat-hooks";
 import { useModel } from "@/contexts/model/model-hooks";
 import { usePersistence } from "@/contexts/persistence/persistence-hooks";
@@ -38,8 +37,10 @@ import { useNativeFileDrop } from "@/hooks/use-native-file-drop";
 import { usePendingToolApproval } from "@/hooks/use-pending-tool-approval";
 import { useTheme } from "@/hooks/use-theme";
 import { createAttachmentPath, writeAttachmentFile } from "@/lib/attachments";
+import { getChatBackgroundUrl } from "@/lib/chat-backgrounds";
 import { formatChatMention } from "@/lib/chat-mentions";
 import { loadComposerDraft, saveComposerDraft } from "@/lib/composer-drafts";
+import { appearanceAtoms } from "@/lib/jotai/appearance-atoms";
 import { chatIdsAtom } from "@/lib/jotai/atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 import { getLogger } from "@/lib/logger";
@@ -160,7 +161,7 @@ export const MainMessageComposer = ({
   const skillCompletions = useAtomValue(settingAtoms.SKILL_COMPLETIONS);
   const submitKey = useAtomValue(settingAtoms.SUBMIT_KEY);
   const interruptKey = useAtomValue(settingAtoms.INTERRUPT_KEY);
-  const inputStyle = useAtomValue(settingAtoms.INPUT_STYLE);
+  const chatBackground = useAtomValue(appearanceAtoms.CHAT_BACKGROUND);
   const { loadChatMessages } = usePersistence();
   const chatIds = useAtomValueRawSync(chatIdsAtom);
   const isMobile = useMobileDetection({
@@ -587,7 +588,7 @@ export const MainMessageComposer = ({
     };
   }, [addFiles]);
 
-  const isFloating = inputStyle === "floating";
+  const hasChatBackground = !!getChatBackgroundUrl(chatBackground);
 
   const chatShortcutKey = showInterruptButton ? interruptKey : submitKey;
   const editorHandlersRef = useRef({ disabled, isMobile, addFiles, submitMessage });
@@ -665,9 +666,9 @@ export const MainMessageComposer = ({
     <div
       className={cn(
         "flex min-w-0 items-center justify-between gap-1",
-        isFloating
-          ? "@max-lg/chat:bg-secondary @max-lg/chat:border-border px-1 pt-1 @max-lg/chat:border-t @max-lg/chat:pb-1"
-          : "px-1 py-1",
+        "@max-lg/chat:bg-secondary @max-lg/chat:border-border px-1 pt-1 @max-lg/chat:border-t @max-lg/chat:pb-1",
+        hasChatBackground &&
+          "@lg/chat:bg-secondary @lg/chat:mx-2 @lg/chat:-mt-(--radius-md) @lg/chat:rounded-b-md @lg/chat:pt-[calc(var(--radius-md)+(--spacing(1)))] @lg/chat:pb-1",
       )}
     >
       <div className="flex min-w-0 shrink items-center">
@@ -689,9 +690,7 @@ export const MainMessageComposer = ({
   );
 
   return (
-    <div
-      className={cn(isFloating ? "px-0 pb-0 @lg/chat:px-2 @lg/chat:pb-2" : "px-0 @lg/chat:px-2")}
-    >
+    <div className="px-0 pb-0 @lg/chat:px-2 @lg/chat:pb-2">
       <ComposerProvisioningNotice />
       <ComposerNoModelNotice />
       <ComposerErrorNotice onRetry={onScrollNeededAction} />
@@ -704,20 +703,10 @@ export const MainMessageComposer = ({
         onDragLeave={handleDragLeave}
         onDragOver={handleDragOver}
         onDrop={handleDrop}
-        className={cn(
-          "bg-secondary border-input focus-within:border-ring focus-within:ring-ring/50 relative flex w-full flex-col pt-2 pr-2",
-          isFloating
-            ? "rounded-none border-0 border-t @lg/chat:rounded-md @lg/chat:border @lg/chat:focus-within:ring-[3px]"
-            : "rounded-none border-0 border-t @lg/chat:rounded-md @lg/chat:rounded-b-none @lg/chat:border @lg/chat:border-b-0 @lg/chat:focus-within:ring-[3px]",
-        )}
+        className="bg-secondary border-input focus-within:border-ring focus-within:ring-ring/50 relative flex w-full flex-col rounded-none border-0 border-t pt-2 @lg/chat:rounded-md @lg/chat:border @lg/chat:focus-within:ring-[3px]"
       >
         {(isDraggingFiles || isDraggingChat) && (
-          <div
-            className={cn(
-              "border-primary bg-background/80 absolute inset-0 z-20 flex items-center justify-center border-2 border-dashed backdrop-blur-sm",
-              isFloating ? "rounded-none @lg/chat:rounded-md" : "rounded-md rounded-b-none",
-            )}
-          >
+          <div className="border-primary bg-background/80 absolute inset-0 z-20 flex items-center justify-center rounded-none border-2 border-dashed backdrop-blur-sm @lg/chat:rounded-md">
             <p className="text-primary text-lg font-semibold">Drop files or chats to attach</p>
           </div>
         )}
@@ -728,7 +717,7 @@ export const MainMessageComposer = ({
           multiple
           className="hidden"
         />
-        <div className="min-w-0 grow">
+        <div className="min-w-0 grow pr-2">
           <CodeMirror
             autoFocus
             editable={!disabled}
@@ -758,7 +747,7 @@ export const MainMessageComposer = ({
             basicSetup={EDITOR_BASIC_SETUP}
           />
         </div>
-        <div className="bg-secondary dark:bg-secondary flex items-center justify-between gap-2 rounded-t-none rounded-b-md p-2 pr-0">
+        <div className="bg-secondary dark:bg-secondary flex items-center justify-between gap-2 rounded-t-none rounded-b-md p-2">
           <div className="relative flex min-w-0 items-center gap-2">
             <ComposerAddMenu
               disabled={disabled || isModelCatalogLoading || !hasAvailableModels || !currentModel}
@@ -848,14 +837,8 @@ export const MainMessageComposer = ({
             </div>
           </div>
         </div>
-        {!isFloating && (
-          <>
-            <Separator />
-            {footer}
-          </>
-        )}
       </form>
-      {isFloating && footer}
+      {footer}
     </div>
   );
 };

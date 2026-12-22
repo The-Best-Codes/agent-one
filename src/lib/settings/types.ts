@@ -156,6 +156,7 @@ export type ToolId =
   | "searchChats"
   | "readChat"
   | "sendFeedback"
+  | "getAccountDetails"
   | "computerUseObserve"
   | "computerUseAct"
   | "browserObserve"
@@ -234,6 +235,10 @@ export interface ReadChatToolConfig {
   maxChars: number;
 }
 
+export interface GetAccountDetailsToolConfig {
+  requiresApproval: boolean;
+}
+
 export interface SendFeedbackToolConfig {
   requiresApproval: boolean;
 }
@@ -276,6 +281,7 @@ export interface ToolConfigs {
   searchChats: SearchChatsToolConfig;
   readChat: ReadChatToolConfig;
   sendFeedback: SendFeedbackToolConfig;
+  getAccountDetails: GetAccountDetailsToolConfig;
   computerUseObserve: ComputerUseObserveToolConfig;
   computerUseAct: ComputerUseActToolConfig;
   browserObserve: BrowserObserveToolConfig;

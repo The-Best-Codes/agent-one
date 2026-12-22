@@ -2,8 +2,8 @@ use serde::Serialize;
 
 use super::NativeComputer;
 
-pub const ACCESSIBILITY_MISSING: &str = "AgentOne does not have macOS Accessibility permission, so it can't use other apps yet. Tell the user to open AgentOne Settings → Tools → Computer Use, click Allow next to Accessibility, and turn AgentOne on in the System Settings window that opens.";
-pub const SCREEN_RECORDING_MISSING: &str = "AgentOne does not have macOS Screen Recording permission, so it can't see other apps yet. Tell the user to open AgentOne Settings → Tools → Computer Use, click Allow next to Screen Recording, turn AgentOne on in the System Settings window that opens, then restart AgentOne if macOS asks.";
+pub const ACCESSIBILITY_MISSING: &str = "AgentOne does not have macOS Accessibility permission, so it can't use other apps yet. Tell the user to open AgentOne Settings > Chats > Tools, click Allow next to Accessibility, and turn AgentOne on in the System Settings window that opens.";
+pub const SCREEN_RECORDING_MISSING: &str = "AgentOne does not have macOS Screen Recording permission, so it can't see other apps yet. Tell the user to open AgentOne Settings > Chats > Tools, click Allow next to Screen Recording, turn AgentOne on in the System Settings window that opens, then restart AgentOne if macOS asks.";
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]

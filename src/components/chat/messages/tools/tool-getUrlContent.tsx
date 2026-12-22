@@ -25,6 +25,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { useChatApprovalHandler } from "@/contexts/chat/chat-hooks";
 import { TOOL_CANCELLED_BY_USER_SYMBOL } from "@/lib/constants";
+import { truncateText } from "@/lib/intl";
 import { cn } from "@/lib/utils";
 
 import { ToolErrorAccordion } from "./tool-error-accordion";
@@ -66,7 +67,7 @@ const formatUrl = (url: string) => {
       formattedUrl += urlObj.search;
     }
     if (formattedUrl.length > 50) {
-      formattedUrl = formattedUrl.slice(0, 47) + "...";
+      formattedUrl = truncateText(formattedUrl, 47, "...");
     }
     return formattedUrl;
   } catch {
@@ -80,10 +81,7 @@ const UrlPendingDisplay = memo(({ url }: { url: string }) => {
       <Spinner />
       <span className="text-foreground max-w-2xl truncate text-sm font-bold">
         {"Browsing"}{" "}
-        <ChatLink
-          href={url}
-          className="cursor-pointer text-blue-500 hover:text-blue-600 hover:underline"
-        >
+        <ChatLink href={url} className="inline-link">
           {formatUrl(url)}
         </ChatLink>
         ...
@@ -100,10 +98,7 @@ const UrlCancelledDisplay = memo(({ url }: { url: string }) => {
       <IconCircleX className="text-muted-foreground size-4 shrink-0" />
       <span className="text-muted-foreground max-w-2xl truncate text-sm font-bold">
         {"Browsing"}{" "}
-        <ChatLink
-          href={url}
-          className="cursor-pointer text-blue-500 hover:text-blue-600 hover:underline"
-        >
+        <ChatLink href={url} className="inline-link">
           {formatUrl(url)}
         </ChatLink>{" "}
         cancelled
@@ -122,10 +117,7 @@ const UrlResultDisplay = memo(
           <IconCircleX className="text-destructive size-4 shrink-0" />
           <span className="text-destructive max-w-2xl truncate text-sm font-bold">
             {"Failed to browse"}{" "}
-            <ChatLink
-              href={result.url}
-              className="cursor-pointer text-blue-500 hover:text-blue-600 hover:underline"
-            >
+            <ChatLink href={result.url} className="inline-link">
               {formatUrl(result.url)}
             </ChatLink>
           </span>
@@ -140,10 +132,7 @@ const UrlResultDisplay = memo(
         <IconWorld className="text-foreground size-4 shrink-0" />
         <span className="text-foreground max-w-2xl truncate text-sm font-bold">
           {"Browsed"}{" "}
-          <ChatLink
-            href={result.url}
-            className="cursor-pointer text-blue-500 hover:text-blue-600 hover:underline"
-          >
+          <ChatLink href={result.url} className="inline-link">
             {formatUrl(result.url)}
           </ChatLink>
         </span>
@@ -208,10 +197,7 @@ export const MessagePartToolGetUrlContent = ({ part }: GetUrlContentToolPartProp
                 <>
                   {" "}
                   {input?.urls?.[0] ? (
-                    <ChatLink
-                      href={input.urls[0]}
-                      className="cursor-pointer text-blue-500 hover:text-blue-600 hover:underline"
-                    >
+                    <ChatLink href={input.urls[0]} className="inline-link">
                       {formatUrl(input.urls[0])}
                     </ChatLink>
                   ) : (
@@ -253,10 +239,7 @@ export const MessagePartToolGetUrlContent = ({ part }: GetUrlContentToolPartProp
               <>
                 {"Browsing"}{" "}
                 {input?.urls?.[0] ? (
-                  <ChatLink
-                    href={input.urls[0]}
-                    className="cursor-pointer text-blue-500 hover:text-blue-600 hover:underline"
-                  >
+                  <ChatLink href={input.urls[0]} className="inline-link">
                     {formatUrl(input.urls[0])}
                   </ChatLink>
                 ) : (
@@ -292,10 +275,7 @@ export const MessagePartToolGetUrlContent = ({ part }: GetUrlContentToolPartProp
                 <>
                   {"Browsing"}{" "}
                   {input?.urls?.[0] ? (
-                    <ChatLink
-                      href={input.urls[0]}
-                      className="cursor-pointer text-blue-500 hover:text-blue-600 hover:underline"
-                    >
+                    <ChatLink href={input.urls[0]} className="inline-link">
                       {formatUrl(input.urls[0])}
                     </ChatLink>
                   ) : (
@@ -321,10 +301,7 @@ export const MessagePartToolGetUrlContent = ({ part }: GetUrlContentToolPartProp
               <>
                 {"Browsing"}{" "}
                 {input?.urls?.[0] ? (
-                  <ChatLink
-                    href={input.urls[0]}
-                    className="cursor-pointer text-blue-500 hover:text-blue-600 hover:underline"
-                  >
+                  <ChatLink href={input.urls[0]} className="inline-link">
                     {formatUrl(input.urls[0])}
                   </ChatLink>
                 ) : (
@@ -354,10 +331,7 @@ export const MessagePartToolGetUrlContent = ({ part }: GetUrlContentToolPartProp
               <span className="text-foreground text-sm font-bold">
                 {"Browsing"}{" "}
                 {results[0] ? (
-                  <ChatLink
-                    href={results[0].url}
-                    className="cursor-pointer text-blue-500 hover:text-blue-600 hover:underline"
-                  >
+                  <ChatLink href={results[0].url} className="inline-link">
                     {formatUrl(results[0].url)}
                   </ChatLink>
                 ) : (
@@ -453,10 +427,7 @@ export const MessagePartToolGetUrlContent = ({ part }: GetUrlContentToolPartProp
               <IconCircleX className="text-muted-foreground size-4 shrink-0" />
               <span className="text-muted-foreground text-sm font-bold">
                 {"Browsing"}{" "}
-                <ChatLink
-                  href={singleUrl}
-                  className="cursor-pointer text-blue-500 hover:text-blue-600 hover:underline"
-                >
+                <ChatLink href={singleUrl} className="inline-link">
                   {formatUrl(singleUrl)}
                 </ChatLink>{" "}
                 cancelled

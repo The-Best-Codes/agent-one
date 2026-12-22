@@ -23,6 +23,7 @@ import {
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ButtonGroup } from "@/components/ui/button-group";
 import {
   Card,
   CardAction,
@@ -55,6 +56,7 @@ import { mcpLogin } from "@/lib/ai/tools/mcp/oauth";
 import { AGENT_ONE_EXTENSIONS_URL } from "@/lib/constants";
 import { getExtensionSourceLabel, getInstalledExtensionMetadata } from "@/lib/extensions/metadata";
 import { extensionLatestVersionsAtom, getExtensionUpdate } from "@/lib/extensions/updates";
+import { formatCount } from "@/lib/intl";
 import type { McpServerConfig } from "@/lib/settings/types";
 
 import { ExtensionIcon } from "./components/extension-icon";
@@ -139,39 +141,46 @@ export default function InstalledRoute() {
   return (
     <>
       <div className="flex items-center gap-2">
-        <SearchInput
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search installed extensions"
-          aria-label="Search installed extensions"
-          containerClassName="flex-1"
-        />
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant={filter === "all" ? "outline" : "default"}
-              size="icon"
-              aria-label={filter === "all" ? "Filter extensions" : `Filter: ${filterLabel}`}
-            >
-              <IconFilter />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-auto min-w-48">
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>Show</DropdownMenuLabel>
-              <DropdownMenuRadioGroup
-                value={filter}
-                onValueChange={(value) => setFilter(value as ExtensionFilter)}
+        <ButtonGroup className="flex-1">
+          <SearchInput
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search installed extensions"
+            aria-label="Search installed extensions"
+            containerClassName="flex-1"
+            className="rounded-r-none"
+          />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="outline"
+                size="icon"
+                className="relative"
+                aria-label={filter === "all" ? "Filter extensions" : `Filter: ${filterLabel}`}
               >
-                {FILTERS.map((item) => (
-                  <DropdownMenuRadioItem key={item.id} value={item.id}>
-                    {item.label}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
+                <IconFilter />
+                {filter !== "all" && (
+                  <span className="bg-primary absolute top-0.5 right-0.5 size-1.5 rounded-full" />
+                )}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-auto min-w-48">
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>Show</DropdownMenuLabel>
+                <DropdownMenuRadioGroup
+                  value={filter}
+                  onValueChange={(value) => setFilter(value as ExtensionFilter)}
+                >
+                  {FILTERS.map((item) => (
+                    <DropdownMenuRadioItem key={item.id} value={item.id}>
+                      {item.label}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </ButtonGroup>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button>
@@ -203,9 +212,10 @@ export default function InstalledRoute() {
         <Alert>
           <IconRefresh />
           <AlertTitle>
-            {updateCount === 1
-              ? "1 extension has an update"
-              : `${updateCount} extensions have updates`}
+            {formatCount(updateCount, {
+              one: "extension has an update",
+              other: "extensions have updates",
+            })}
           </AlertTitle>
           <AlertDescription>Update to get the latest fixes and features.</AlertDescription>
           <AlertAction>
@@ -322,7 +332,7 @@ export default function InstalledRoute() {
                         className="group/link focus-visible:ring-ring/50 flex w-fit max-w-full items-center gap-2 rounded-sm outline-none focus-visible:ring-3"
                       >
                         {row.iconUrl ? <ExtensionIcon name={row.name} src={row.iconUrl} /> : null}
-                        <span className="truncate text-lg group-hover/link:underline">
+                        <span className="group-hover/link:text-link truncate text-lg group-hover/link:underline">
                           {row.name}
                         </span>
                       </button>
@@ -382,7 +392,7 @@ export default function InstalledRoute() {
                         <span aria-hidden>·</span>
                         <button
                           type="button"
-                          className="hover:text-foreground focus-visible:ring-ring/50 rounded-sm underline underline-offset-4 outline-none focus-visible:ring-3"
+                          className="inline-link focus-visible:ring-ring/50 rounded-sm outline-none focus-visible:ring-3"
                           onClick={() => void mcpLogin(server.id, server.url, server.name)}
                         >
                           Sign in

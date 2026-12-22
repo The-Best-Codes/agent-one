@@ -17,6 +17,7 @@ export interface CustomProvider {
   headers: Record<string, string>;
   enabled: boolean;
   models: ProviderModelMetadata[];
+  discoverModelsOnStartup?: boolean;
 }
 
 export type NewCustomProviderData = Omit<CustomProvider, "id" | "enabled">;
@@ -24,17 +25,6 @@ export type NewCustomProviderData = Omit<CustomProvider, "id" | "enabled">;
 export const customProvidersAtom = atomWithStorage<CustomProvider[]>(STORAGE_KEY, [], undefined, {
   getOnInit: true,
 });
-
-export const customProviderIdsAtom = atom((get) =>
-  get(customProvidersAtom).map((provider) => provider.id),
-);
-
-export const customProviderSearchItemsAtom = atom((get) =>
-  get(customProvidersAtom).map((provider) => ({
-    id: provider.id,
-    name: provider.name,
-  })),
-);
 
 export const addCustomProviderAtom = atom(null, (get, set, provider: NewCustomProviderData) => {
   const existing = get(customProvidersAtom);
@@ -115,6 +105,8 @@ function parseSyncedProvider(id: string, value: unknown): CustomProvider | null 
     baseUrl: p.baseUrl,
     headers: p.headers && typeof p.headers === "object" ? p.headers : {},
     enabled: p.enabled !== false,
+    discoverModelsOnStartup:
+      typeof p.discoverModelsOnStartup === "boolean" ? p.discoverModelsOnStartup : undefined,
     models: p.models
       .filter((model) => typeof model?.id === "string")
       .map(normalizeProviderModelMetadata),

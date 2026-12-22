@@ -1,180 +1,169 @@
-import { IconSettings } from "@tabler/icons-react";
 import { useAtom } from "jotai";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import {
-  AdaptiveTooltip,
-  AdaptiveTooltipContent,
-  AdaptiveTooltipTrigger,
-} from "@/components/ui/adaptive-tooltip";
-import { Button } from "@/components/ui/button";
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { useComputerUsePermissions } from "@/hooks/use-computer-use-permissions";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 import { DEFAULT_SETTINGS } from "@/lib/settings/definitions";
 import { getMergedEnabledTools, getMergedToolConfigs } from "@/lib/settings/tools";
 import type { ToolId } from "@/lib/settings/types";
-import { cn } from "@/lib/utils";
-
-import { ToolSettingsDialog } from "./tool-settings-dialog";
-import { TOOL_SETS } from "./tools-metadata";
 
 interface ToolSwitchProps {
+  id?: string;
   toolIds: ToolId[];
   label: string;
-  disabledReason?: string | null;
+  disableWarning?: string;
 }
 
-function ToolAccessSwitch({ toolIds, label, disabledReason }: ToolSwitchProps) {
+function useDisableConfirm(label: string, warning: string | undefined) {
+  const [pending, setPending] = useState<(() => void) | null>(null);
+
+  const confirm = (disable: () => void) => {
+    if (warning) setPending(() => disable);
+    else disable();
+  };
+
+  const dialog: ReactNode = warning ? (
+    <AlertDialog open={pending !== null} onOpenChange={(open) => !open && setPending(null)}>
+      <AlertDialogContent size="sm">
+        <AlertDialogHeader>
+          <AlertDialogTitle>{`Turn off "${label}"?`}</AlertDialogTitle>
+          <AlertDialogDescription>{warning}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            variant="destructive"
+            onClick={() => {
+              pending?.();
+              setPending(null);
+            }}
+          >
+            Turn off
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  ) : null;
+
+  return { confirm, dialog };
+}
+
+export function ToolAccessSwitch({ id, toolIds, label, disableWarning }: ToolSwitchProps) {
   const [enabledTools, setEnabledTools] = useAtom(settingAtoms.ENABLED_TOOLS);
   const merged = getMergedEnabledTools(enabledTools);
   const checked = toolIds.every((toolId) => merged[toolId]);
+  const { confirm, dialog } = useDisableConfirm(label, disableWarning);
 
-  const toggle = (
-    <Switch
-      checked={checked}
-      disabled={!!disabledReason}
-      onCheckedChange={(nextEnabled) => {
-        setEnabledTools((prev) => ({
-          ...prev,
-          ...Object.fromEntries(toolIds.map((toolId) => [toolId, nextEnabled])),
-        }));
-      }}
-      aria-label={label}
-    />
-  );
-
-  if (!disabledReason) return toggle;
-
-  return (
-    <AdaptiveTooltip>
-      <AdaptiveTooltipTrigger asChild>
-        <span>{toggle}</span>
-      </AdaptiveTooltipTrigger>
-      <AdaptiveTooltipContent>{disabledReason}</AdaptiveTooltipContent>
-    </AdaptiveTooltip>
-  );
-}
-
-function ToolApprovalSwitch({ toolIds, label }: ToolSwitchProps) {
-  const [toolConfigs, setToolConfigs] = useAtom(settingAtoms.TOOL_CONFIGS);
-  const merged = getMergedToolConfigs(toolConfigs);
-  const checked = toolIds.some((toolId) => merged[toolId].requiresApproval);
-
-  return (
-    <Switch
-      checked={checked}
-      onCheckedChange={(requiresApproval) => {
-        setToolConfigs((prev) => ({
-          ...prev,
-          ...Object.fromEntries(
-            toolIds.map((toolId) => [
-              toolId,
-              { ...DEFAULT_SETTINGS.TOOL_CONFIGS[toolId], ...prev[toolId], requiresApproval },
-            ]),
-          ),
-        }));
-      }}
-      aria-label={label}
-    />
-  );
-}
-
-interface ToolOptionsButtonProps {
-  toolIds: ToolId[];
-  title: string;
-  description: string;
-}
-
-function ToolOptionsButton({ toolIds, title, description }: ToolOptionsButtonProps) {
-  const [open, setOpen] = useState(false);
+  const setEnabled = (nextEnabled: boolean) =>
+    setEnabledTools((prev) => ({
+      ...prev,
+      ...Object.fromEntries(toolIds.map((toolId) => [toolId, nextEnabled])),
+    }));
 
   return (
     <>
-      <Button
-        variant="outline"
-        size="icon-sm"
-        onClick={() => setOpen(true)}
-        aria-label={`${title} options`}
-      >
-        <IconSettings />
-      </Button>
-      <ToolSettingsDialog
-        title={title}
-        description={description}
-        toolIds={toolIds}
-        open={open}
-        onOpenChange={setOpen}
+      <Switch
+        id={id}
+        checked={checked}
+        onCheckedChange={(nextEnabled) => {
+          if (nextEnabled) setEnabled(true);
+          else confirm(() => setEnabled(false));
+        }}
+        aria-label={label}
       />
+      {dialog}
     </>
   );
 }
 
-export type ToolSettingControlConfig =
-  | { access: ToolId[]; options?: { title: string; description: string } }
-  | { approval: ToolId[] };
+const MODE_LABELS = { ask: "Ask first", allow: "Allow", off: "Off" } as const;
 
-export function ToolSettingControl({
-  tool,
+type ToolMode = keyof typeof MODE_LABELS;
+
+interface ToolModeSelectProps extends ToolSwitchProps {
+  approvalToolIds: ToolId[];
+}
+
+export function ToolModeSelect({
+  id,
+  toolIds,
+  approvalToolIds,
   label,
-}: {
-  tool: ToolSettingControlConfig;
-  label: string;
-}) {
-  if ("approval" in tool) return <ToolApprovalSwitch toolIds={tool.approval} label={label} />;
+  disableWarning,
+}: ToolModeSelectProps) {
+  const [enabledTools, setEnabledTools] = useAtom(settingAtoms.ENABLED_TOOLS);
+  const [toolConfigs, setToolConfigs] = useAtom(settingAtoms.TOOL_CONFIGS);
+  const enabled = toolIds.every((toolId) => getMergedEnabledTools(enabledTools)[toolId]);
+  const merged = getMergedToolConfigs(toolConfigs);
+  const asks = approvalToolIds.some((toolId) => merged[toolId].requiresApproval);
+  const mode: ToolMode = !enabled ? "off" : asks ? "ask" : "allow";
+  const { confirm, dialog } = useDisableConfirm(label, disableWarning);
+
+  const setMode = (next: ToolMode) => {
+    const nextEnabled = next !== "off";
+    setEnabledTools((prev) => ({
+      ...prev,
+      ...Object.fromEntries(toolIds.map((toolId) => [toolId, nextEnabled])),
+    }));
+    if (!nextEnabled) return;
+    const requiresApproval = next === "ask";
+    setToolConfigs((prev) => ({
+      ...prev,
+      ...Object.fromEntries(
+        approvalToolIds.map((toolId) => [
+          toolId,
+          { ...DEFAULT_SETTINGS.TOOL_CONFIGS[toolId], ...prev[toolId], requiresApproval },
+        ]),
+      ),
+    }));
+  };
 
   return (
     <>
-      {tool.options && (
-        <ToolOptionsButton
-          toolIds={tool.access}
-          title={tool.options.title}
-          description={tool.options.description}
-        />
-      )}
-      <ToolAccessSwitch toolIds={tool.access} label={label} />
+      <Select
+        value={mode}
+        onValueChange={(next) => {
+          if (next === "off") confirm(() => setMode("off"));
+          else setMode(next as ToolMode);
+        }}
+      >
+        <SelectTrigger id={id} size="sm" className="w-28" aria-label={label}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent
+          align="end"
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.preventDefault();
+          }}
+        >
+          <SelectGroup>
+            {(Object.keys(MODE_LABELS) as ToolMode[]).map((value) => (
+              <SelectItem key={value} value={value}>
+                {MODE_LABELS[value]}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+      {dialog}
     </>
   );
-}
-
-const PERMISSION_NAMES = { accessibility: "Accessibility", screenRecording: "Screen Recording" };
-
-function useMissingComputerUsePermissionsReason() {
-  const { permissions } = useComputerUsePermissions();
-  if (!permissions) return null;
-  const missing = (Object.keys(PERMISSION_NAMES) as (keyof typeof PERMISSION_NAMES)[])
-    .filter((permission) => !permissions[permission])
-    .map((permission) => PERMISSION_NAMES[permission]);
-  if (missing.length === 0) return null;
-  return `Allow ${missing.join(" and ")} above first.`;
-}
-
-export function ComputerUseToolToggle() {
-  const disabledReason = useMissingComputerUsePermissionsReason();
-  return (
-    <ToolAccessSwitch
-      toolIds={TOOL_SETS.computerUse}
-      label="Allow AgentOne to use apps"
-      disabledReason={disabledReason}
-    />
-  );
-}
-
-interface ToolGroupHeadingProps {
-  title: string;
-  description: string;
-  first?: boolean;
-}
-
-export function ToolGroupHeading({ title, description, first }: ToolGroupHeadingProps) {
-  return (
-    <div className={cn("flex flex-col gap-1", !first && "border-t pt-6")}>
-      <h3 className="text-base font-medium">{title}</h3>
-      <p className="text-muted-foreground text-sm">{description}</p>
-    </div>
-  );
-}
-
-export function ToolGroupSeparator() {
-  return <div className="border-t" />;
 }

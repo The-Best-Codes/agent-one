@@ -21,6 +21,7 @@ import {
   MAX_COMPACTION_THRESHOLD,
   MIN_COMPACTION_THRESHOLD,
 } from "@/lib/ai/compaction";
+import { formatPercent } from "@/lib/intl";
 
 export const AutoCompactControls = ({ onCompact }: { onCompact?: () => void }) => {
   const { currentModelConfig } = useModel();
@@ -70,7 +71,7 @@ export const AutoCompactControls = ({ onCompact }: { onCompact?: () => void }) =
         <Field className="gap-1.5">
           <div className="flex min-h-6 items-center gap-1">
             <FieldLabel htmlFor="autoCompactThreshold">Compact at</FieldLabel>
-            <span className="ml-auto tabular-nums">{displayValue}%</span>
+            <span className="ml-auto tabular-nums">{formatPercent(displayValue / 100)}</span>
             {!isDefault && (
               <Button
                 variant="ghost"

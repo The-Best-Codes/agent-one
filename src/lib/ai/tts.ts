@@ -149,6 +149,8 @@ function normalizeTtsSplitSettings(
   };
 }
 
+export const DEFAULT_TTS_SPLIT_SETTINGS: TtsSplitSettings = normalizeTtsSplitSettings(undefined);
+
 function segmentSentences(text: string): string[] {
   if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
     const segmenter = new Intl.Segmenter(undefined, {
@@ -220,7 +222,7 @@ export function getDefaultTtsModel(provider: TtsProviderId): string {
   return TTS_PROVIDER_OPTIONS.find((option) => option.id === provider)?.models[0] ?? "";
 }
 
-export function getSelectedTtsModel(settings: TtsSettings): string {
+function getSelectedTtsModel(settings: TtsSettings): string {
   switch (settings.provider) {
     case "openai":
       return settings.openai.model;

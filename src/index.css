@@ -61,6 +61,7 @@
     var(--ui-tint-color) var(--ui-tint-strength)
   );
   --color-ring: var(--ring);
+  --color-link: var(--link);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -95,6 +96,7 @@
 
 :root {
   --radius: 0.625rem;
+  --link: var(--chart-4);
   --ui-tint-color: transparent;
   --ui-tint-strength: 0%;
   --background: oklch(1 0 0);
@@ -131,6 +133,7 @@
 }
 
 .dark {
+  --link: var(--chart-1);
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
@@ -901,6 +904,14 @@
 @keyframes spinner-spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@utility inline-link {
+  @apply underline underline-offset-4;
+
+  @variant hover {
+    @apply text-link;
   }
 }
 

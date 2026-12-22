@@ -1,7 +1,7 @@
 import { isToolUIPart, tool, type UIMessage } from "ai";
 import { z } from "zod";
 
-import formatBytes from "@/lib/format-bytes";
+import { formatBytes } from "@/lib/intl";
 import { canAccessChat, getChatAccessScope, type Project } from "@/lib/projects";
 import type { ReadChatToolConfig } from "@/lib/settings/types";
 import { chatStorage } from "@/lib/storage/chat-storage";
@@ -9,6 +9,7 @@ import { chatStorage } from "@/lib/storage/chat-storage";
 export interface ChatToolsContext {
   currentChatId?: string;
   project?: Project;
+  memory?: string[];
 }
 
 function reduceTranscript(messages: UIMessage[], includeToolCalls: boolean) {

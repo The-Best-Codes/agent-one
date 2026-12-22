@@ -182,7 +182,7 @@ export const MessagePartToolWebSearch = ({ part }: WebSearchToolPartProps) => {
                     {result.search_url && (
                       <ChatLink
                         href={result.search_url}
-                        className="text-muted-foreground hover:text-foreground text-xs"
+                        className="text-muted-foreground hover:text-link text-xs"
                       >
                         {`View "${result.query}" on DuckDuckGo`}
                         <IconExternalLink className="ml-1 inline size-3" />
@@ -194,7 +194,7 @@ export const MessagePartToolWebSearch = ({ part }: WebSearchToolPartProps) => {
                       <div className="flex flex-col gap-1">
                         <ChatLink
                           href={searchResult.url}
-                          className="text-foreground w-fit max-w-full text-sm font-medium hover:underline"
+                          className="text-foreground hover:text-link w-fit max-w-full text-sm font-medium hover:underline"
                         >
                           {searchResult.title}
                         </ChatLink>

@@ -8,15 +8,7 @@ import {
   SliderLabel,
 } from "@/components/settings/setting-controls";
 import { SettingsTarget } from "@/components/settings/settings-target";
-import { ToolSettingControl } from "@/components/settings/tools/tool-controls";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { SETTINGS, type SettingDefinition } from "@/lib/settings/definitions";
 import { cn } from "@/lib/utils";
 
@@ -52,9 +44,7 @@ function SettingsItemView({ item }: { item: SettingsItem }) {
   }
 
   const definition = item.key ? SETTINGS[item.key] : undefined;
-  const layout =
-    item.layout ??
-    (definition ? DEFAULT_LAYOUTS[definition.control] : item.tool ? "row" : "responsive");
+  const layout = item.layout ?? (definition ? DEFAULT_LAYOUTS[definition.control] : "responsive");
   const label = item.label ?? definition?.label;
   const controlId = `${item.id}-control`;
 
@@ -63,24 +53,20 @@ function SettingsItemView({ item }: { item: SettingsItem }) {
       <SettingsRow
         label={
           item.key && definition?.control === "slider" ? (
-            <SliderLabel settingKey={item.key} />
+            <SliderLabel settingKey={item.key} label={item.label} />
           ) : (
             label
           )
         }
         description={item.description ?? definition?.description}
-        htmlFor={item.control || item.tool ? undefined : controlId}
+        htmlFor={item.control ? undefined : controlId}
         layout={layout}
         action={item.key && layout !== "stacked" ? <ResetButton settingKey={item.key} /> : null}
       >
         {item.control ? (
           <item.control />
-        ) : item.tool ? (
-          <ToolSettingControl tool={item.tool} label={label ?? ""} />
         ) : (
-          item.key && (
-            <SettingControl settingKey={item.key} id={controlId} disabledAtom={item.disabled} />
-          )
+          item.key && <SettingControl settingKey={item.key} id={controlId} />
         )}
       </SettingsRow>
     </SettingsTarget>
@@ -92,25 +78,24 @@ function SettingsCardView({ card, anchorId }: { card: SettingsCard; anchorId: st
 
   if (!visible) return null;
 
-  const content = (
+  const body = card.render ? (
+    <card.render />
+  ) : (
+    card.items?.map((item) => <SettingsItemView key={item.id} item={item} />)
+  );
+
+  const content = card.plain ? (
+    <div className="flex flex-col gap-6">{body}</div>
+  ) : (
     <Card size={card.size}>
       {card.title && (
         <CardHeader>
           <CardTitle>{card.title}</CardTitle>
           {card.description && <CardDescription>{card.description}</CardDescription>}
-          {card.resetKey && (
-            <CardAction>
-              <ResetButton settingKey={card.resetKey} />
-            </CardAction>
-          )}
         </CardHeader>
       )}
       <CardContent className={cn("flex flex-col", card.render ? "gap-4" : "gap-6")}>
-        {card.render ? (
-          <card.render />
-        ) : (
-          card.items?.map((item) => <SettingsItemView key={item.id} item={item} />)
-        )}
+        {body}
       </CardContent>
     </Card>
   );
@@ -130,7 +115,7 @@ export function SettingsSections() {
         {section.label}
       </h2>
       {section.intro && (
-        <SettingsTarget id={`setting-${section.id}-intro`}>
+        <SettingsTarget id={`setting-${section.id}-intro`} className="empty:hidden">
           <section.intro />
         </SettingsTarget>
       )}

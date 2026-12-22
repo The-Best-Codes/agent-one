@@ -1,6 +1,15 @@
 import { IconX } from "@tabler/icons-react";
 import { useAtom } from "jotai";
-import { type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { useLocation } from "react-router";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -76,7 +85,12 @@ const TOUR_STEPS: TourStep[] = [
       'Ask it to do something on a schedule, like "Summarize the news every morning."',
       <>
         Have a question? Check out the{" "}
-        <a href={AGENT_ONE_DOCS_URL} target="_blank" rel="noopener noreferrer">
+        <a
+          href={AGENT_ONE_DOCS_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-link"
+        >
           documentation
         </a>
         .
@@ -254,6 +268,13 @@ const DelayedGuidedTour = ({ onFinish }: { onFinish: () => void }) => {
 export const GuidedTour = () => {
   const [tourActive, setTourActive] = useAtom(tourActiveAtom);
   const handleFinish = useCallback(() => setTourActive(false), [setTourActive]);
+  const isOnNewChat = useLocation().pathname === "/chat";
+  const wasOnNewChatRef = useRef(isOnNewChat);
 
-  return tourActive ? <DelayedGuidedTour onFinish={handleFinish} /> : null;
+  useEffect(() => {
+    if (wasOnNewChatRef.current && !isOnNewChat) handleFinish();
+    wasOnNewChatRef.current = isOnNewChat;
+  }, [isOnNewChat, handleFinish]);
+
+  return tourActive && isOnNewChat ? <DelayedGuidedTour onFinish={handleFinish} /> : null;
 };

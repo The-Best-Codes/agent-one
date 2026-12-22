@@ -1,9 +1,9 @@
-import { IconBulb, IconPencil, IconRestore } from "@tabler/icons-react";
+import { IconPencil, IconRestore } from "@tabler/icons-react";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useEffect, useMemo, useState } from "react";
 import { useRecordHotkeys } from "react-hotkeys-hook";
 
-import { SettingsLink } from "@/components/settings/settings-link";
+import { ResetButton, SettingControl } from "@/components/settings/setting-controls";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,13 +14,25 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemTitle,
+} from "@/components/ui/item";
 import { Kbd } from "@/components/ui/kbd";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { recordingShortcutAtom } from "@/lib/jotai/atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
-import { type KeyboardShortcutId, keyboardShortcutDefinitions } from "@/lib/keyboard-shortcuts";
-import { DEFAULT_SETTINGS } from "@/lib/settings/definitions";
+import {
+  composerShortcutSettings,
+  type KeyboardShortcutId,
+  keyboardShortcutDefinitions,
+} from "@/lib/keyboard-shortcuts";
+import { DEFAULT_SETTINGS, SETTINGS, type SettingKey } from "@/lib/settings/definitions";
 
 import { SettingsTarget } from "./settings-target";
 
@@ -148,18 +160,25 @@ function ShortcutEditor({
   );
 }
 
-export function OtherShortcutsAlert() {
+function ComposerShortcutItem({ id, settingKey }: { id: string; settingKey: SettingKey }) {
+  const definition = SETTINGS[settingKey];
+  const controlId = `${id}-control`;
+
   return (
-    <Alert>
-      <IconBulb />
-      <AlertTitle>Other shortcuts</AlertTitle>
-      <AlertDescription>
-        The submit key and interrupt keyboard shortcuts are in{" "}
-        <SettingsLink id="setting-submit-key" className="underline">
-          chat settings.
-        </SettingsLink>
-      </AlertDescription>
-    </Alert>
+    <SettingsTarget id={`setting-${id}`} className="rounded-none">
+      <Item>
+        <ItemContent>
+          <ItemTitle>
+            <Label htmlFor={controlId}>{definition.label}</Label>
+          </ItemTitle>
+          <ItemDescription>{definition.description}</ItemDescription>
+        </ItemContent>
+        <ItemActions>
+          <SettingControl settingKey={settingKey} id={controlId} />
+          <ResetButton settingKey={settingKey} />
+        </ItemActions>
+      </Item>
+    </SettingsTarget>
   );
 }
 
@@ -170,7 +189,10 @@ export function ShortcutList() {
 
   return (
     <>
-      <div className="divide-y rounded-md border">
+      <ItemGroup className="bg-card ring-foreground/10 gap-0 overflow-hidden rounded-xl py-1.5 ring-1">
+        {composerShortcutSettings.map((setting) => (
+          <ComposerShortcutItem key={setting.id} id={setting.id} settingKey={setting.key} />
+        ))}
         {keyboardShortcutDefinitions.map((definition) => {
           const config =
             shortcuts[definition.id] ?? DEFAULT_SETTINGS.KEYBOARD_SHORTCUTS[definition.id];
@@ -186,43 +208,41 @@ export function ShortcutList() {
               id={`setting-shortcut-${definition.id}`}
               className="rounded-none"
             >
-              <div className="flex flex-col gap-3 p-3 md:flex-row md:items-center md:justify-between">
-                <div>
-                  <Label className="text-sm font-medium">{definition.label}</Label>
-                  <p className="text-muted-foreground mt-1 text-xs">{definition.description}</p>
-                </div>
-                <div className="flex items-center gap-2">
+              <Item>
+                <ItemContent>
+                  <ItemTitle>{definition.label}</ItemTitle>
+                  <ItemDescription>{definition.description}</ItemDescription>
+                </ItemContent>
+                <ItemActions>
                   <Kbd>{config.shortcut}</Kbd>
-                  <div className="flex items-center gap-0.5">
-                    <Button
-                      variant="outline"
-                      size="icon-sm"
-                      onClick={() => setEditingId(definition.id)}
-                      aria-label={`Edit ${definition.label}`}
-                    >
-                      <IconPencil />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      disabled={isDefault}
-                      onClick={() => {
-                        setShortcuts((currentShortcuts) => ({
-                          ...currentShortcuts,
-                          [definition.id]: defaultConfig,
-                        }));
-                      }}
-                      aria-label={`Reset ${definition.label}`}
-                    >
-                      <IconRestore />
-                    </Button>
-                  </div>
-                </div>
-              </div>
+                  <Button
+                    variant="outline"
+                    size="icon-sm"
+                    onClick={() => setEditingId(definition.id)}
+                    aria-label={`Edit ${definition.label}`}
+                  >
+                    <IconPencil />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    disabled={isDefault}
+                    onClick={() => {
+                      setShortcuts((currentShortcuts) => ({
+                        ...currentShortcuts,
+                        [definition.id]: defaultConfig,
+                      }));
+                    }}
+                    aria-label={`Reset ${definition.label}`}
+                  >
+                    <IconRestore />
+                  </Button>
+                </ItemActions>
+              </Item>
             </SettingsTarget>
           );
         })}
-      </div>
+      </ItemGroup>
 
       {editingId && (
         <ShortcutEditor

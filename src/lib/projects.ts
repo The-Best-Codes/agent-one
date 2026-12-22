@@ -4,6 +4,7 @@ import { generateId } from "ai";
 import { atom, getDefaultStore } from "jotai";
 
 import { resolvePath } from "@/lib/ai/tools/utils/path";
+import { collator } from "@/lib/intl";
 import { globalAgentsFilesAtom, projectOrderAtom } from "@/lib/jotai/device-atoms";
 import { getLogger } from "@/lib/logger";
 import { type Project, projectStorage } from "@/lib/storage/project-storage";
@@ -26,9 +27,7 @@ function sortProjects(projects: Project[]): Project[] {
   };
   return [...projects].sort(
     (a, b) =>
-      rank(a.id) - rank(b.id) ||
-      a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) ||
-      a.id.localeCompare(b.id),
+      rank(a.id) - rank(b.id) || collator.compare(a.name, b.name) || a.id.localeCompare(b.id),
   );
 }
 
@@ -148,7 +147,7 @@ export function getProjectPromptSection(project: Project): string {
   }
   if (project.separateMemory) {
     sections.push(
-      "### Project memory\nThis project keeps its own memory, separate from the user's other chats. The memory tool reads and writes this project's memory, and the chat history tools only see chats in this project.",
+      "### Project memory\nThis project keeps its own memory, separate from the user's other chats. The memory tool updates this project's memory, and the chat history tools only see chats in this project.",
     );
   }
   return sections.join("\n");

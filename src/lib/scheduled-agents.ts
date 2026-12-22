@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 
 import type { ModelConfig } from "@/hooks/ai/use-model-catalog";
+import { formatCount } from "@/lib/intl";
 import { getLogger } from "@/lib/logger";
 
 const logger = getLogger(import.meta.url);
@@ -20,7 +21,7 @@ export function describeDelayCutoff(delayCutoffSeconds: number | null | undefine
   const seconds = resolveDelayCutoffSeconds(delayCutoffSeconds);
   if (seconds < 0) return "Never skipped, no matter how late";
   const minutes = Math.round(seconds / 60);
-  return `Skipped if more than ${minutes} ${minutes === 1 ? "minute" : "minutes"} late`;
+  return `Skipped if more than ${formatCount(minutes, { one: "minute", other: "minutes" })} late`;
 }
 
 function notifyScheduledAgentsChanged() {

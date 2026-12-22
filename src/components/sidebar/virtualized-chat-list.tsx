@@ -35,6 +35,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { usePersistence } from "@/contexts/persistence/persistence-hooks";
 import { useKeyboardShortcut } from "@/hooks/use-keyboard-shortcut";
 import { useOverflow } from "@/hooks/use-overflow";
+import { includesText } from "@/lib/intl";
 import { chatIdsAtom, chatUpdateTriggerAtom } from "@/lib/jotai/atoms";
 import { collapsedProjectIdsAtom } from "@/lib/jotai/device-atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
@@ -101,6 +102,8 @@ function getChatSortTimestamp(chat: ChatListItem, chatSort: SettingValue<"CHAT_S
 
 const MAX_DATE_MS = 8.64e15;
 const monthGroups = new Map<number, { id: string; label: string }>();
+const monthFormat = new Intl.DateTimeFormat("en", { month: "long" });
+const monthYearFormat = new Intl.DateTimeFormat("en", { month: "long", year: "numeric" });
 
 function getChatTimeGroup(timestamp: number, now: number): { id: string; label: string } {
   if (!timestamp || !(Math.abs(timestamp) <= MAX_DATE_MS)) {
@@ -125,10 +128,7 @@ function getChatTimeGroup(timestamp: number, now: number): { id: string; label: 
   const key = (year * 12 + month) * 2 + (showYear ? 1 : 0);
   let group = monthGroups.get(key);
   if (!group) {
-    const label = new Intl.DateTimeFormat("en", {
-      month: "long",
-      ...(showYear && { year: "numeric" }),
-    }).format(date);
+    const label = (showYear ? monthYearFormat : monthFormat).format(date);
     group = { id: `month-${year}-${month}`, label };
     monthGroups.set(key, group);
   }
@@ -327,9 +327,7 @@ export const VirtualizedChatList = ({
     });
     if (!searchQuery.trim()) return sortedChats;
     if (!searchContent) {
-      return sortedChats.filter((chat) =>
-        chat.title.toLowerCase().includes(searchQuery.toLowerCase()),
-      );
+      return sortedChats.filter((chat) => includesText(chat.title, searchQuery));
     }
     if (searchResults) {
       const validIds = new Set(chatIds);
@@ -347,9 +345,7 @@ export const VirtualizedChatList = ({
           lastMessageAt: metadataMap.get(r.chatId)?.lastMessageAt,
         }));
     }
-    return sortedChats.filter((chat) =>
-      chat.title.toLowerCase().includes(searchQuery.toLowerCase()),
-    );
+    return sortedChats.filter((chat) => includesText(chat.title, searchQuery));
   }, [chats, chatSort, searchQuery, searchResults, chatIds, searchContent]);
 
   const toggleProject = useCallback(

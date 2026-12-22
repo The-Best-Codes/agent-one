@@ -2,11 +2,13 @@ import { lazy, Suspense } from "react";
 import { BrowserRouter, Outlet, Route, Routes } from "react-router";
 
 import { AppToaster } from "@/components/app/app-toaster";
+import { AppearanceCustomizer } from "@/components/app/appearance-customizer";
 import { ExtensionUpdateCheck } from "@/components/app/extension-update-check";
 import { FileDropGuard } from "@/components/app/file-drop-guard";
-import { LocalProviderStartupSync } from "@/components/app/local-provider-startup-sync";
+import { GuidedTour } from "@/components/app/guided-tour";
 import { ModelListStartupSync } from "@/components/app/model-list-startup-sync";
 import { OnboardingReminder } from "@/components/app/onboarding-reminder";
+import { ProviderStartupSync } from "@/components/app/provider-startup-sync";
 import { StarReminder } from "@/components/app/star-reminder";
 import { AttachmentPreviewDialog } from "@/components/chat/attachment-preview-dialog";
 import { Spinner } from "@/components/ui/spinner";
@@ -47,7 +49,7 @@ function App() {
   return (
     <BrowserRouter>
       <ModelListStartupSync />
-      <LocalProviderStartupSync />
+      <ProviderStartupSync />
       <ExtensionUpdateCheck />
       <KeyboardShortcutHandler />
       <FileDropGuard />
@@ -55,6 +57,7 @@ function App() {
       <AttachmentPreviewDialog />
       <OnboardingReminder />
       <AppToaster />
+      <AppearanceCustomizer />
       <Routes>
         <Route element={<AppLayout />}>
           <Route path="/" element={<IndexRoute />} />
@@ -88,6 +91,7 @@ function App() {
           <Route path="*" element={<NotFoundRoute />} />
         </Route>
       </Routes>
+      <GuidedTour />
     </BrowserRouter>
   );
 }

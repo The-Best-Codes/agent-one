@@ -18,18 +18,24 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { useChatApprovalHandler } from "@/contexts/chat/chat-hooks";
 import { TOOL_CANCELLED_BY_USER_SYMBOL } from "@/lib/constants";
+import { formatCount } from "@/lib/intl";
 import { cn } from "@/lib/utils";
 
 import { ToolErrorAccordion } from "./tool-error-accordion";
 
 interface MemoryToolInput {
-  operation: "add" | "remove" | "replace";
-  entries?: string[];
-  oldEntry?: string;
-  newEntry?: string;
+  operation: "add" | "edit" | "rewrite" | "remove" | "replace";
+  oldText?: string;
+  newText?: string;
 }
 
 interface MemoryToolOutput {
+  operation: "edit" | "rewrite";
+  changed: boolean;
+  summary: string;
+}
+
+interface LegacyMemoryToolOutput {
   action: "add" | "remove" | "replace";
   added?: string[];
   skipped?: { entry: string; reason: string }[];
@@ -46,16 +52,39 @@ interface MemoryToolPartProps {
 
 function getActionLabel(input: MemoryToolInput) {
   switch (input.operation) {
-    case "add":
+    case "rewrite":
+      return "Rewriting memory...";
+    default:
       return "Updating memory...";
-    case "remove":
-      return "Pruning memory...";
-    case "replace":
-      return "Refreshing memory...";
   }
 }
 
-function formatOutput(output: MemoryToolOutput) {
+function formatInput(input: MemoryToolInput) {
+  if (input.newText === undefined) return JSON.stringify(input, null, 2);
+  if (input.operation === "rewrite") return `New memory:\n${input.newText}`;
+  return [
+    input.oldText && `Old:\n${input.oldText}`,
+    input.newText ? `New:\n${input.newText}` : "This text will be removed.",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+function isLegacyOutput(
+  output: MemoryToolOutput | LegacyMemoryToolOutput,
+): output is LegacyMemoryToolOutput {
+  return "action" in output;
+}
+
+function formatOutput(input: MemoryToolInput, output: MemoryToolOutput | LegacyMemoryToolOutput) {
+  if (!isLegacyOutput(output)) {
+    const details =
+      input.operation === "edit" && !input.newText
+        ? `Removed:\n${input.oldText}`
+        : formatInput(input);
+    return `${details}\n\n${output.summary}`;
+  }
+
   const details: string[] = [];
 
   if (output.added?.length) {
@@ -86,20 +115,21 @@ ${output.removed.map((entry) => `- ${entry}`).join("\n")}`);
   return details.join("\n\n") || "Memory updated.";
 }
 
-function getCompletedLabel(output: MemoryToolOutput) {
+function getCompletedLabel(output: MemoryToolOutput | LegacyMemoryToolOutput) {
+  if (!isLegacyOutput(output)) {
+    if (!output.changed) return "Memory unchanged";
+    return output.operation === "rewrite" ? "Rewrote memory" : "Updated memory";
+  }
+
   switch (output.action) {
     case "add":
       return output.added?.length
-        ? output.added.length === 1
-          ? `Saved ${output.added.length} memory entry`
-          : `Saved ${output.added.length} memory entries`
+        ? `Saved ${formatCount(output.added.length, { one: "memory entry", other: "memory entries" })}`
         : "Memory unchanged";
 
     case "remove":
       return output.removed?.length
-        ? output.removed.length === 1
-          ? `Removed ${output.removed.length} memory entry`
-          : `Removed ${output.removed.length} memory entries`
+        ? `Removed ${formatCount(output.removed.length, { one: "memory entry", other: "memory entries" })}`
         : "Memory unchanged";
 
     case "replace":
@@ -110,7 +140,7 @@ function getCompletedLabel(output: MemoryToolOutput) {
 export const MessagePartToolMemory = ({ part }: MemoryToolPartProps) => {
   const callId = part.toolCallId;
   const input = part.input as MemoryToolInput;
-  const output = part.output as MemoryToolOutput;
+  const output = part.output as MemoryToolOutput | LegacyMemoryToolOutput;
   const approvalHandler = useChatApprovalHandler();
   const [isMainAccordionOpen, setIsMainAccordionOpen] = useState<boolean | undefined>();
   const [isErrorAccordionOpen, setIsErrorAccordionOpen] = useState<boolean | undefined>();
@@ -128,8 +158,8 @@ export const MessagePartToolMemory = ({ part }: MemoryToolPartProps) => {
               AgentOne wants to update memory
             </span>
           </div>
-          <pre className="text-muted-foreground overflow-x-auto rounded-sm text-xs whitespace-pre-wrap">
-            {JSON.stringify(input, null, 2)}
+          <pre className="text-muted-foreground max-h-64 overflow-auto rounded-sm text-xs whitespace-pre-wrap">
+            {formatInput(input)}
           </pre>
           <div className="flex items-center justify-end gap-2">
             <Button
@@ -230,7 +260,7 @@ export const MessagePartToolMemory = ({ part }: MemoryToolPartProps) => {
             </AccordionTrigger>
             <AccordionContent className="p-0 pt-2">
               <div className="text-muted-foreground text-sm whitespace-pre-wrap">
-                {formatOutput(output)}
+                {formatOutput(input, output)}
               </div>
             </AccordionContent>
           </AccordionItem>

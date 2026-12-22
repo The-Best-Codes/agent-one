@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { Spinner } from "@/components/ui/spinner";
 import { TOOL_CANCELLED_BY_USER_SYMBOL } from "@/lib/constants";
+import { formatCount } from "@/lib/intl";
 
 import { ToolErrorAccordion } from "./tool-error-accordion";
 
@@ -38,7 +39,7 @@ export const MessagePartToolToolCatalog = ({ part }: { part: ToolUIPart }) => {
         <div key={callId} className="flex items-center gap-1">
           <IconTool className="text-foreground size-4 shrink-0" />
           <span className="text-foreground text-sm font-bold">
-            {isLoad ? "Loaded" : "Found"} {count === 1 ? "1 tool" : `${count} tools`}
+            {isLoad ? "Loaded" : "Found"} {formatCount(count, { one: "tool", other: "tools" })}
           </span>
         </div>
       );

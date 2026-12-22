@@ -167,15 +167,21 @@ function createMarkdownOptions(
         }
 
         if (allowInternalLinks && props.href?.startsWith("/")) {
-          return <Link to={props.href} {...props} />;
+          return <Link to={props.href} {...props} className="inline-link" />;
         }
 
         if (props.href?.startsWith("#")) {
           const target = props.href.slice(1);
-          return <a {...props} href={target ? `#${idPrefix}-${target}` : props.href} />;
+          return (
+            <a
+              {...props}
+              href={target ? `#${idPrefix}-${target}` : props.href}
+              className="inline-link"
+            />
+          );
         }
 
-        return <ChatLink {...props} />;
+        return <ChatLink {...props} className="inline-link" />;
       },
       table(props: ComponentProps<"table">) {
         return (

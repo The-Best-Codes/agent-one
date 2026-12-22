@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 
 import { PathListEditor } from "@/components/common/path-list-editor";
-import { MemoryEditor } from "@/components/settings/account";
+import { MemoryEditor } from "@/components/settings/memory";
 import {
   Accordion,
   AccordionContent,
@@ -28,7 +28,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { globalAgentsFilesAtom, globalSkillsFoldersAtom } from "@/lib/jotai/device-atoms";
 import { getLogger } from "@/lib/logger";
-import { sanitizeMemoryEntries } from "@/lib/memory";
+import { memoryToText, textToMemory } from "@/lib/memory";
 import {
   createProject,
   getDefaultProjectAgentsFiles,
@@ -108,7 +108,9 @@ const ProjectForm = ({ project, onClose }: { project?: Project; onClose: () => v
     if (project) {
       updateProject(project.id, {
         ...details,
-        ...(memory !== initialMemory && { memory: sanitizeMemoryEntries(memory) }),
+        ...(memory !== initialMemory && {
+          memory: textToMemory(memoryToText(memory).trim()),
+        }),
       });
     } else {
       const created = createProject(details);
@@ -204,8 +206,8 @@ const ProjectForm = ({ project, onClose }: { project?: Project; onClose: () => v
                 </Field>
                 {project && separateMemory && (
                   <Field>
-                    <FieldLabel>Project memory</FieldLabel>
-                    <MemoryEditor memory={memory} setMemory={setMemory} />
+                    <FieldLabel htmlFor="project-memory">Project memory</FieldLabel>
+                    <MemoryEditor id="project-memory" memory={memory} setMemory={setMemory} />
                   </Field>
                 )}
                 <Field>

@@ -1,15 +1,10 @@
-import { useAtom, useAtomValue } from "jotai";
+import { useAtomValue } from "jotai";
 import { useEffect } from "react";
 
 import { useMediaQuery } from "@/hooks/use-media-query";
-import {
-  activeCustomFontAtom,
-  FONT_CLASSES,
-  loadCustomFontFace,
-  resolveFontSetting,
-} from "@/lib/custom-fonts";
+import { FONT_CLASSES, loadCustomFontFace, resolveFontSetting } from "@/lib/custom-fonts";
 import { getResolvedTheme, SYSTEM_DARK_QUERY } from "@/lib/get-resolved-theme";
-import { settingAtoms } from "@/lib/jotai/settings-atoms";
+import { activeCustomFontAtom, appearanceAtoms } from "@/lib/jotai/appearance-atoms";
 import { jsonParseCatch } from "@/lib/json-parse-catch";
 import { getLogger } from "@/lib/logger";
 import { SETTINGS } from "@/lib/settings/definitions";
@@ -35,13 +30,13 @@ const UI_TINT_STRENGTHS: Record<number, string> = {
 };
 
 export function ThemeRegistry() {
-  const [rawTheme] = useAtom(settingAtoms.THEME);
-  const [rawColorTheme] = useAtom(settingAtoms.COLOR_THEME);
-  const [rawUiTint] = useAtom(settingAtoms.UI_TINT);
-  const [rawUiTintStrength] = useAtom(settingAtoms.UI_TINT_STRENGTH);
-  const [rawRoundness] = useAtom(settingAtoms.ROUNDNESS);
-  const [rawFont] = useAtom(settingAtoms.FONT);
-  const [rawTextScale] = useAtom(settingAtoms.TEXT_SCALE);
+  const rawTheme = useAtomValue(appearanceAtoms.THEME);
+  const rawColorTheme = useAtomValue(appearanceAtoms.COLOR_THEME);
+  const rawUiTint = useAtomValue(appearanceAtoms.UI_TINT);
+  const rawUiTintStrength = useAtomValue(appearanceAtoms.UI_TINT_STRENGTH);
+  const rawRoundness = useAtomValue(appearanceAtoms.ROUNDNESS);
+  const rawFont = useAtomValue(appearanceAtoms.FONT);
+  const rawTextScale = useAtomValue(appearanceAtoms.TEXT_SCALE);
   const activeCustomFont = useAtomValue(activeCustomFontAtom);
   const systemDark = useMediaQuery(SYSTEM_DARK_QUERY);
 

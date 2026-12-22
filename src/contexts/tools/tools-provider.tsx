@@ -53,7 +53,11 @@ import { mcpAuthStatesAtom, mcpServerLoadStatesAtom, mcpServersAtom } from "@/li
 import type { McpServerToolInfo } from "@/lib/jotai/mcp-atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 import { getLogger } from "@/lib/logger";
-import { getMergedEnabledTools, getMergedToolConfigs } from "@/lib/settings/tools";
+import {
+  getMergedEnabledTools,
+  getMergedToolConfigs,
+  RECOMMENDED_ON_DEMAND_TOOLS,
+} from "@/lib/settings/tools";
 import type { McpServerConfig } from "@/lib/settings/types";
 
 import { ToolsContext } from "./tools-context";
@@ -571,6 +575,9 @@ export const ToolsProvider: React.FC<ToolsProviderProps> = ({ children }) => {
       if (mergedEnabledTools.sendFeedback) {
         filteredStaticTools.sendFeedback = createSendFeedbackTool(chatContext);
       }
+      if (mergedEnabledTools.getAccountDetails) {
+        filteredStaticTools.getAccountDetails = createGetAccountDetailsTool();
+      }
 
       if (mergedEnabledTools.browserObserve) {
         filteredStaticTools.browserObserve = createBrowserObserveTool(
@@ -607,8 +614,6 @@ export const ToolsProvider: React.FC<ToolsProviderProps> = ({ children }) => {
         );
       }
 
-      filteredStaticTools.getAccountDetails = withApproval(createGetAccountDetailsTool(), false);
-
       if (options?.analyzeFile) {
         filteredStaticTools.analyzeFile = withApproval(
           createAnalyzeFileTool(options.analyzeFile),
@@ -631,20 +636,18 @@ export const ToolsProvider: React.FC<ToolsProviderProps> = ({ children }) => {
               }),
             );
       const toolSearchMode = options?.toolSearch ?? "off";
-      const deferredTools =
+      const onDemandBuiltInTools =
         toolSearchMode === "all"
-          ? { ...filteredStaticTools, ...mcpTools }
-          : toolSearchMode === "extensions"
-            ? mcpTools
-            : {};
+          ? Object.keys(filteredStaticTools)
+          : toolSearchMode === "recommended"
+            ? RECOMMENDED_ON_DEMAND_TOOLS
+            : [];
+      const onDemandExtensionTools = toolSearchMode === "off" ? [] : Object.keys(mcpTools);
 
-      let tools: ToolSet = {
-        ...filteredStaticTools,
-        ...mcpTools,
-        ...Object.fromEntries(
-          Object.entries(deferredTools).map(([name, tool]) => [name, hideUntilLoaded(tool)]),
-        ),
-      };
+      let tools: ToolSet = { ...filteredStaticTools, ...mcpTools };
+      for (const name of [...onDemandBuiltInTools, ...onDemandExtensionTools]) {
+        if (tools[name]) tools[name] = hideUntilLoaded(tools[name]);
+      }
 
       if (options?.toolBehavior === "ask" || options?.toolBehavior === "yolo") {
         tools = applyApprovalConfigToTools(tools, options.toolBehavior === "ask");

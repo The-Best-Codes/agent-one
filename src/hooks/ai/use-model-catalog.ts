@@ -33,6 +33,7 @@ import {
   normalizedCustomProvidersAtom,
 } from "@/lib/jotai/custom-provider-atoms";
 import { hideAgentOneModelsAtom } from "@/lib/jotai/device-atoms";
+import { localProviderApiKeysAtom } from "@/lib/jotai/local-provider-api-key-atoms";
 import { type LocalProvider, normalizedLocalProvidersAtom } from "@/lib/jotai/local-provider-atoms";
 import {
   providerEnabledAtomFamily,
@@ -67,7 +68,7 @@ export const REASONING_EFFORTS = [
 
 export type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
 
-export const TOOL_SEARCH_MODES = ["off", "extensions", "all"] as const;
+export const TOOL_SEARCH_MODES = ["recommended", "off", "extensions", "all"] as const;
 
 export type ToolSearchMode = (typeof TOOL_SEARCH_MODES)[number];
 
@@ -118,7 +119,7 @@ export function getToolCallConcurrency(modelConfig: ModelConfig): number {
     : DEFAULT_TOOL_CALL_CONCURRENCY;
 }
 
-export const DEFAULT_TOOL_SEARCH_MODE: ToolSearchMode = "extensions";
+export const DEFAULT_TOOL_SEARCH_MODE: ToolSearchMode = "recommended";
 
 export function getToolSearchMode(modelConfig: ModelConfig): ToolSearchMode {
   return (
@@ -249,8 +250,8 @@ function mapCustomProviderModels(provider: CustomProvider, apiKey: string): Mode
   return mapProviderModels("custom", provider, (modelId) => getInstance().languageModel(modelId));
 }
 
-function mapLocalProviderModels(provider: LocalProvider): ModelLists {
-  const getInstance = lazy(() => createLocalProvider(provider));
+function mapLocalProviderModels(provider: LocalProvider, apiKey: string): ModelLists {
+  const getInstance = lazy(() => createLocalProvider(provider, apiKey));
   return mapProviderModels("local", provider, (modelId) => getInstance().languageModel(modelId));
 }
 
@@ -288,12 +289,13 @@ const directoryProviderModelsAtomFamily = atomFamily((providerId: ProviderId) =>
 
 const availableModelListsAtom = atom((get): ModelLists => {
   const customProviderApiKeys = get(customProviderApiKeysAtom);
+  const localProviderApiKeys = get(localProviderApiKeysAtom);
 
   const lists = [
     ...PROVIDER_REGISTRY.map((provider) => get(directoryProviderModelsAtomFamily(provider.id))),
     ...get(normalizedLocalProvidersAtom)
       .filter((provider) => provider.enabled)
-      .map((provider) => mapLocalProviderModels(provider)),
+      .map((provider) => mapLocalProviderModels(provider, localProviderApiKeys[provider.id] ?? "")),
     ...get(normalizedCustomProvidersAtom)
       .filter((provider) => provider.enabled)
       .map((provider) =>
@@ -307,8 +309,7 @@ const availableModelListsAtom = atom((get): ModelLists => {
   };
 });
 
-const availableEnabledChatModelsAtom = atom((get) => {
-  const hideAgentOneModels = get(hideAgentOneModelsAtom);
+const providerAvailableChatModelsAtom = atom((get) => {
   const availableChatModels = get(availableModelListsAtom).chatModels;
   const providerIsAvailable = get(providerIsAvailableAtom);
   const providerIdByLabel = Object.fromEntries(
@@ -320,13 +321,19 @@ const availableEnabledChatModelsAtom = atom((get) => {
       return true;
     }
 
-    if (hideAgentOneModels && model.id.startsWith("agent-one-")) {
-      return false;
-    }
-
     const providerId = providerIdByLabel[model.provider];
     return providerId ? providerIsAvailable[providerId] : false;
   });
+});
+
+export const hasNonAgentOneChatModelsAtom = atom((get) =>
+  get(providerAvailableChatModelsAtom).some((model) => !model.id.startsWith("agent-one-")),
+);
+
+const availableEnabledChatModelsAtom = atom((get) => {
+  const models = get(providerAvailableChatModelsAtom);
+  if (!get(hideAgentOneModelsAtom) || !get(hasNonAgentOneChatModelsAtom)) return models;
+  return models.filter((model) => !model.id.startsWith("agent-one-"));
 });
 
 export function useModelCatalog() {

@@ -13,8 +13,10 @@ export interface LocalProvider {
   headers: Record<string, string>;
   enabled: boolean;
   models: ProviderModelMetadata[];
+  discoverModelsOnStartup?: boolean;
 }
 
+export const APERTURE_PROVIDER_ID = "aperture";
 export const LEMONADE_PROVIDER_ID = "lemonade";
 export const LLAMA_APP_PROVIDER_ID = "llama-app";
 export const LM_STUDIO_PROVIDER_ID = "lm-studio";
@@ -23,6 +25,14 @@ export const OLLAMA_PROVIDER_ID = "ollama";
 const STORAGE_KEY = "agent-one-local-providers";
 
 const DEFAULT_LOCAL_PROVIDERS: LocalProvider[] = [
+  {
+    id: APERTURE_PROVIDER_ID,
+    name: "Aperture",
+    baseUrl: "http://ai/v1",
+    headers: {},
+    enabled: true,
+    models: [],
+  },
   {
     id: LEMONADE_PROVIDER_ID,
     name: "Lemonade",
@@ -84,31 +94,19 @@ export const localProvidersAtom = atomWithStorage<LocalProvider[]>(
   },
 );
 
+const DEFAULT_LOCAL_PROVIDER_IDS = new Set(DEFAULT_LOCAL_PROVIDERS.map((provider) => provider.id));
+
 export const normalizedLocalProvidersAtom = atom((get) => {
   const providers = get(localProvidersAtom);
   const byId = new Map(
     providers.map((provider) => [provider.id, normalizeLocalProvider(provider)]),
   );
 
-  for (const provider of DEFAULT_LOCAL_PROVIDERS) {
-    if (!byId.has(provider.id)) {
-      byId.set(provider.id, provider);
-    }
-  }
-
-  return Array.from(byId.values());
+  return [
+    ...DEFAULT_LOCAL_PROVIDERS.map((provider) => byId.get(provider.id) ?? provider),
+    ...Array.from(byId.values()).filter((provider) => !DEFAULT_LOCAL_PROVIDER_IDS.has(provider.id)),
+  ];
 });
-
-export const localProviderIdsAtom = atom((get) =>
-  get(normalizedLocalProvidersAtom).map((p) => p.id),
-);
-
-export const localProviderSearchItemsAtom = atom((get) =>
-  get(normalizedLocalProvidersAtom).map((provider) => ({
-    id: provider.id,
-    name: provider.name,
-  })),
-);
 
 export const hasEnabledLocalProviderAtom = atom((get) =>
   get(normalizedLocalProvidersAtom).some((provider) => provider.enabled),

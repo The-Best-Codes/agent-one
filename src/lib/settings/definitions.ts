@@ -103,6 +103,7 @@ const DEFAULT_TOOL_CONFIGS: ToolConfigs = {
   searchChats: { requiresApproval: false, defaultMaxResults: 10 },
   readChat: { requiresApproval: false, defaultMaxChars: 25000, maxChars: 50000 },
   sendFeedback: { requiresApproval: true },
+  getAccountDetails: { requiresApproval: false },
   computerUseObserve: { requiresApproval: true, includeScreenshots: true },
   computerUseAct: { requiresApproval: true },
   browserObserve: { requiresApproval: false, defaultMaxLength: 15000 },
@@ -224,26 +225,8 @@ export const SETTINGS = {
   FILE_ANALYSIS_MODELS: data<FileAnalysisModelSettings>({
     keywords: ["attachments", "images", "video", "audio", "pdf", "vision", "files", "model"],
     label: "Models for analyzing files",
-    description:
-      "The model AgentOne uses to analyze each type of file. Pick a model that can read that type of file. By default, the chat's own model is used.",
+    description: "Pick a model that can read each type of file.",
     default: {},
-  }),
-  INPUT_STYLE: select({
-    keywords: [
-      "input",
-      "chat input",
-      "message box",
-      "prompt box",
-      "text box",
-      "chat box",
-      "position",
-      "layout",
-    ],
-    ai: "write",
-    label: "Composer Style",
-    description: "Choose how the composer is displayed.",
-    default: "floating",
-    options: { docked: "Docked", floating: "Floating" },
   }),
   COLLAPSED_SIDEBAR_LAYOUT: select({
     keywords: [
@@ -281,7 +264,7 @@ export const SETTINGS = {
     ai: "write",
     label: "Group sidebar chats by time",
     description: "Organize chats into time sections such as Recent, Last Week, and monthly groups.",
-    default: false,
+    default: true,
   }),
   SIDEBAR_PROJECT_CHAT_PREVIEW_COUNT: number({
     keywords: ["projects", "show more", "limit", "chats", "preview", "collapse"],
@@ -336,7 +319,7 @@ export const SETTINGS = {
   SUBMIT_KEY: select({
     keywords: ["send", "keyboard shortcut", "enter", "newline", "hotkey"],
     ai: "write",
-    label: "Submit Key",
+    label: "Send a message",
     description: "Choose which key combination submits your message.",
     default: "enter",
     options: { enter: "Enter", "ctrl-enter": "Ctrl/CMD + Enter" },
@@ -344,7 +327,7 @@ export const SETTINGS = {
   INTERRUPT_KEY: select({
     keywords: ["stop", "keyboard shortcut", "cancel", "abort", "hotkey"],
     ai: "write",
-    label: "Interrupt Key",
+    label: "Interrupt and send",
     description: "Choose which key combination stops the response and sends your message.",
     default: "ctrl-enter",
     options: {
@@ -507,21 +490,14 @@ export const SETTINGS = {
       "persona",
       "rules",
     ],
-    label: "AI Instructions",
-    description:
-      "Add custom instructions that will be appended to the system prompt. These will guide how AgentOne responds to you.",
+    label: "Custom Instructions",
+    description: "Tell AgentOne how you'd like it to respond. Applies to every chat.",
     default: "",
     placeholder: "e.g., Always use British English. Be concise and technical.",
     maxLength: 2000,
     multiline: true,
   }),
-  MEMORY: data<string[]>({
-    keywords: ["remember", "facts", "personalization", "preferences", "context"],
-    label: "Memory",
-    description:
-      "Save the things you want AgentOne to remember about you across chats, like your preferences, goals, or ongoing projects.",
-    default: [],
-  }),
+  MEMORY: data<string[]>({ default: [] }),
   KEYBOARD_SHORTCUTS_ENABLED_IN_INPUTS: toggle({
     keywords: ["hotkeys", "keyboard shortcuts", "keybindings", "typing", "text field"],
     ai: "write",

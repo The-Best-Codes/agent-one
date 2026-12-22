@@ -108,8 +108,8 @@ export function TitleModelControl() {
       value={model}
       onValueChange={setModelId}
       placeholder={modelId ? "Unavailable, using chat model" : "Same as chat model"}
-      className="w-60 max-w-full"
-      popoverClassName="w-60"
+      className="w-64 max-w-full min-w-0 shrink"
+      popoverClassName="w-64"
     />
   );
 }
@@ -121,7 +121,7 @@ export function TitleMaxOutputTokens() {
   return (
     <SettingsRow
       layout="slider"
-      label={`Max Output Tokens: ${maxOutputTokens === "none" ? "No limit" : maxOutputTokens.toLocaleString()}`}
+      label={`Chat Title Max Output Tokens: ${maxOutputTokens === "none" ? "No limit" : maxOutputTokens.toLocaleString()}`}
       description="Maximum tokens available for AI title generation. Use no limit if title generation fails with thinking models. Manually generated titles don't respect this setting."
     >
       <Slider
@@ -163,7 +163,7 @@ export function TitleCustomPhrase() {
 
   return (
     <SettingsRow
-      label="Custom Phrase"
+      label="Custom Chat Title"
       htmlFor="custom-phrase"
       description={
         titleGeneration.method === "custom"

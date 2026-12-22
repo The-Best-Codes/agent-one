@@ -1,13 +1,12 @@
 import { IconAlertCircle, IconCloudX } from "@tabler/icons-react";
 import { useAtomValue } from "jotai";
 
+import { RelativeTime } from "@/components/common/relative-time";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Progress } from "@/components/ui/progress";
+import { formatCount, formatList, formatNumber } from "@/lib/intl";
 import { chatSyncStatusAtom } from "@/lib/jotai/sync-atoms";
-import { formatSyncTime } from "@/lib/sync/chat-sync-display";
-
-const count = new Intl.NumberFormat();
 
 export function ChatSyncStatus() {
   const status = useAtomValue(chatSyncStatusAtom);
@@ -20,11 +19,11 @@ export function ChatSyncStatus() {
   const details: string[] = [];
   if (pending > 0) {
     const parts: string[] = [];
-    if (status.pendingUploads > 0) parts.push(`${count.format(status.pendingUploads)} to upload`);
+    if (status.pendingUploads > 0) parts.push(`${formatNumber(status.pendingUploads)} to upload`);
     if (status.pendingDownloads > 0) {
-      parts.push(`${count.format(status.pendingDownloads)} to download`);
+      parts.push(`${formatNumber(status.pendingDownloads)} to download`);
     }
-    details.push(`${status.phase === "syncing" ? "Syncing" : "Waiting"}: ${parts.join(", ")}.`);
+    details.push(`${status.phase === "syncing" ? "Syncing" : "Waiting"}: ${formatList(parts)}.`);
   } else if (status.phase === "syncing") {
     details.push("Checking for changes…");
   } else {
@@ -32,10 +31,9 @@ export function ChatSyncStatus() {
   }
   if (status.tooLarge > 0) {
     details.push(
-      `${count.format(status.tooLarge)} ${status.tooLarge === 1 ? "chat is" : "chats are"} too large to sync.`,
+      `${formatCount(status.tooLarge, { one: "chat is", other: "chats are" })} too large to sync.`,
     );
   }
-  if (status.lastSyncedAt) details.push(`Last synced ${formatSyncTime(status.lastSyncedAt)}.`);
 
   return (
     <div className="flex flex-col gap-4">
@@ -61,11 +59,19 @@ export function ChatSyncStatus() {
         <FieldLabel htmlFor={pending > 0 ? "chat-sync-progress" : undefined}>
           <span>Chats synced</span>
           <span className="text-muted-foreground ml-auto tabular-nums">
-            {`${count.format(status.syncedChats)} of ${count.format(status.totalChats)}`}
+            {`${formatNumber(status.syncedChats)} of ${formatNumber(status.totalChats)}`}
           </span>
         </FieldLabel>
         {pending > 0 && <Progress id="chat-sync-progress" value={percent} />}
-        <FieldDescription>{details.join(" ")}</FieldDescription>
+        <FieldDescription>
+          {details.join(" ")}
+          {status.lastSyncedAt && (
+            <>
+              {" "}
+              Last synced <RelativeTime timestamp={status.lastSyncedAt} />.
+            </>
+          )}
+        </FieldDescription>
       </Field>
     </div>
   );

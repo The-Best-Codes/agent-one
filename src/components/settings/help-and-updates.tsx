@@ -3,33 +3,26 @@ import {
   IconBug,
   IconCircleCheck,
   IconDownload,
-  IconExternalLink,
   IconMap,
   IconRefresh,
-  IconRocket,
-  IconShieldCheck,
   IconSparkles,
 } from "@tabler/icons-react";
-import { useAtomValue, useSetAtom } from "jotai";
-import { useState } from "react";
+import { useSetAtom } from "jotai";
+import type { ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
-import { toast } from "sonner";
 
 import packageJson from "@/../package.json";
-import { SettingsLink } from "@/components/settings/settings-link";
+import {
+  AdaptiveTooltip,
+  AdaptiveTooltipContent,
+  AdaptiveTooltipTrigger,
+} from "@/components/ui/adaptive-tooltip";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
-import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { useUpdate } from "@/contexts/update/update-hooks";
-import { modelListStatusAtom, updateModelList } from "@/lib/ai/models/model-list";
 import { AGENT_ONE_BLOG_URL } from "@/lib/constants";
 import { tourActiveAtom } from "@/lib/jotai/atoms";
 import { RELEASE_POST_URLS } from "@/lib/release-posts";
-
-function formatModelListTimestamp(value: number, neverLabel: string): string {
-  return value ? new Date(value).toLocaleString() : neverLabel;
-}
 
 export function AppUpdates() {
   const {
@@ -45,80 +38,55 @@ export function AppUpdates() {
   } = useUpdate();
 
   const currentVersion = packageJson.version;
+  const spinner = <Spinner />;
 
-  const getStateDisplay = () => {
+  const getStatus = (): { icon?: ReactNode; text: string; details?: string } => {
     switch (updateStatus) {
       case "idle":
-        return {
-          icon: <IconShieldCheck className="text-muted-foreground size-5" />,
-          title: "Check for updates",
-          description: "Stay up to date with the latest features and bug fixes",
-        };
+        return { text: "Updates haven't been checked yet" };
       case "checking":
-        return {
-          icon: <Spinner data-icon="inline-start" />,
-          title: "Checking for updates...",
-          description: "Please wait while we check for the latest version",
-        };
+        return { icon: spinner, text: "Checking for updates..." };
       case "managed-externally":
-        return {
-          icon: <IconShieldCheck className="text-muted-foreground size-5" />,
-          title: "Automatic updates disabled",
-          description: "Update AgentOne through your software manager instead",
-        };
+        return { text: "Updated through your software manager" };
       case "up-to-date":
-        return {
-          icon: <IconCircleCheck className="size-5" />,
-          title: "You're up to date",
-          description: "AgentOne is running the latest version",
-        };
+        return { icon: <IconCircleCheck className="size-4 shrink-0" />, text: "You're up to date" };
       case "available":
         return {
-          icon: <IconRocket className="text-foreground size-5" />,
-          title: `Update available: v${updateVersion}`,
-          description: "A new version is ready to download",
+          icon: <IconDownload className="size-4 shrink-0" />,
+          text: `Version ${updateVersion} is available`,
         };
       case "downloading":
         return {
-          icon: <IconDownload className="text-foreground size-5" />,
-          title: `Downloading v${updateVersion}...`,
-          description:
+          icon: spinner,
+          text:
             updateProgress === null
-              ? "The update is downloading in the background"
-              : `${Math.round(updateProgress)}% complete`,
+              ? `Downloading version ${updateVersion}...`
+              : `Downloading version ${updateVersion}... ${Math.round(updateProgress)}%`,
         };
       case "installing":
-        return {
-          icon: <Spinner data-icon="inline-start" />,
-          title: `Installing v${updateVersion}...`,
-          description: "Please wait while the update installs",
-        };
+        return { icon: spinner, text: `Installing version ${updateVersion}...` };
       case "ready":
-        return updateInstalled
-          ? {
-              icon: <IconRocket className="text-foreground size-5" />,
-              title: `v${updateVersion} is ready`,
-              description: "It'll be used next time you open AgentOne",
-            }
-          : {
-              icon: <IconRocket className="text-foreground size-5" />,
-              title: `v${updateVersion} is ready to install`,
-              description: isWindows
-                ? "AgentOne will close while the update installs"
-                : "AgentOne will restart after the update installs",
-            };
+        return {
+          icon: <IconDownload className="size-4 shrink-0" />,
+          text: updateInstalled
+            ? `Version ${updateVersion} will be used next time you open AgentOne`
+            : isWindows
+              ? `Version ${updateVersion} is ready. AgentOne will close while it installs`
+              : `Version ${updateVersion} is ready to install`,
+        };
       case "error":
         return {
-          icon: <IconAlertCircle className="text-destructive size-5" />,
-          title: "Update failed",
-          description: updateError ?? "Something went wrong while updating",
+          icon: <IconAlertCircle className="text-destructive size-4 shrink-0" />,
+          text: "Update failed",
+          details: updateError ?? "Something went wrong while updating",
         };
     }
   };
 
-  const getActionButton = () => {
+  const getAction = () => {
     switch (updateStatus) {
       case "idle":
+      case "checking":
       case "up-to-date":
         return (
           <Button
@@ -127,17 +95,14 @@ export function AppUpdates() {
             }}
             variant="outline"
             size="sm"
+            disabled={updateStatus === "checking"}
           >
-            <IconRefresh data-icon="inline-start" />
-            Check Now
-          </Button>
-        );
-
-      case "checking":
-        return (
-          <Button variant="outline" size="sm" disabled>
-            <Spinner data-icon="inline-start" />
-            Checking...
+            {updateStatus === "checking" ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <IconRefresh data-icon="inline-start" />
+            )}
+            Check for updates
           </Button>
         );
 
@@ -147,10 +112,11 @@ export function AppUpdates() {
             onClick={() => {
               void downloadAndInstallUpdate();
             }}
+            variant="outline"
             size="sm"
           >
             <IconDownload data-icon="inline-start" />
-            Download & Install
+            Update
           </Button>
         );
 
@@ -160,6 +126,7 @@ export function AppUpdates() {
             onClick={() => {
               void finishUpdate();
             }}
+            variant="outline"
             size="sm"
           >
             {updateInstalled ? (
@@ -167,7 +134,7 @@ export function AppUpdates() {
             ) : (
               <IconDownload data-icon="inline-start" />
             )}
-            {updateInstalled ? "Restart Now" : "Install"}
+            {updateInstalled ? "Restart now" : "Install"}
           </Button>
         );
 
@@ -181,7 +148,7 @@ export function AppUpdates() {
             size="sm"
           >
             <IconRefresh data-icon="inline-start" />
-            Try Again
+            Try again
           </Button>
         );
 
@@ -190,113 +157,58 @@ export function AppUpdates() {
     }
   };
 
-  const stateDisplay = getStateDisplay();
+  const status = getStatus();
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <p className="text-muted-foreground text-sm">Current Version</p>
-          <p className="text-3xl font-bold tracking-tight">{currentVersion}</p>
-        </div>
-        <Button asChild variant="outline" size="sm">
+    <div className="flex flex-col items-start justify-between gap-2 md:flex-row md:items-center">
+      <div className="flex min-w-0 flex-col">
+        <p className="text-sm font-medium tabular-nums">AgentOne {currentVersion}</p>
+        {status.details ? (
+          <AdaptiveTooltip>
+            <AdaptiveTooltipTrigger asChild>
+              <p
+                tabIndex={0}
+                className="text-muted-foreground mt-1 flex w-fit cursor-help items-center gap-1 text-sm"
+              >
+                {status.icon}
+                <span className="underline decoration-dotted underline-offset-4">
+                  {status.text}
+                </span>
+              </p>
+            </AdaptiveTooltipTrigger>
+            <AdaptiveTooltipContent side="bottom" align="start">
+              {status.details}
+            </AdaptiveTooltipContent>
+          </AdaptiveTooltip>
+        ) : (
+          <p className="text-muted-foreground mt-1 flex items-center gap-1 text-sm">
+            {status.icon}
+            {status.text}
+          </p>
+        )}
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        {getAction()}
+        <Button asChild size="sm">
           <a
             href={RELEASE_POST_URLS[currentVersion] ?? AGENT_ONE_BLOG_URL}
             target="_blank"
             rel="noopener noreferrer"
           >
             <IconSparkles data-icon="inline-start" />
-            What's New
+            What's new
           </a>
         </Button>
-      </div>
-
-      <Separator />
-
-      <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="bg-muted flex size-10 shrink-0 items-center justify-center rounded-lg">
-              {stateDisplay.icon}
-            </div>
-            <div className="min-w-0">
-              <p className="leading-none font-medium">{stateDisplay.title}</p>
-              <p className="text-muted-foreground text-sm wrap-break-word">
-                {stateDisplay.description}
-              </p>
-            </div>
-          </div>
-          <div className="shrink-0">{getActionButton()}</div>
-        </div>
-
-        {(updateStatus === "downloading" || updateStatus === "installing") && (
-          <Progress
-            value={updateProgress ?? 0}
-            indeterminate={
-              updateProgress === null || !(updateProgress >= 1 && updateProgress <= 99)
-            }
-          />
-        )}
       </div>
     </div>
   );
 }
 
-export function ModelListUpdates() {
-  const modelListStatus = useAtomValue(modelListStatusAtom);
-  const [isUpdatingModelDirectory, setIsUpdatingModelDirectory] = useState(false);
-
-  const handleUpdateModelList = async () => {
-    setIsUpdatingModelDirectory(true);
-
-    const result = await updateModelList();
-    setIsUpdatingModelDirectory(false);
-
-    if (!result.ok) {
-      toast.error("Failed to update model list", { description: result.error });
-      return;
-    }
-
-    toast.success("Model list updated", {
-      description: `${result.providerCount ?? 0} providers, ${
-        result.modelCount ?? 0
-      } models loaded.`,
-    });
-  };
-
+function ExternalLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <>
-      <p className="text-muted-foreground text-sm">
-        {"Download the latest"}{" "}
-        <SettingsLink className="underline" id="setting-built-in-providers">
-          built-in providers'
-        </SettingsLink>{" "}
-        model metadata. This will update the model list available in the UI.
-      </p>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-col gap-1">
-          <p className="text-sm font-medium">
-            {modelListStatus.hasDownloadedList ? "Model list loaded" : "Model list not loaded"}
-          </p>
-          <p className="text-muted-foreground text-sm tabular-nums">
-            {`Last updated: ${formatModelListTimestamp(
-              modelListStatus.hasDownloadedList ? modelListStatus.fetchedAt : 0,
-              "Never",
-            )}`}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button onClick={handleUpdateModelList} disabled={isUpdatingModelDirectory} size="sm">
-            {isUpdatingModelDirectory ? (
-              <Spinner data-icon="inline-start" />
-            ) : (
-              <IconRefresh data-icon="inline-start" />
-            )}
-            Refresh models
-          </Button>
-        </div>
-      </div>
-    </>
+    <a href={href} target="_blank" rel="noopener noreferrer" className="inline-link">
+      {children}
+    </a>
   );
 }
 
@@ -304,42 +216,24 @@ export function HelpLinks() {
   const setTourActive = useSetAtom(tourActiveAtom);
 
   return (
-    <div className="flex flex-col gap-1">
-      <Link
-        to="/chat"
-        onClick={() => setTourActive(true)}
-        className="flex w-fit items-center gap-1 underline"
-      >
-        Take the tour
-        <IconMap className="size-4" />
-      </Link>
-      <a
-        href="https://github.com/The-Best-Codes/agent-one/issues/new"
-        className="flex w-fit items-center gap-1 underline"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        Report a bug
-        <IconExternalLink className="size-4" />
-      </a>
-      <a
-        href="https://www.agent-one.dev/discord"
-        className="flex w-fit items-center gap-1 underline"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        Get help on Discord
-        <IconExternalLink className="size-4" />
-      </a>
-      <a
-        href="https://docs.agent-one.dev/docs"
-        className="flex w-fit items-center gap-1 underline"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        Read the docs
-        <IconExternalLink className="size-4" />
-      </a>
+    <div className="flex flex-col items-start justify-between gap-2 md:flex-row md:items-center">
+      <div className="flex min-w-0 flex-col">
+        <p className="text-sm font-medium">Need help?</p>
+        <p className="text-muted-foreground mt-1 text-sm">
+          Read the <ExternalLink href="https://docs.agent-one.dev/docs">docs</ExternalLink>, ask on{" "}
+          <ExternalLink href="https://www.agent-one.dev/discord">Discord</ExternalLink>, or{" "}
+          <ExternalLink href="https://github.com/The-Best-Codes/agent-one/issues/new">
+            report a bug
+          </ExternalLink>
+          .
+        </p>
+      </div>
+      <Button asChild variant="outline" size="sm">
+        <Link to="/chat" onClick={() => setTourActive(true)}>
+          <IconMap data-icon="inline-start" />
+          Take the tour
+        </Link>
+      </Button>
     </div>
   );
 }

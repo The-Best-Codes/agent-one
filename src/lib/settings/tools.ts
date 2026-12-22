@@ -14,6 +14,22 @@ export const APPROVAL_FREE_TOOLS: ToolId[] = [
   "listScheduledAgents",
   "searchChats",
   "readChat",
+  "getAccountDetails",
+];
+
+export const RECOMMENDED_ON_DEMAND_TOOLS: ToolId[] = [
+  "browserObserve",
+  "browserAct",
+  "computerUseObserve",
+  "computerUseAct",
+  "listScheduledAgents",
+  "createScheduledAgent",
+  "updateScheduledAgent",
+  "deleteScheduledAgent",
+  "readSettings",
+  "updateSetting",
+  "getAccountDetails",
+  "sendFeedback",
 ];
 
 const LEGACY_TOOL_IDS: Partial<Record<ToolId, string[]>> = {
