@@ -126,8 +126,8 @@ export default function InstalledRoute() {
     [servers, latestVersions, loadStates, authStates],
   );
 
-  const pluginNames = useMemo(
-    () => new Map(plugins.map((plugin) => [plugin.name, plugin.displayName])),
+  const pluginsByName = useMemo(
+    () => new Map(plugins.map((plugin) => [plugin.name, plugin])),
     [plugins],
   );
   const updateCount = rows.filter((row) => row.update).length;
@@ -362,6 +362,8 @@ export default function InstalledRoute() {
           ))}
           {visible.map((row) => {
             const { server, update } = row;
+            const plugin = server.pluginName ? pluginsByName.get(server.pluginName) : undefined;
+            const pluginOff = plugin?.enabled === false;
             const status = getServerStatus(
               loadStates[server.id],
               authStates[server.id],
@@ -389,10 +391,7 @@ export default function InstalledRoute() {
                     {row.source ? (
                       <CardAction>
                         <Badge variant="outline" className="max-w-32">
-                          <span className="truncate">
-                            {(server.pluginName && pluginNames.get(server.pluginName)) ||
-                              row.source}
-                          </span>
+                          <span className="truncate">{plugin?.displayName ?? row.source}</span>
                         </Badge>
                       </CardAction>
                     ) : null}
@@ -433,7 +432,9 @@ export default function InstalledRoute() {
                         </span>
                       </AdaptiveTooltipTrigger>
                       <AdaptiveTooltipContent className="max-w-xs wrap-anywhere">
-                        {status.description}
+                        {pluginOff
+                          ? `Turn on the ${plugin.displayName} plugin to use this.`
+                          : status.description}
                       </AdaptiveTooltipContent>
                     </AdaptiveTooltip>
                     {status.tone === "ok" &&
@@ -453,6 +454,7 @@ export default function InstalledRoute() {
                     <Switch
                       className="ml-auto"
                       checked={server.enabled}
+                      disabled={pluginOff}
                       aria-label={`Turn ${row.name} on or off`}
                       onCheckedChange={(enabled) => updateServer(server.id, { enabled })}
                     />

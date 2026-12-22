@@ -201,11 +201,15 @@ function ExtensionDetails({ server, onClose }: { server: McpServerConfig; onClos
                   <ItemTitle>
                     <label htmlFor={`enabled-${server.id}`}>Turned on</label>
                   </ItemTitle>
+                  {plugin?.enabled === false ? (
+                    <ItemDescription>{`Turn on the ${plugin.displayName} plugin to use this.`}</ItemDescription>
+                  ) : null}
                 </ItemContent>
                 <ItemActions>
                   <Switch
                     id={`enabled-${server.id}`}
                     checked={server.enabled}
+                    disabled={plugin?.enabled === false}
                     onCheckedChange={(enabled) => updateServer(server.id, { enabled })}
                   />
                 </ItemActions>
