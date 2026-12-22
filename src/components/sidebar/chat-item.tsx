@@ -16,6 +16,7 @@ import { memo, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import { MarqueeText } from "@/components/common/marquee-text";
+import { RelativeTime } from "@/components/common/relative-time";
 import {
   AdaptiveTooltip,
   AdaptiveTooltipContent,
@@ -418,9 +419,15 @@ export const ChatItem = memo(
                               {syncDetails.length > 0 && (
                                 <>
                                   <DropdownMenuGroup>
-                                    {syncDetails.map((line) => (
-                                      <DropdownMenuLabel key={line} className="wrap-break-word">
-                                        {line}
+                                    {syncDetails.map(({ text, timestamp }) => (
+                                      <DropdownMenuLabel key={text} className="wrap-break-word">
+                                        {text}
+                                        {timestamp && (
+                                          <>
+                                            {" · "}
+                                            <RelativeTime timestamp={timestamp} />
+                                          </>
+                                        )}
                                       </DropdownMenuLabel>
                                     ))}
                                   </DropdownMenuGroup>
@@ -543,9 +550,15 @@ export const ChatItem = memo(
                     {syncDetails.length > 0 && (
                       <>
                         <ContextMenuGroup>
-                          {syncDetails.map((line) => (
-                            <ContextMenuLabel key={line} className="wrap-break-word">
-                              {line}
+                          {syncDetails.map(({ text, timestamp }) => (
+                            <ContextMenuLabel key={text} className="wrap-break-word">
+                              {text}
+                              {timestamp && (
+                                <>
+                                  {" · "}
+                                  <RelativeTime timestamp={timestamp} />
+                                </>
+                              )}
                             </ContextMenuLabel>
                           ))}
                         </ContextMenuGroup>

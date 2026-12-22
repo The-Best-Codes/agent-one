@@ -1,10 +1,11 @@
 import { IconAlertCircle, IconCloudX } from "@tabler/icons-react";
 import { useAtomValue } from "jotai";
 
+import { RelativeTime } from "@/components/common/relative-time";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Progress } from "@/components/ui/progress";
-import { formatCount, formatList, formatNumber, formatRelativeTime } from "@/lib/intl";
+import { formatCount, formatList, formatNumber } from "@/lib/intl";
 import { chatSyncStatusAtom } from "@/lib/jotai/sync-atoms";
 
 export function ChatSyncStatus() {
@@ -33,7 +34,6 @@ export function ChatSyncStatus() {
       `${formatCount(status.tooLarge, { one: "chat is", other: "chats are" })} too large to sync.`,
     );
   }
-  if (status.lastSyncedAt) details.push(`Last synced ${formatRelativeTime(status.lastSyncedAt)}.`);
 
   return (
     <div className="flex flex-col gap-4">
@@ -63,7 +63,15 @@ export function ChatSyncStatus() {
           </span>
         </FieldLabel>
         {pending > 0 && <Progress id="chat-sync-progress" value={percent} />}
-        <FieldDescription>{details.join(" ")}</FieldDescription>
+        <FieldDescription>
+          {details.join(" ")}
+          {status.lastSyncedAt && (
+            <>
+              {" "}
+              Last synced <RelativeTime timestamp={status.lastSyncedAt} />.
+            </>
+          )}
+        </FieldDescription>
       </Field>
     </div>
   );

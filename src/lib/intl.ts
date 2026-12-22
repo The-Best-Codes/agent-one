@@ -57,8 +57,8 @@ export function formatBytes(bytes: number): string {
   return byteFormats[index].format(value);
 }
 
-export function formatRelativeTime(timestamp: number): string {
-  const seconds = (timestamp - Date.now()) / 1000;
+export function formatRelativeTime(timestamp: number, now: number): string {
+  const seconds = (timestamp - now) / 1000;
   const unit = RELATIVE_TIME_UNITS.find(([, size]) => Math.abs(seconds) >= size);
   if (!unit) return "just now";
   return relativeTimeFormat.format(Math.trunc(seconds / unit[1]), unit[0]);

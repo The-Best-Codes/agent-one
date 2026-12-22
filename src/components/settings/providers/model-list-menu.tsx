@@ -1,7 +1,7 @@
 import { IconClock, IconDots, IconRefresh } from "@tabler/icons-react";
 import { useAtomValue } from "jotai";
-import { useEffect, useReducer, useState } from "react";
 
+import { RelativeTime } from "@/components/common/relative-time";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -14,22 +14,13 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { useRefreshModelList } from "@/hooks/use-refresh-model-list";
 import { modelListStatusAtom } from "@/lib/ai/models/model-list";
-import { formatRelativeTime } from "@/lib/intl";
 
 export function ModelListMenu() {
-  const [open, setOpen] = useState(false);
   const { hasDownloadedList, fetchedAt } = useAtomValue(modelListStatusAtom);
   const { isRefreshing, refresh } = useRefreshModelList();
-  const [, tick] = useReducer((count: number) => count + 1, 0);
-
-  useEffect(() => {
-    if (!open) return;
-    const interval = setInterval(tick, 15_000);
-    return () => clearInterval(interval);
-  }, [open]);
 
   return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
+    <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="outline" size="icon" aria-label="Model list options">
           <IconDots />
@@ -50,9 +41,13 @@ export function ModelListMenu() {
           </DropdownMenuItem>
           <DropdownMenuItem disabled>
             <IconClock />
-            {hasDownloadedList && fetchedAt
-              ? `Refreshed ${formatRelativeTime(fetchedAt)}`
-              : "Never refreshed"}
+            {hasDownloadedList && fetchedAt ? (
+              <>
+                Refreshed <RelativeTime timestamp={fetchedAt} />
+              </>
+            ) : (
+              "Never refreshed"
+            )}
           </DropdownMenuItem>
         </DropdownMenuGroup>
       </DropdownMenuContent>
