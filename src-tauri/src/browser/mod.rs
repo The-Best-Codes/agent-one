@@ -7,10 +7,12 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex};
-use tauri::webview::{DownloadEvent, NewWindowResponse, WebviewBuilder};
+use tauri::http::{Response, StatusCode, header};
+use tauri::utils::mime_type::MimeType;
+use tauri::webview::{DownloadEvent, NewWindowFeatures, NewWindowResponse, WebviewBuilder};
 use tauri::{
-    AppHandle, Emitter, EventTarget, LogicalPosition, LogicalSize, Manager, Rect, Runtime, Url,
-    Webview, WebviewUrl, WebviewWindowBuilder,
+    AppHandle, Emitter, EventTarget, LogicalPosition, LogicalSize, Manager, Rect, Runtime,
+    UriSchemeContext, UriSchemeResponder, Url, Webview, WebviewUrl, WebviewWindowBuilder,
 };
 use tauri_plugin_log::log;
 use tokio::sync::oneshot;
@@ -96,6 +98,9 @@ const TAB_INIT_SCRIPT: &str = r#"
     body.addEventListener("click", handleLinkClick);
     body.addEventListener("auxclick", handleLinkClick);
   };
+
+  // Popups start on a blank document that gets replaced without running this script again.
+  window.addEventListener("DOMContentLoaded", () => document.body && attach(document.body));
 
   if (document.body) {
     attach(document.body);
@@ -237,6 +242,79 @@ fn guard_navigation<R: Runtime>(app: AppHandle<R>) -> impl Fn(&Url) -> bool + Se
     }
 }
 
+#[cfg(windows)]
+fn guard_frames<R: Runtime>(webview: &Webview<R>) {
+    let app = webview.app_handle().clone();
+    native::guard_frames(webview, move |url| {
+        let allowed = Url::parse(url).is_ok_and(|url| !is_app_url(&app, &url));
+        if !allowed {
+            log::warn!("Blocked browser frame navigation to {url}");
+        }
+        allowed
+    });
+}
+
+async fn read_asset<R: Runtime>(
+    app: &AppHandle<R>,
+    path: &str,
+) -> Result<(String, Vec<u8>), StatusCode> {
+    let path = urlencoding::decode(path.trim_start_matches('/'))
+        .map_err(|_| StatusCode::BAD_REQUEST)?
+        .into_owned();
+    if !app.asset_protocol_scope().is_allowed(&path) {
+        log::warn!("Blocked access to asset {path}");
+        return Err(StatusCode::FORBIDDEN);
+    }
+    let bytes = tokio::fs::read(&path)
+        .await
+        .map_err(|_| StatusCode::NOT_FOUND)?;
+    Ok((MimeType::parse(&bytes, &path), bytes))
+}
+
+// Tauri serves its own asset protocol to every webview, which would let web pages read local files.
+pub fn serve_asset<R: Runtime>(
+    context: UriSchemeContext<'_, R>,
+    request: tauri::http::Request<Vec<u8>>,
+    responder: UriSchemeResponder,
+) {
+    let app = context.app_handle().clone();
+    let is_main = context.webview_label() == MAIN_LABEL;
+    let app_origin = request
+        .headers()
+        .get(header::ORIGIN)
+        .filter(|origin| {
+            origin
+                .to_str()
+                .ok()
+                .and_then(|origin| Url::parse(origin).ok())
+                .is_some_and(|origin| origin.scheme() == "tauri" || is_app_url(&app, &origin))
+        })
+        .cloned();
+    tauri::async_runtime::spawn(async move {
+        let asset = if is_main {
+            read_asset(&app, request.uri().path()).await
+        } else {
+            Err(StatusCode::FORBIDDEN)
+        };
+        let mut response = Response::new(Vec::new());
+        match asset {
+            Ok((mime, bytes)) => {
+                if let Some(origin) = app_origin {
+                    response
+                        .headers_mut()
+                        .insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin);
+                }
+                if let Ok(mime) = header::HeaderValue::from_str(&mime) {
+                    response.headers_mut().insert(header::CONTENT_TYPE, mime);
+                }
+                *response.body_mut() = bytes;
+            }
+            Err(status) => *response.status_mut() = status,
+        }
+        responder.respond(response);
+    });
+}
+
 fn download_handler<R: Runtime>(
     app: AppHandle<R>,
     tab_id: String,
@@ -309,10 +387,36 @@ fn download_handler<R: Runtime>(
     }
 }
 
+fn new_window_handler<R: Runtime>(
+    app: AppHandle<R>,
+    tab_id: String,
+) -> impl Fn(Url, NewWindowFeatures) -> NewWindowResponse<R> + Send + Sync + 'static {
+    move |url, features| {
+        if !is_allowed_url(&app, &url) {
+            return NewWindowResponse::Deny;
+        }
+        // Pages open a blank window to load something into it later, so they need the real window.
+        if features.size().is_some() || url.scheme() == "about" {
+            return open_popup(&app, &tab_id, &url, features);
+        }
+        emit(
+            &app,
+            TabEvent {
+                tab_id: tab_id.clone(),
+                kind: "newTab",
+                url: Some(url.to_string()),
+                ..Default::default()
+            },
+        );
+        NewWindowResponse::Deny
+    }
+}
+
 fn open_popup<R: Runtime>(
     app: &AppHandle<R>,
+    tab_id: &str,
     url: &Url,
-    features: tauri::webview::NewWindowFeatures,
+    features: NewWindowFeatures,
 ) -> NewWindowResponse<R> {
     let label = format!(
         "{POPUP_LABEL_PREFIX}{}",
@@ -327,7 +431,8 @@ fn open_popup<R: Runtime>(
     .title(url.host_str().unwrap_or("AgentOne"))
     .initialization_script(TAB_INIT_SCRIPT)
     .on_navigation(guard_navigation(app.clone()))
-    .on_new_window(|_, _| NewWindowResponse::Deny)
+    .on_new_window(new_window_handler(app.clone(), tab_id.to_string()))
+    .on_download(download_handler(app.clone(), tab_id.to_string()))
     .on_document_title_changed(|window, title| {
         let _ = window.set_title(&title);
     });
@@ -339,7 +444,18 @@ fn open_popup<R: Runtime>(
     let builder = builder.profile_identifier(PROFILE_IDENTIFIER);
 
     match builder.build() {
-        Ok(window) => NewWindowResponse::Create { window },
+        Ok(window) => {
+            adblock::attach(window.as_ref());
+            #[cfg(windows)]
+            {
+                guard_frames(window.as_ref());
+                let popup = window.clone();
+                native::on_close_requested(window.as_ref(), move || {
+                    let _ = popup.close();
+                });
+            }
+            NewWindowResponse::Create { window }
+        }
         Err(error) => {
             log::error!("Failed to open browser popup: {error}");
             NewWindowResponse::Deny
@@ -354,30 +470,10 @@ fn tab_builder<R: Runtime>(
     url: Url,
     mobile: bool,
 ) -> Result<WebviewBuilder<R>, String> {
-    let window_app = app.clone();
-    let window_tab_id = tab_id.to_string();
-
     let builder = WebviewBuilder::new(label, WebviewUrl::External(url))
         .initialization_script(TAB_INIT_SCRIPT)
         .on_navigation(guard_navigation(app.clone()))
-        .on_new_window(move |url, features| {
-            if !is_allowed_url(&window_app, &url) {
-                return NewWindowResponse::Deny;
-            }
-            if features.size().is_some() {
-                return open_popup(&window_app, &url, features);
-            }
-            emit(
-                &window_app,
-                TabEvent {
-                    tab_id: window_tab_id.clone(),
-                    kind: "newTab",
-                    url: Some(url.to_string()),
-                    ..Default::default()
-                },
-            );
-            NewWindowResponse::Deny
-        })
+        .on_new_window(new_window_handler(app.clone(), tab_id.to_string()))
         .on_download(download_handler(app.clone(), tab_id.to_string()));
 
     let builder = match tab_user_agent(mobile) {
@@ -426,6 +522,8 @@ pub async fn browser_tab_create<R: Runtime>(
     let window = app
         .get_window(MAIN_LABEL)
         .ok_or_else(|| "The main window isn't available.".to_string())?;
+    #[cfg(windows)]
+    let first_url = url.to_string();
     let builder = tab_builder(&app, &tab_id, label, url, mobile.unwrap_or(false))?;
     let rect = tab_rect(&app, bounds);
     let webview = window
@@ -433,6 +531,22 @@ pub async fn browser_tab_create<R: Runtime>(
         .map_err(|e| format!("Couldn't open the tab: {e}"))?;
     native::track(&webview);
     adblock::attach(&webview);
+    #[cfg(windows)]
+    {
+        guard_frames(&webview);
+        native::ensure_first_load(&webview, first_url);
+        let app = app.clone();
+        native::on_close_requested(&webview, move || {
+            emit(
+                &app,
+                TabEvent {
+                    tab_id: tab_id.clone(),
+                    kind: "closed",
+                    ..Default::default()
+                },
+            );
+        });
+    }
     start_state_poller(&app);
     if !visible {
         webview.hide().map_err(|e| e.to_string())?;
@@ -832,7 +946,19 @@ pub async fn browser_tab_eval<R: Runtime>(
                 .min(MAX_EVAL_TIMEOUT_MS),
         );
 
-    let started = eval_value(&webview, start_script(&key, &script)).await;
+    let Ok(started) = timeout(
+        EVAL_CALLBACK_TIMEOUT,
+        eval_once(&webview, start_script(&key, &script)),
+    )
+    .await
+    else {
+        return Err(
+            "The page isn't responding. It may be busy or showing a dialog. If this keeps happening, close the tab and open a new one."
+                .to_string(),
+        );
+    };
+    let started: Option<serde_json::Value> =
+        started.ok().and_then(|raw| serde_json::from_str(&raw).ok());
     if started.as_ref().and_then(|v| v.as_str()) != Some("started") {
         return Err(
             "The script couldn't start. Check it for syntax errors, or wait for the page to finish loading."
@@ -846,6 +972,9 @@ pub async fn browser_tab_eval<R: Runtime>(
             return Err("The script timed out.".to_string());
         }
         sleep(EVAL_POLL_INTERVAL).await;
+        if get_tab(&app, &tab_id).is_err() {
+            return Err("The tab closed before the script finished.".to_string());
+        }
 
         let Some(value) = eval_value(&webview, poll_script(&key)).await else {
             continue;
