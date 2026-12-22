@@ -238,6 +238,7 @@ function AddModelForm({ existingIds, builtInModelIds, onAdd, onCancel }: AddMode
                 value={contextWindow}
                 onChange={(event) => setContextWindow(event.target.value)}
                 placeholder="e.g. 200000"
+                type="number"
                 inputMode="numeric"
                 aria-invalid={parsedContextWindow === null}
               />
@@ -256,6 +257,7 @@ function AddModelForm({ existingIds, builtInModelIds, onAdd, onCancel }: AddMode
                 value={maxOutputTokens}
                 onChange={(event) => setMaxOutputTokens(event.target.value)}
                 placeholder="e.g. 8192"
+                type="number"
                 inputMode="numeric"
                 aria-invalid={parsedMaxOutputTokens === null}
               />
@@ -403,6 +405,7 @@ function ModelConfigDialog({ model, open, onOpenChange, onChange }: ModelConfigD
                     });
                   }
                 }}
+                type="number"
                 inputMode="numeric"
                 placeholder="Optional"
                 aria-invalid={isContextWindowInvalid}
@@ -430,6 +433,7 @@ function ModelConfigDialog({ model, open, onOpenChange, onChange }: ModelConfigD
                     });
                   }
                 }}
+                type="number"
                 inputMode="numeric"
                 placeholder="Optional"
                 aria-invalid={isMaxOutputTokensInvalid}
