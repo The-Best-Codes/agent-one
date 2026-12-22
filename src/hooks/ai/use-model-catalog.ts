@@ -68,7 +68,7 @@ export const REASONING_EFFORTS = [
 
 export type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
 
-export const TOOL_SEARCH_MODES = ["off", "extensions", "all"] as const;
+export const TOOL_SEARCH_MODES = ["recommended", "off", "extensions", "all"] as const;
 
 export type ToolSearchMode = (typeof TOOL_SEARCH_MODES)[number];
 
@@ -119,7 +119,7 @@ export function getToolCallConcurrency(modelConfig: ModelConfig): number {
     : DEFAULT_TOOL_CALL_CONCURRENCY;
 }
 
-export const DEFAULT_TOOL_SEARCH_MODE: ToolSearchMode = "extensions";
+export const DEFAULT_TOOL_SEARCH_MODE: ToolSearchMode = "recommended";
 
 export function getToolSearchMode(modelConfig: ModelConfig): ToolSearchMode {
   return (

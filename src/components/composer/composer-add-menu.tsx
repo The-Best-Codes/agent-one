@@ -49,6 +49,7 @@ import { mcpServersAtom } from "@/lib/jotai/mcp-atoms";
 import { ExtensionIcon } from "@/routes/extensions/components/extension-icon";
 
 const TOOL_SEARCH_LABELS: Record<ToolSearchMode, string> = {
+  recommended: "Recommended",
   off: "Off",
   extensions: "Extensions only",
   all: "All tools",
