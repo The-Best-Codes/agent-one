@@ -5,6 +5,7 @@ import { AppToaster } from "@/components/app/app-toaster";
 import { AppearanceCustomizer } from "@/components/app/appearance-customizer";
 import { ExtensionUpdateCheck } from "@/components/app/extension-update-check";
 import { FileDropGuard } from "@/components/app/file-drop-guard";
+import { GuidedTour } from "@/components/app/guided-tour";
 import { ModelListStartupSync } from "@/components/app/model-list-startup-sync";
 import { OnboardingReminder } from "@/components/app/onboarding-reminder";
 import { ProviderStartupSync } from "@/components/app/provider-startup-sync";
@@ -90,6 +91,7 @@ function App() {
           <Route path="*" element={<NotFoundRoute />} />
         </Route>
       </Routes>
+      <GuidedTour />
     </BrowserRouter>
   );
 }

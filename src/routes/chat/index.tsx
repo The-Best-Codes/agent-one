@@ -4,7 +4,6 @@ import type { Layout, LayoutChangedMeta } from "react-resizable-panels";
 import { useLocation, useParams, useSearchParams } from "react-router";
 
 import { CustomizeAppearanceButton } from "@/components/app/appearance-customizer";
-import { GuidedTour } from "@/components/app/guided-tour";
 import {
   AutoScrollContainer,
   type AutoScrollHandle,
@@ -299,7 +298,6 @@ const ChatInterface = ({ chatId }: { chatId: string | undefined }) => (
     <Sidebar />
     {chatId && <ChatUsageStatus />}
     <ChatPanels chatId={chatId} />
-    <GuidedTour />
   </main>
 );
 
