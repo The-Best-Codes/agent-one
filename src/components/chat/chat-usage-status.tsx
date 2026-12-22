@@ -219,7 +219,7 @@ export const ChatUsageStatus = () => {
                       <AdaptiveTooltipContent className="max-w-xs">
                         {hasUnknownCost
                           ? totalCostUsd > 0
-                            ? "Estimated cost is a lower bound, as pricing data is missing for one or more messages in this chat. Edits and deleted messages are not included in these stats."
+                            ? "Estimated cost is a lower bound, as pricing data is missing for one or more models used in this chat. Edits and deleted messages are not included in these stats."
                             : "Pricing data is unavailable for the model(s) used in this chat, so the cost cannot be estimated."
                           : "Estimated cost of this chat in USD. Edits and deleted messages are not included in these stats."}
                       </AdaptiveTooltipContent>

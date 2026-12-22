@@ -6,6 +6,7 @@ import {
   extractReasoningMiddleware,
   generateId,
   type LanguageModel,
+  type LanguageModelUsage,
   isStepCount,
   type ModelMessage,
   type StopCondition,
@@ -30,6 +31,7 @@ import {
 } from "@/hooks/ai/use-model-catalog";
 import {
   addMessageTokenUsage,
+  addModelTokenUsage,
   createEmptyMessageTokenUsage,
   type ChatMessageMetadata,
 } from "@/lib/ai/chat-usage";
@@ -51,7 +53,7 @@ import {
   getAgentOneRequestHeaders,
 } from "@/lib/ai/providers/agent-one-headers";
 import { prepareToolCatalog } from "@/lib/ai/tool-catalog";
-import type { AnalyzeFileContext } from "@/lib/ai/tools/analyzeFile";
+import type { AnalyzeFileContext, AnalyzeFileModel } from "@/lib/ai/tools/analyzeFile";
 import { toolApproval } from "@/lib/ai/tools/approval";
 import { createAutoModeApproval } from "@/lib/ai/tools/auto-mode";
 import type { ChatToolsContext } from "@/lib/ai/tools/readChat";
@@ -65,8 +67,8 @@ const logger = getLogger(import.meta.url);
 
 export class CustomChatTransport implements ChatTransport<UIMessage> {
   private model: LanguageModel | null;
-  private autoModeModel: LanguageModel | null = null;
-  private analyzeFileModels: Partial<Record<FileKind, LanguageModel>> = {};
+  private autoModeModel: { model: LanguageModel; modelId: string } | null = null;
+  private analyzeFileModels: Partial<Record<FileKind, AnalyzeFileModel>> = {};
   private availableModels: ModelData[] = [];
   private modelId: string | null;
   private providerName: string | null;
@@ -124,11 +126,11 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
     );
   }
 
-  updateAutoModeModel(model: LanguageModel | null) {
+  updateAutoModeModel(model: { model: LanguageModel; modelId: string } | null) {
     this.autoModeModel = model;
   }
 
-  updateAnalyzeFileModels(models: Partial<Record<FileKind, LanguageModel>>) {
+  updateAnalyzeFileModels(models: Partial<Record<FileKind, AnalyzeFileModel>>) {
     this.analyzeFileModels = models;
   }
 
@@ -248,14 +250,25 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
       memory: promptMemory,
     };
     const turnId = createAgentOneTurnId();
-    const autoModeModel = this.autoModeModel ?? baseModel;
+    const continuedMessage = options.messages.at(-1);
+    let additionalUsage =
+      continuedMessage?.role === "assistant"
+        ? ((continuedMessage.metadata as ChatMessageMetadata | undefined)?.additionalUsage ?? [])
+        : [];
+    let hasUnsentUsage = false;
+    const onUsage = (usedModelId: string | undefined, usage: LanguageModelUsage) => {
+      additionalUsage = addModelTokenUsage(additionalUsage, usedModelId, usage);
+      hasUnsentUsage = true;
+    };
+    const chatModel = { model: baseModel, modelId: modelId ?? undefined };
+    const autoModeModel = this.autoModeModel ?? chatModel;
     const autoModeRules = getDefaultStore().get(settingAtoms.AUTO_MODE_RULES);
     const createAutoApproval = (
       abortSignal: AbortSignal | undefined,
       subAgent?: { contextMessages: ModelMessage[] },
     ) =>
       createAutoModeApproval({
-        model: autoModeModel,
+        model: autoModeModel.model,
         extractReasoningEnabled,
         rules: autoModeRules,
         projectFolder: project?.folder,
@@ -264,22 +277,28 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
         abortSignal,
         delegatedTask: subAgent !== undefined,
         contextMessages: subAgent?.contextMessages,
+        onUsage: (usage) => onUsage(autoModeModel.modelId, usage),
       });
     const analyzeFile: AnalyzeFileContext | undefined = getDefaultStore().get(
       settingAtoms.FILE_ANALYSIS_ENABLED,
     )
       ? {
           models: Object.fromEntries(
-            FILE_KINDS.map((kind) => [kind, this.analyzeFileModels[kind] ?? model]),
-          ) as Record<FileKind, LanguageModel>,
+            FILE_KINDS.map((kind) => [
+              kind,
+              this.analyzeFileModels[kind] ?? { ...chatModel, model },
+            ]),
+          ) as Record<FileKind, AnalyzeFileModel>,
           chatId: options.chatId,
           parentTurnId: turnId,
+          onUsage,
         }
       : undefined;
     const subAgentContext: SubAgentExecutionContext = {
       chatId: options.chatId,
       parentTurnId: turnId,
       model: baseModel,
+      modelId: chatModel.modelId,
       modelConfig,
       availableModels: this.availableModels,
       systemPrompt,
@@ -297,6 +316,7 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
         toolBehavior === "auto"
           ? (abortSignal) => createAutoApproval(abortSignal, { contextMessages: messages })
           : undefined,
+      onUsage,
     };
     const { compaction: existingCompaction, messages: uncompactedMessages } =
       getMessagesAfterCompaction(options.messages);
@@ -527,8 +547,12 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
       tools,
       messageMetadata: ({ part }) => {
         if (part.type !== "finish-step") {
-          return undefined;
+          if (!hasUnsentUsage) return undefined;
+          hasUnsentUsage = false;
+          return { additionalUsage } satisfies ChatMessageMetadata;
         }
+
+        hasUnsentUsage = false;
 
         totalUsage = addMessageTokenUsage(totalUsage, part.usage);
 
@@ -536,6 +560,7 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
           modelId: modelId ?? undefined,
           usage: part.usage,
           totalUsage,
+          additionalUsage: additionalUsage.length > 0 ? additionalUsage : undefined,
           compactionId: activeCompactionId,
         };
 

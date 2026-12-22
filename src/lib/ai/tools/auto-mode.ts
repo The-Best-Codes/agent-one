@@ -2,6 +2,7 @@ import {
   extractReasoningMiddleware,
   generateText,
   type LanguageModel,
+  type LanguageModelUsage,
   type ModelMessage,
   type ToolApprovalStatus,
   type ToolSet,
@@ -67,6 +68,7 @@ export interface AutoModeApprovalOptions {
   abortSignal?: AbortSignal;
   delegatedTask?: boolean;
   contextMessages?: ModelMessage[];
+  onUsage?: (usage: LanguageModelUsage) => void;
 }
 
 export type AutoModeToolApproval = (options: {
@@ -292,6 +294,8 @@ export function createAutoModeApproval(options: AutoModeApprovalOptions): AutoMo
         parentTurnId: options.parentTurnId,
       }),
     });
+
+    options.onUsage?.(result.usage);
 
     const verdict = parseVerdict(result.text);
     if (!verdict) {

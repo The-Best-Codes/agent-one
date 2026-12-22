@@ -4,6 +4,7 @@ import {
   extractReasoningMiddleware,
   generateId,
   type LanguageModel,
+  type LanguageModelUsage,
   readUIMessageStream,
   isStepCount,
   streamText,
@@ -48,12 +49,14 @@ export interface SubAgentExecutionContext {
   chatId?: string;
   parentTurnId?: string;
   model: LanguageModel;
+  modelId?: string;
   modelConfig: ModelConfig;
   availableModels: ModelData[];
   systemPrompt: string;
   extractReasoningEnabled: boolean;
   getTools: () => Promise<ToolSet>;
   createToolApproval?: (abortSignal?: AbortSignal) => AutoModeToolApproval;
+  onUsage?: (modelId: string | undefined, usage: LanguageModelUsage) => void;
 }
 
 export interface SubAgentLiveState {
@@ -329,10 +332,10 @@ function getSubAgentMaxSteps(requested: number | undefined, configured: number |
 
 function resolveSubAgentModel(
   requested: string | undefined,
-  { availableModels, model: currentModel, modelConfig }: SubAgentExecutionContext,
+  { availableModels, model: currentModel, modelId, modelConfig }: SubAgentExecutionContext,
 ) {
   const id = requested?.trim();
-  const current = { model: currentModel, modelConfig, supportsTools: true };
+  const current = { model: currentModel, modelId, modelConfig, supportsTools: true };
   if (!id) return current;
 
   const match = availableModels.find((model) => model.id === id);
@@ -352,7 +355,7 @@ function resolveSubAgentModel(
 
   const { maxSteps, toolCallConcurrency } = modelConfig;
   const limits: ModelConfig = { maxSteps, toolCallConcurrency };
-  return { model, modelConfig: limits, supportsTools: match.supportsToolUse };
+  return { model, modelId: match.id, modelConfig: limits, supportsTools: match.supportsToolUse };
 }
 
 function getErrorMessage(error: unknown): string {
@@ -375,7 +378,10 @@ async function* streamSubAgentRun({
   toolCallId: string;
   context: SubAgentExecutionContext;
 }): AsyncGenerator<SubAgentOutput, UIMessage | undefined, undefined> {
-  const { model, modelConfig, supportsTools } = resolveSubAgentModel(requestedModel, context);
+  const { model, modelId, modelConfig, supportsTools } = resolveSubAgentModel(
+    requestedModel,
+    context,
+  );
   const tools = supportsTools ? excludeSubAgentTool(await context.getTools()) : {};
   const subAgentMessages: UIMessage[] = [
     { id: generateId(), role: "user", parts: [{ type: "text", text: task }] },
@@ -426,6 +432,7 @@ async function* streamSubAgentRun({
       toolCallConcurrency: getToolCallConcurrency(modelConfig),
       instructions: buildSubAgentInstructions(context.systemPrompt, supportsTools),
       prepareStep: () => ({ activeTools: toolCatalog.getActiveTools() }),
+      onStepEnd: ({ usage }) => context.onUsage?.(modelId, usage),
     });
 
     let latestMessage: UIMessage | undefined;
