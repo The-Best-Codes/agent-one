@@ -70,7 +70,7 @@ jobs:
       - name: Setup Microsoft Store CLI
         uses: microsoft/microsoft-store-apppublisher@cc9910a8d59f2eb55cbb83df0a3800cf3b5300e0 # v1.4
         with:
-          version: v0.4.4
+          version: v0.4.5
 
       - name: Submit to Microsoft Store
         env:
