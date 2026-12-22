@@ -252,6 +252,19 @@ export function keepCustomValues(
   };
 }
 
+export function keepEditedValues(
+  previous: Record<string, string>,
+  original: Record<string, string> = {},
+  next: Record<string, string>,
+): Record<string, string> {
+  return {
+    ...next,
+    ...Object.fromEntries(
+      Object.entries(previous).filter(([key, value]) => value !== original[key]),
+    ),
+  };
+}
+
 export function getInstalledValues(server: McpServerConfig, templates: ExtensionInstallTemplate[]) {
   const kind = server.type === "stdio" ? "env" : "header";
   const current = server.type === "stdio" ? server.env : server.headers;

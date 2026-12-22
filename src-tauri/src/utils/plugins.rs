@@ -201,11 +201,20 @@ fn stage(source: &Path, dest: &Path) -> Result<Vec<String>, String> {
     let mut archive =
         ZipArchive::new(file).map_err(|error| format!("This file isn't a valid .zip: {error}"))?;
     let unpacked = dest.with_extension("zip");
-    let result = extract(&mut archive, &unpacked)
-        .and_then(|()| find_plugin_root(&unpacked))
-        .and_then(|root| fs::rename(root, dest).map_err(|error| error.to_string()));
+    let result = extract(&mut archive, &unpacked).and_then(|skipped| {
+        let root = find_plugin_root(&unpacked)?;
+        fs::rename(&root, dest).map_err(|error| error.to_string())?;
+        Ok(skipped
+            .iter()
+            .filter_map(|path| {
+                let path = unpacked.join(path);
+                let path = path.strip_prefix(&root).ok()?;
+                Some(path.to_string_lossy().into_owned())
+            })
+            .collect())
+    });
     let _ = fs::remove_dir_all(&unpacked);
-    result.map(|()| Vec::new())
+    result
 }
 
 fn prepare(paths: &PluginPaths, source: &Path) -> Result<PreparedPlugin, String> {
@@ -229,8 +238,9 @@ fn prepare(paths: &PluginPaths, source: &Path) -> Result<PreparedPlugin, String>
 fn commit(paths: &PluginPaths, id: &str) -> Result<InstalledPlugin, String> {
     let staging = staging_dir(paths, id)?;
     let manifest = fs::read(staging.join(MANIFEST_NAME)).map_err(|error| error.to_string())?;
+    let manifest = manifest.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&manifest);
     let manifest: serde_json::Value =
-        serde_json::from_slice(&manifest).map_err(|error| error.to_string())?;
+        serde_json::from_slice(manifest).map_err(|error| error.to_string())?;
     let name = manifest
         .get("name")
         .and_then(|name| name.as_str())

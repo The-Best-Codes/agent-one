@@ -183,15 +183,17 @@ fn bundle_info<R: Runtime, F: Read + Seek>(
 pub(super) fn extract<R: Read + Seek>(
     archive: &mut ZipArchive<R>,
     dest: &Path,
-) -> Result<(), String> {
+) -> Result<Vec<PathBuf>, String> {
     if archive.len() > MAX_ENTRIES {
         return Err("This bundle has too many files.".into());
     }
     fs::create_dir_all(dest).map_err(|error| error.to_string())?;
     let mut total: u64 = 0;
+    let mut skipped = Vec::new();
     for index in 0..archive.len() {
         let mut entry = archive.by_index(index).map_err(|error| error.to_string())?;
         if entry.is_symlink() {
+            skipped.extend(entry.enclosed_name());
             continue;
         }
         let relative = entry
@@ -228,7 +230,7 @@ pub(super) fn extract<R: Read + Seek>(
                 .map_err(|error| error.to_string())?;
         }
     }
-    Ok(())
+    Ok(skipped)
 }
 
 pub(super) fn replace_dir(staging: &Path, dir: &Path) -> Result<(), String> {

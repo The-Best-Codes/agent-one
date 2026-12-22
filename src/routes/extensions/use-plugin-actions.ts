@@ -3,6 +3,7 @@ import { useCallback } from "react";
 
 import { stopMcpServer } from "@/lib/ai/tools/mcp";
 import { setMcpOAuthClient } from "@/lib/ai/tools/mcp/oauth";
+import { keepEditedValues } from "@/lib/extensions/install";
 import { commitPlugin, type PluginPackage, removePluginFiles } from "@/lib/extensions/plugins";
 import { formatCount } from "@/lib/intl";
 import { type McpAuthState, type McpServerLoadState, mcpServersAtom } from "@/lib/jotai/mcp-atoms";
@@ -91,7 +92,15 @@ export function usePluginActions() {
           timeoutMs: existing.timeoutMs,
           requiresApproval: existing.requiresApproval,
           toolApprovalOverrides: existing.toolApprovalOverrides,
-        };
+          ...(existing.type === "stdio" && server.type === "stdio"
+            ? { env: keepEditedValues(existing.env, existing.installValues, server.env) }
+            : {}),
+          ...(existing.type === "http" && server.type === "http" && existing.url === server.url
+            ? {
+                headers: keepEditedValues(existing.headers, existing.installValues, server.headers),
+              }
+            : {}),
+        } as McpServerConfig;
       }),
       ...previous.filter((server) => server.pluginName !== name),
     ]);

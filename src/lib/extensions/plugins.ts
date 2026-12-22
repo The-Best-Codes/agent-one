@@ -378,6 +378,7 @@ export async function commitPlugin({
         timeoutMs: DEFAULT_TIMEOUT_MS,
         requiresApproval: true,
         toolApprovalOverrides: {},
+        installValues: connection.type === "stdio" ? connection.env : connection.headers,
         registryMetadata: {
           displayName: key,
           description: `Part of the ${plugin.displayName} plugin.`,
