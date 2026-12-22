@@ -67,7 +67,9 @@ function ToolRow({ tool }: { tool: BuiltInTool }) {
           </ItemDescription>
         </ItemContent>
         <ItemActions>
-          {tool.approval ? (
+          {tool.control ? (
+            <tool.control id={id} label={tool.label} />
+          ) : tool.approval ? (
             <ToolModeSelect
               id={id}
               toolIds={tool.access}

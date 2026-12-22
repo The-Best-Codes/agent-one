@@ -24,10 +24,7 @@ import { AppUpdates, DebugTools, HelpLinks } from "@/components/settings/help-an
 import { ShortcutList } from "@/components/settings/keyboard-shortcuts";
 import { LongChatsControl } from "@/components/settings/long-chats";
 import { MemoryControl } from "@/components/settings/memory";
-import {
-  AutoModeModelControl,
-  FileAnalysisModelsControl,
-} from "@/components/settings/model-controls";
+import { AutoModeModelControl } from "@/components/settings/model-controls";
 import { NotificationSettingsButton } from "@/components/settings/permissions";
 import { Providers, ProvidersIntro } from "@/components/settings/providers/provider-cards";
 import { TtsProviders } from "@/components/settings/providers/tts-providers";
@@ -387,6 +384,12 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             keywords: ["tool", "built-in", ...tool.keywords],
           })),
           {
+            id: "tool-analyze-files",
+            label: SETTINGS.FILE_ANALYSIS_MODELS.label ?? "",
+            description: SETTINGS.FILE_ANALYSIS_MODELS.description,
+            keywords: SETTINGS.FILE_ANALYSIS_MODELS.keywords,
+          },
+          {
             id: "tool-computer-use",
             label: "Computer use permissions",
             description: "Allow Accessibility and Screen Recording so AgentOne can use other apps.",
@@ -432,23 +435,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             control: AutoModeModelControl,
           },
           { id: "auto-mode-rules", key: "AUTO_MODE_RULES" },
-        ],
-      },
-      {
-        id: "attachments",
-        title: "Attachments",
-        description:
-          "When AgentOne can't read a file itself, like an image or a PDF, it can ask another model to analyze it.",
-        keywords: ["attachments", "files", "images", "pdf", "upload"],
-        items: [
-          { id: "file-analysis-enabled", key: "FILE_ANALYSIS_ENABLED", description: "" },
-          {
-            id: "file-analysis-models",
-            key: "FILE_ANALYSIS_MODELS",
-            layout: "stacked",
-            visible: settingAtoms.FILE_ANALYSIS_ENABLED,
-            control: FileAnalysisModelsControl,
-          },
         ],
       },
     ],

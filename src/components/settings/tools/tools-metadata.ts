@@ -1,4 +1,8 @@
+import type { ComponentType } from "react";
+
 import type { ToolId } from "@/lib/settings/types";
+
+import { FileAnalysisControl } from "./file-analysis-control";
 
 export const TOOL_SETS = {
   memory: ["memory"],
@@ -24,16 +28,26 @@ export const TOOL_SETS = {
   browserActions: ["browserAct"],
 } satisfies Record<string, ToolId[]>;
 
-export interface BuiltInTool {
+interface BuiltInToolBase {
   id: string;
   label: string;
   description: string;
   keywords: string[];
+  page?: { label: string; to: string };
+}
+
+interface ToolWithAccess extends BuiltInToolBase {
   access: ToolId[];
   approval?: ToolId[];
   disableWarning?: string;
-  page?: { label: string; to: string };
+  control?: never;
 }
+
+interface ToolWithControl extends BuiltInToolBase {
+  control: ComponentType<{ id: string; label: string }>;
+}
+
+export type BuiltInTool = ToolWithAccess | ToolWithControl;
 
 export interface BuiltInToolGroup {
   title: string;
@@ -86,6 +100,14 @@ export const BUILT_IN_TOOL_GROUPS: BuiltInToolGroup[] = [
         disableWarning:
           "AgentOne won't be able to create or edit files, so it can only suggest changes for you to make.",
         approval: TOOL_SETS.changeFiles,
+      },
+      {
+        id: "analyze-files",
+        label: "Analyze files",
+        description:
+          "Ask another model about files AgentOne can't read itself, like an image or a PDF.",
+        keywords: ["attachments", "images", "video", "audio", "pdf", "vision", "upload"],
+        control: FileAnalysisControl,
       },
     ],
   },
