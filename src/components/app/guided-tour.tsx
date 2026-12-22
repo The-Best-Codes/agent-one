@@ -76,7 +76,12 @@ const TOUR_STEPS: TourStep[] = [
       'Ask it to do something on a schedule, like "Summarize the news every morning."',
       <>
         Have a question? Check out the{" "}
-        <a href={AGENT_ONE_DOCS_URL} target="_blank" rel="noopener noreferrer">
+        <a
+          href={AGENT_ONE_DOCS_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-link"
+        >
           documentation
         </a>
         .

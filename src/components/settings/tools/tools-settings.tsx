@@ -51,17 +51,7 @@ function ToolRow({ tool }: { tool: BuiltInTool }) {
             {tool.page ? (
               <>
                 {" "}
-                {/* Wrapped so Item's blue link hover doesn't apply; matches links elsewhere. */}
-                <span>
-                  Manage them on the{" "}
-                  <Link
-                    to={tool.page.to}
-                    className="hover:text-foreground underline underline-offset-3"
-                  >
-                    {tool.page.label}
-                  </Link>{" "}
-                  page.
-                </span>
+                Manage them on the <Link to={tool.page.to}>{tool.page.label}</Link> page.
               </>
             ) : null}
           </ItemDescription>

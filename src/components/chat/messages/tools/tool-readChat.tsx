@@ -41,7 +41,7 @@ const ReadChatApprovalTarget = ({ chatId }: { chatId?: string }) => {
   return (
     <span className="flex max-w-2xl min-w-0 gap-1">
       <span className="shrink-0">AgentOne wants to read</span>
-      <Link to={`/chat/${chatId}`} className="truncate hover:underline">
+      <Link to={`/chat/${chatId}`} className="inline-link truncate">
         {loadChatMetadata(chatId).title}
       </Link>
     </span>
@@ -134,7 +134,7 @@ export const MessagePartToolReadChat = ({ part }: { part: ToolUIPart }) => {
             {output?.isCurrent ? (
               "this chat"
             ) : chatId ? (
-              <Link to={`/chat/${chatId}`} className="hover:underline">
+              <Link to={`/chat/${chatId}`} className="inline-link">
                 {title}
               </Link>
             ) : (

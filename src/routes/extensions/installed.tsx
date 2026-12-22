@@ -332,7 +332,7 @@ export default function InstalledRoute() {
                         className="group/link focus-visible:ring-ring/50 flex w-fit max-w-full items-center gap-2 rounded-sm outline-none focus-visible:ring-3"
                       >
                         {row.iconUrl ? <ExtensionIcon name={row.name} src={row.iconUrl} /> : null}
-                        <span className="truncate text-lg group-hover/link:underline">
+                        <span className="group-hover/link:text-link truncate text-lg group-hover/link:underline">
                           {row.name}
                         </span>
                       </button>
@@ -392,7 +392,7 @@ export default function InstalledRoute() {
                         <span aria-hidden>·</span>
                         <button
                           type="button"
-                          className="hover:text-foreground focus-visible:ring-ring/50 rounded-sm underline underline-offset-4 outline-none focus-visible:ring-3"
+                          className="inline-link focus-visible:ring-ring/50 rounded-sm outline-none focus-visible:ring-3"
                           onClick={() => void mcpLogin(server.id, server.url, server.name)}
                         >
                           Sign in

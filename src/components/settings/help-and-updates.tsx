@@ -206,12 +206,7 @@ export function AppUpdates() {
 
 function ExternalLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="text-foreground underline underline-offset-4"
-    >
+    <a href={href} target="_blank" rel="noopener noreferrer" className="inline-link">
       {children}
     </a>
   );
