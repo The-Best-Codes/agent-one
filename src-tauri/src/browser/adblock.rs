@@ -1,6 +1,5 @@
 use adblock::lists::{FilterSet, ParseOptions};
 use serde::Serialize;
-use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, RwLock};
@@ -214,6 +213,7 @@ fn rule_lists(
     allowed_sites: &BTreeSet<String>,
 ) -> Result<Vec<(String, String)>, String> {
     use adblock::content_blocking::{CbRule, CbType};
+    use sha2::{Digest, Sha256};
 
     let (rules, _) = filter_set(lists, true)
         .into_content_blocking()
