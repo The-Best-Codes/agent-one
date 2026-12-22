@@ -1,5 +1,5 @@
 "use client";
-import { defaultRangeExtractor, type VirtualItem, useVirtualizer } from "@tanstack/react-virtual";
+import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
 import {
   forwardRef,
   type Key,
@@ -65,6 +65,7 @@ export const AutoScrollContainer = forwardRef<AutoScrollHandle, AutoScrollContai
     const isOverflowing = useOverflow(parentRef);
     const [showButton, setShowButton] = useState(false);
     const atBottomRef = useRef(true);
+    const widthRef = useRef<number | null>(null);
     const showButtonTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const isVirtualized = items != null && items.length > 0;
 
@@ -93,27 +94,11 @@ export const AutoScrollContainer = forwardRef<AutoScrollHandle, AutoScrollContai
           : undefined,
     });
 
-    useLayoutEffect(() => {
-      if (!isVirtualized) return;
-
-      virtualizer.shouldAdjustScrollPositionOnItemSizeChange = (
-        item: VirtualItem,
-        _delta,
-        instance,
-      ) => {
-        const scrollOffset = instance.scrollOffset ?? 0;
-
-        return item.end <= scrollOffset && instance.scrollDirection !== "backward";
-      };
-
-      return () => {
-        virtualizer.shouldAdjustScrollPositionOnItemSizeChange = undefined;
-      };
-    }, [isVirtualized, virtualizer]);
-
     const handleScroll = useCallback(() => {
       const container = parentRef.current;
       if (!container) return;
+      // Browsers can fire a scroll event for a width change before the resize observer runs
+      if (widthRef.current !== null && container.clientWidth !== widthRef.current) return;
 
       const { scrollTop, scrollHeight, clientHeight } = container;
       const distanceFromBottom = scrollHeight - scrollTop - clientHeight;
@@ -206,19 +191,17 @@ export const AutoScrollContainer = forwardRef<AutoScrollHandle, AutoScrollContai
       const container = parentRef.current;
       if (!container) return;
 
-      let width = container.clientWidth;
       const observer = new ResizeObserver(() => {
-        if (container.clientWidth === width) return;
-        width = container.clientWidth;
-        if (isVirtualized) virtualizer.measure();
+        widthRef.current = container.clientWidth;
         if (atBottomRef.current) scrollToBottom("instant");
+        handleScroll();
       });
       observer.observe(container);
 
       return () => {
         observer.disconnect();
       };
-    }, [isVirtualized, virtualizer, scrollToBottom]);
+    }, [scrollToBottom, handleScroll]);
 
     const handleScrollButtonClick = () => {
       if (isVirtualized) {
