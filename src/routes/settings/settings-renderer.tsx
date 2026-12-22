@@ -8,14 +8,7 @@ import {
   SliderLabel,
 } from "@/components/settings/setting-controls";
 import { SettingsTarget } from "@/components/settings/settings-target";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { SETTINGS, type SettingDefinition } from "@/lib/settings/definitions";
 import { cn } from "@/lib/utils";
 
@@ -73,9 +66,7 @@ function SettingsItemView({ item }: { item: SettingsItem }) {
         {item.control ? (
           <item.control />
         ) : (
-          item.key && (
-            <SettingControl settingKey={item.key} id={controlId} disabledAtom={item.disabled} />
-          )
+          item.key && <SettingControl settingKey={item.key} id={controlId} />
         )}
       </SettingsRow>
     </SettingsTarget>
@@ -101,11 +92,6 @@ function SettingsCardView({ card, anchorId }: { card: SettingsCard; anchorId: st
         <CardHeader>
           <CardTitle>{card.title}</CardTitle>
           {card.description && <CardDescription>{card.description}</CardDescription>}
-          {card.resetKey && (
-            <CardAction>
-              <ResetButton settingKey={card.resetKey} />
-            </CardAction>
-          )}
         </CardHeader>
       )}
       <CardContent className={cn("flex flex-col", card.render ? "gap-4" : "gap-6")}>

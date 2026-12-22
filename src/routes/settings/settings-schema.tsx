@@ -96,7 +96,6 @@ export interface SettingsItem {
   control?: ComponentType;
   render?: ComponentType;
   visible?: Atom<boolean>;
-  disabled?: Atom<boolean>;
   searchEntries?: SettingsSearchEntry[];
 }
 
@@ -108,7 +107,6 @@ export interface SettingsCard {
   searchDescription?: string;
   size?: "default" | "sm";
   plain?: boolean;
-  resetKey?: SettingKey;
   visible?: Atom<boolean>;
   items?: SettingsItem[];
   render?: ComponentType;
@@ -559,6 +557,13 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             id: "regenerate-on-save",
             key: "REGENERATE_ON_SAVE",
             label: "Regenerate Reply After Editing a Message",
+          },
+          {
+            id: "activate-shortcuts-in-input-fields",
+            key: "KEYBOARD_SHORTCUTS_ENABLED_IN_INPUTS",
+            label: "Allow Keyboard Shortcuts in Input Fields",
+            description:
+              "Let shortcuts work while you're typing. You can change this for individual shortcuts in Keyboard Shortcuts.",
           },
           {
             id: "generation-method",

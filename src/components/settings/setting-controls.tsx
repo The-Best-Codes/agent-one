@@ -1,6 +1,6 @@
 import { IconRestore } from "@tabler/icons-react";
 import { deepEqual } from "fast-equals";
-import { type Atom, atom, useAtom, useAtomValue } from "jotai";
+import { useAtom } from "jotai";
 import { RESET } from "jotai/utils";
 import { type ComponentProps, type ReactNode, useState } from "react";
 
@@ -110,8 +110,6 @@ export function SettingsRow({
   );
 }
 
-const neverAtom = atom(false);
-
 export function SliderLabel({ settingKey, label }: { settingKey: SettingKey; label?: string }) {
   const [value] = useSetting(settingKey);
   const definition = SETTINGS[settingKey];
@@ -175,22 +173,18 @@ export function NumberInput({
 interface SettingControlProps {
   settingKey: SettingKey;
   id: string;
-  disabledAtom?: Atom<boolean>;
 }
 
-export function SettingControl({ settingKey, id, disabledAtom = neverAtom }: SettingControlProps) {
+export function SettingControl({ settingKey, id }: SettingControlProps) {
   const [value, setValue] = useSetting(settingKey);
-  const disabled = useAtomValue(disabledAtom);
   const definition = SETTINGS[settingKey];
 
   switch (definition.control) {
     case "switch":
-      return (
-        <Switch id={id} checked={value as boolean} onCheckedChange={setValue} disabled={disabled} />
-      );
+      return <Switch id={id} checked={value as boolean} onCheckedChange={setValue} />;
     case "select":
       return (
-        <Select value={value as string} onValueChange={setValue} disabled={disabled}>
+        <Select value={value as string} onValueChange={setValue}>
           <SelectTrigger id={id} className="w-full md:w-fit md:max-w-96">
             <SelectValue />
           </SelectTrigger>
@@ -214,7 +208,6 @@ export function SettingControl({ settingKey, id, disabledAtom = neverAtom }: Set
           min={definition.min}
           max={definition.max}
           integer
-          disabled={disabled}
           className="w-full md:w-32"
         />
       );
@@ -227,7 +220,6 @@ export function SettingControl({ settingKey, id, disabledAtom = neverAtom }: Set
           min={definition.min}
           max={definition.max}
           step={definition.step}
-          disabled={disabled}
           aria-label={definition.label}
         />
       );
@@ -243,7 +235,6 @@ export function SettingControl({ settingKey, id, disabledAtom = neverAtom }: Set
             value={text}
             onChange={(event) => updateText(event.target.value)}
             placeholder={definition.placeholder}
-            disabled={disabled}
           />
         );
       }
@@ -255,7 +246,6 @@ export function SettingControl({ settingKey, id, disabledAtom = neverAtom }: Set
             value={text}
             onChange={(event) => updateText(event.target.value)}
             placeholder={definition.placeholder}
-            disabled={disabled}
             className="field-sizing-fixed max-h-96 min-h-15 resize-y"
           />
           {definition.maxLength && (

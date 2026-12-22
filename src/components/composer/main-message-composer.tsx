@@ -703,10 +703,7 @@ export const MainMessageComposer = ({
         onDragLeave={handleDragLeave}
         onDragOver={handleDragOver}
         onDrop={handleDrop}
-        className={cn(
-          "bg-secondary border-input focus-within:border-ring focus-within:ring-ring/50 relative flex w-full flex-col pt-2",
-          "rounded-none border-0 border-t @lg/chat:rounded-md @lg/chat:border @lg/chat:focus-within:ring-[3px]",
-        )}
+        className="bg-secondary border-input focus-within:border-ring focus-within:ring-ring/50 relative flex w-full flex-col rounded-none border-0 border-t pt-2 @lg/chat:rounded-md @lg/chat:border @lg/chat:focus-within:ring-[3px]"
       >
         {(isDraggingFiles || isDraggingChat) && (
           <div className="border-primary bg-background/80 absolute inset-0 z-20 flex items-center justify-center rounded-none border-2 border-dashed backdrop-blur-sm @lg/chat:rounded-md">

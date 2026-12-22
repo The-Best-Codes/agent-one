@@ -61,7 +61,7 @@ export function getBuiltInProviderModels(providerId: string, modelDirectoryData:
 export function mergeDiscoveredModels(
   existingModels: ProviderModelMetadata[],
   discoveredModels: ProviderModelMetadata[],
-  excludedIds: ReadonlySet<string> = new Set(),
+  excludedIds: ReadonlySet<string>,
 ) {
   const existingById = new Map(existingModels.map((model) => [model.id, model]));
   const merged = discoveredModels

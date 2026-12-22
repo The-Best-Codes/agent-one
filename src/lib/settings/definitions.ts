@@ -497,13 +497,7 @@ export const SETTINGS = {
     maxLength: 2000,
     multiline: true,
   }),
-  MEMORY: data<string[]>({
-    keywords: ["remember", "facts", "personalization", "preferences", "context"],
-    label: "Memory",
-    description:
-      "Save the things you want AgentOne to remember about you across chats, like your preferences, goals, or ongoing projects.",
-    default: [],
-  }),
+  MEMORY: data<string[]>({ default: [] }),
   KEYBOARD_SHORTCUTS_ENABLED_IN_INPUTS: toggle({
     keywords: ["hotkeys", "keyboard shortcuts", "keybindings", "typing", "text field"],
     ai: "write",

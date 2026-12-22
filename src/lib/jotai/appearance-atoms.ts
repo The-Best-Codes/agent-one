@@ -47,8 +47,7 @@ const sourceAtoms: SourceAtoms = {
 
 const APPEARANCE_KEYS = Object.keys(sourceAtoms) as AppearanceKey[];
 
-/** Non-null while the appearance customizer is open. Its draft overrides the saved settings. */
-export const appearanceCustomizerAtom = atom<AppearanceCustomizerState | null>(null);
+const appearanceCustomizerAtom = atom<AppearanceCustomizerState | null>(null);
 
 export const isCustomizingAppearanceAtom = atom((get) => get(appearanceCustomizerAtom) !== null);
 
@@ -80,7 +79,6 @@ function createAppearanceAtom<K extends AppearanceKey>(key: K) {
   );
 }
 
-/** What the app shows right now: the customizer's draft while it's open, otherwise the saved settings. */
 export const appearanceAtoms = {
   THEME: createAppearanceAtom("THEME"),
   COLOR_THEME: createAppearanceAtom("COLOR_THEME"),
@@ -103,7 +101,6 @@ export const startAppearanceCustomizerAtom = atom(null, (_get, set, returnTo?: s
   set(appearanceCustomizerAtom, { draft: {}, returnTo });
 });
 
-/** Closes the customizer, saving the draft when `save` is true. Returns where the customizer was opened from. */
 export const finishAppearanceCustomizerAtom = atom(null, (get, set, save: boolean) => {
   const state = get(appearanceCustomizerAtom);
   if (!state) return null;
@@ -151,7 +148,6 @@ function getAppearanceDefault<K extends AppearanceKey>(
   } as AppearanceValues[K];
 }
 
-/** True when every given key already shows its default. Custom backgrounds and fonts don't count. */
 export const isAppearanceDefaultAtom = (keys: readonly AppearanceKey[]) =>
   atom((get) =>
     keys.every((key) => {
@@ -160,7 +156,6 @@ export const isAppearanceDefaultAtom = (keys: readonly AppearanceKey[]) =>
     }),
   );
 
-/** Puts the given keys back to their defaults, keeping custom backgrounds and fonts in their lists. */
 export const resetAppearanceAtom = atom(null, (get, set, keys: readonly AppearanceKey[]) => {
   for (const key of keys) {
     const valueAtom = appearanceAtoms[key] as WritableAtom<
@@ -176,10 +171,6 @@ export const resetAllAppearanceAtom = atom(null, (_get, set) => {
   set(resetAppearanceAtom, APPEARANCE_KEYS);
 });
 
-/**
- * Adding or removing a custom background changes the saved list right away, even while previewing,
- * so a Cancel never leaves an image file behind that no setting points to.
- */
 export const updateChatBackgroundLibraryAtom = atom(
   null,
   (get, set, update: (prev: ChatBackgroundSettings) => ChatBackgroundSettings) => {
@@ -196,7 +187,6 @@ export const updateChatBackgroundLibraryAtom = atom(
   },
 );
 
-/** Like the background list, removing a custom font applies right away. */
 export const removeCustomFontAtom = atom(null, (get, set, fontId: string) => {
   const fonts = get(customFontsAtom);
   set(

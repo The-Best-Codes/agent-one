@@ -222,7 +222,7 @@ export function getDefaultTtsModel(provider: TtsProviderId): string {
   return TTS_PROVIDER_OPTIONS.find((option) => option.id === provider)?.models[0] ?? "";
 }
 
-export function getSelectedTtsModel(settings: TtsSettings): string {
+function getSelectedTtsModel(settings: TtsSettings): string {
   switch (settings.provider) {
     case "openai":
       return settings.openai.model;

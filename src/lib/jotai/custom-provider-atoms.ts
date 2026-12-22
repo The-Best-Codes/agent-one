@@ -26,17 +26,6 @@ export const customProvidersAtom = atomWithStorage<CustomProvider[]>(STORAGE_KEY
   getOnInit: true,
 });
 
-export const customProviderIdsAtom = atom((get) =>
-  get(customProvidersAtom).map((provider) => provider.id),
-);
-
-export const customProviderSearchItemsAtom = atom((get) =>
-  get(customProvidersAtom).map((provider) => ({
-    id: provider.id,
-    name: provider.name,
-  })),
-);
-
 export const addCustomProviderAtom = atom(null, (get, set, provider: NewCustomProviderData) => {
   const existing = get(customProvidersAtom);
   const newProvider: CustomProvider = {

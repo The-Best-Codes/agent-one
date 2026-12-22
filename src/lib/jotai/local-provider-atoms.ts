@@ -108,17 +108,6 @@ export const normalizedLocalProvidersAtom = atom((get) => {
   ];
 });
 
-export const localProviderIdsAtom = atom((get) =>
-  get(normalizedLocalProvidersAtom).map((p) => p.id),
-);
-
-export const localProviderSearchItemsAtom = atom((get) =>
-  get(normalizedLocalProvidersAtom).map((provider) => ({
-    id: provider.id,
-    name: provider.name,
-  })),
-);
-
 export const hasEnabledLocalProviderAtom = atom((get) =>
   get(normalizedLocalProvidersAtom).some((provider) => provider.enabled),
 );

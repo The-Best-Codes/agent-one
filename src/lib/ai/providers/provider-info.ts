@@ -3,7 +3,7 @@ import { IconKey, IconToggleRight, IconWorld, type Icon } from "@tabler/icons-re
 import type { ModelListData } from "@/lib/ai/models/model-list";
 import { formatCount } from "@/lib/intl";
 
-export interface ProviderGuideStep {
+interface ProviderGuideStep {
   icon: Icon;
   text: string;
 }
@@ -13,7 +13,7 @@ export interface ProviderGuide {
   link?: { url: string; label: string };
 }
 
-export interface DirectoryProviderInfo {
+interface DirectoryProviderInfo {
   website?: string;
   apiBaseUrl?: string;
   npmPackage?: string;

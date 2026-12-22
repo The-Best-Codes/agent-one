@@ -49,7 +49,7 @@ interface ToolWithControl extends BuiltInToolBase {
 
 export type BuiltInTool = ToolWithAccess | ToolWithControl;
 
-export interface BuiltInToolGroup {
+interface BuiltInToolGroup {
   title: string;
   tools: BuiltInTool[];
 }

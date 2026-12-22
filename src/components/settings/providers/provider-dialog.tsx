@@ -130,34 +130,32 @@ function ProviderApiFields({
         </Field>
       ) : null}
 
-      {state.usesApiKey ? (
-        <Field>
-          <FieldLabel htmlFor={`api-key-${fieldId}`}>API Key</FieldLabel>
-          {isSetup ? (
-            <SecretInput
-              id={`api-key-${fieldId}`}
-              value={setupApiKey || apiKey}
-              onChange={onSetupApiKeyChange}
-              placeholder={`Enter your ${state.name} API key`}
-            />
-          ) : (
-            <SecretInput
-              id={`api-key-${fieldId}`}
-              value={apiKey}
-              onChange={(nextApiKey) => void setApiKey(state, nextApiKey)}
-              placeholder={`Enter your ${state.name} API key`}
-              showSaveCancel
-            />
-          )}
-          {state.hasEnvKey ? (
-            <FieldDescription>
-              Using the key from an environment variable. Enter one here to override it.
-            </FieldDescription>
-          ) : state.kind !== "built-in" ? (
-            <FieldDescription>Leave this empty if the provider does not need one.</FieldDescription>
-          ) : null}
-        </Field>
-      ) : null}
+      <Field>
+        <FieldLabel htmlFor={`api-key-${fieldId}`}>API Key</FieldLabel>
+        {isSetup ? (
+          <SecretInput
+            id={`api-key-${fieldId}`}
+            value={setupApiKey || apiKey}
+            onChange={onSetupApiKeyChange}
+            placeholder={`Enter your ${state.name} API key`}
+          />
+        ) : (
+          <SecretInput
+            id={`api-key-${fieldId}`}
+            value={apiKey}
+            onChange={(nextApiKey) => void setApiKey(state, nextApiKey)}
+            placeholder={`Enter your ${state.name} API key`}
+            showSaveCancel
+          />
+        )}
+        {state.hasEnvKey ? (
+          <FieldDescription>
+            Using the key from an environment variable. Enter one here to override it.
+          </FieldDescription>
+        ) : state.kind !== "built-in" ? (
+          <FieldDescription>Leave this empty if the provider does not need one.</FieldDescription>
+        ) : null}
+      </Field>
     </FieldGroup>
   );
 }

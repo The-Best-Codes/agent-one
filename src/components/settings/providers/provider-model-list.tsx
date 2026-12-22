@@ -71,12 +71,10 @@ interface ProviderModelListProps {
   builtInModels?: ProviderModelMetadata[];
   providerId?: string;
   baseUrl?: string;
-  apiKey?: string;
-  headers?: Record<string, string>;
-  autoFetchOnMount?: boolean;
-  addButtonLabel?: string;
-  emptyTitle?: string;
-  emptyDescription?: string;
+  apiKey: string;
+  headers: Record<string, string>;
+  autoFetchOnMount: boolean;
+  emptyDescription: string;
   onChange: (models: ProviderModelMetadata[]) => void;
 }
 
@@ -650,18 +648,12 @@ export function ProviderModelList({
   builtInModels = [],
   providerId,
   baseUrl,
-  apiKey = "",
-  headers = {},
-  autoFetchOnMount = false,
-  addButtonLabel,
-  emptyTitle,
+  apiKey,
+  headers,
+  autoFetchOnMount,
   emptyDescription,
   onChange,
 }: ProviderModelListProps) {
-  const resolvedAddButtonLabel = addButtonLabel ?? "Add Model";
-  const resolvedEmptyTitle = emptyTitle ?? "No models configured";
-  const resolvedEmptyDescription =
-    emptyDescription ?? "Add a model to make it available in the model picker.";
   const [isAdding, setIsAdding] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [fetchState, setFetchState] = useState<"idle" | "fetching" | "success" | "error">("idle");
@@ -829,7 +821,7 @@ export function ProviderModelList({
       }}
     >
       <IconPlus data-icon="inline-start" />
-      {resolvedAddButtonLabel}
+      Add Model
     </Button>
   );
 
@@ -851,8 +843,8 @@ export function ProviderModelList({
             <EmptyMedia variant="icon">
               <IconRobot />
             </EmptyMedia>
-            <EmptyTitle>{resolvedEmptyTitle}</EmptyTitle>
-            <EmptyDescription>{resolvedEmptyDescription}</EmptyDescription>
+            <EmptyTitle>No models configured</EmptyTitle>
+            <EmptyDescription>{emptyDescription}</EmptyDescription>
           </EmptyHeader>
           <EmptyContent className="flex-row justify-center">
             {findModelsButton}

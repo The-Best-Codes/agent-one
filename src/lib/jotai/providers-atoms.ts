@@ -56,7 +56,7 @@ export interface ProviderRef {
   id: string;
 }
 
-export interface ProviderEntry extends ProviderRef {
+interface ProviderEntry extends ProviderRef {
   name: string;
 }
 
@@ -69,12 +69,11 @@ export interface ProviderState extends ProviderEntry {
   headers: Record<string, string>;
   models: ProviderModelMetadata[];
   builtInModels: ProviderModelMetadata[];
-  usesApiKey: boolean;
   hasEnvKey: boolean;
   guide?: ProviderGuide;
 }
 
-export interface ProviderUpdates {
+interface ProviderUpdates {
   name?: string;
   baseUrl?: string;
   enabled?: boolean;
@@ -96,7 +95,7 @@ const BUILT_IN_PROVIDER_ENTRIES: ProviderEntry[] = PROVIDER_REGISTRY.filter(
   (provider) => provider.id !== "agent-one",
 ).map((provider) => ({ kind: "built-in", id: provider.id, name: provider.label }));
 
-export const providerEntriesAtom = atom<ProviderEntry[]>((get) => [
+const providerEntriesAtom = atom<ProviderEntry[]>((get) => [
   ...BUILT_IN_PROVIDER_ENTRIES,
   ...get(normalizedLocalProvidersAtom).map((provider): ProviderEntry => ({
     kind: "self-hosted",
@@ -155,7 +154,6 @@ const providerStateAtomFamily = atomFamily((key: string) =>
         headers: config.headers,
         models: config.models,
         builtInModels: get(builtInModelsAtomFamily(id)),
-        usesApiKey: true,
         hasEnvKey: hasEnvKey(id as ProviderId),
         guide: getBuiltInProviderGuide(definition.label, info),
       };
@@ -180,7 +178,6 @@ const providerStateAtomFamily = atomFamily((key: string) =>
       headers: provider.headers,
       models: provider.models,
       builtInModels: EMPTY_MODELS,
-      usesApiKey: true,
       hasEnvKey: false,
     };
   }),

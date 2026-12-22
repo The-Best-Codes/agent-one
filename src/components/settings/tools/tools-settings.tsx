@@ -110,7 +110,6 @@ export function ToolsSettings() {
   const [tab, setTab] = useState("tools");
   const [seenTarget, setSeenTarget] = useState(location.key);
 
-  // Search results for a tool row should land on the Tools tab even if Limits is open.
   if (seenTarget !== location.key) {
     setSeenTarget(location.key);
     if (location.hash.startsWith("#setting-tool-")) setTab("tools");
@@ -136,7 +135,6 @@ export function ToolsSettings() {
             Limits
           </TabsTrigger>
         </TabsList>
-        {/* Kept mounted so settings search can find tool rows while Limits is open. */}
         <TabsContent
           value="tools"
           forceMount

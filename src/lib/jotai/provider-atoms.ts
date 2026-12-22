@@ -15,7 +15,7 @@ import { SETTING_PREFIX } from "./settings-atoms";
 
 export type { ProviderId } from "@/lib/ai/providers/registry";
 
-export interface ProviderConfig {
+interface ProviderConfig {
   enabled: boolean;
   headers: Record<string, string>;
   models: ProviderModelMetadata[];
