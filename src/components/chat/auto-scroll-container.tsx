@@ -97,7 +97,6 @@ export const AutoScrollContainer = forwardRef<AutoScrollHandle, AutoScrollContai
     const handleScroll = useCallback(() => {
       const container = parentRef.current;
       if (!container) return;
-      // Browsers can fire a scroll event for a width change before the resize observer runs
       if (widthRef.current !== null && container.clientWidth !== widthRef.current) return;
 
       const { scrollTop, scrollHeight, clientHeight } = container;
