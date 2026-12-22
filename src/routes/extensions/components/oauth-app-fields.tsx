@@ -55,7 +55,7 @@ export function OAuthAppFields({
             </span>
           </span>
         </AccordionTrigger>
-        <AccordionContent className="h-auto px-1 pb-3">
+        <AccordionContent className="px-1 pb-3">
           <FieldGroup className="gap-4">
             <FieldDescription className="mb-0!">
               Use http://127.0.0.1/callback as the redirect address. AgentOne uses a different port
