@@ -7,6 +7,9 @@ pub mod cron;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub mod mcpb;
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+pub mod plugins;
+
 pub mod device;
 pub mod notification_settings;
 pub mod project_files;

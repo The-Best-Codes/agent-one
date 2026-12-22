@@ -59,16 +59,19 @@ class TauriStdioMCPTransport implements MCPTransport {
   private readBuffer = "";
   private command: string;
   private env: Record<string, string>;
+  private cwd?: string;
 
-  constructor(command: string, env: Record<string, string>) {
+  constructor(command: string, env: Record<string, string>, cwd?: string) {
     this.command = command;
     this.env = env;
+    this.cwd = cwd;
   }
 
   async start(): Promise<void> {
     try {
       const { handle, result } = spawnCommand(this.command, {
         env: this.env,
+        cwd: this.cwd,
         onStdout: (data) => {
           this.readBuffer += data;
           if (data.includes("\n")) this.processReadBuffer();
@@ -143,11 +146,18 @@ class TauriHttpMCPTransport implements MCPTransport {
   private readonly abortController = new AbortController();
   private serverId: string;
   private token: string | null = null;
+  private followRedirects: boolean;
 
-  constructor(url: string, headers: Record<string, string> | undefined, serverId: string) {
+  constructor(
+    url: string,
+    headers: Record<string, string> | undefined,
+    serverId: string,
+    followRedirects: boolean,
+  ) {
     this.url = url;
     this.headers = headers || {};
     this.serverId = serverId;
+    this.followRedirects = followRedirects;
   }
 
   async start(): Promise<void> {
@@ -239,6 +249,7 @@ class TauriHttpMCPTransport implements MCPTransport {
       headers: requestHeaders,
       body: JSON.stringify(message),
       signal: this.abortController.signal,
+      ...(this.followRedirects ? {} : { maxRedirections: 0 }),
     });
 
     const newSessionId = response.headers.get("mcp-session-id");
@@ -358,6 +369,7 @@ class TauriHttpMCPTransport implements MCPTransport {
             ...this.headers,
           },
           signal: AbortSignal.timeout(HTTP_SESSION_CLOSE_TIMEOUT_MS),
+          ...(this.followRedirects ? {} : { maxRedirections: 0 }),
         });
         logger.verbose(`HTTP MCP Session closed: ${this.sessionId}`);
       } catch (error) {
@@ -375,6 +387,7 @@ function getConfigHash(server: McpServerConfig): string {
       type: "stdio",
       command: server.command,
       env: server.env,
+      cwd: server.cwd,
     });
   } else {
     return JSON.stringify({
@@ -387,9 +400,14 @@ function getConfigHash(server: McpServerConfig): string {
 
 function createTransport(server: McpServerConfig): MCPTransport {
   if (server.type === "stdio") {
-    return new TauriStdioMCPTransport(server.command, server.env);
+    return new TauriStdioMCPTransport(server.command, server.env, server.cwd);
   } else {
-    return new TauriHttpMCPTransport(server.url, server.headers, server.id);
+    return new TauriHttpMCPTransport(
+      server.url,
+      server.headers,
+      server.id,
+      server.pluginName === undefined || Object.keys(server.headers).length === 0,
+    );
   }
 }
 

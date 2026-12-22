@@ -145,6 +145,10 @@ function quoteArgument(segments: Segment[], shell: CommandShell): string {
   return `"${toTemplate(segments, (literal) => literal.replace(/(\\+)$/, "$1$1"))}"`;
 }
 
+export function quoteCommand(parts: string[], shell: CommandShell): string {
+  return parts.map((part) => quoteArgument([{ literal: part }], shell)).join(" ");
+}
+
 function isMultiplePath(config: z.infer<typeof userConfigSchema>): boolean {
   return Boolean(config.multiple) && (config.type === "directory" || config.type === "file");
 }

@@ -10,8 +10,8 @@ use zip::ZipArchive;
 
 const MANIFEST_NAME: &str = "manifest.json";
 const MAX_MANIFEST_BYTES: u64 = 1024 * 1024;
-const MAX_ENTRIES: usize = 200_000;
-const MAX_UNPACKED_BYTES: u64 = 4 * 1024 * 1024 * 1024;
+pub(super) const MAX_ENTRIES: usize = 200_000;
+pub(super) const MAX_UNPACKED_BYTES: u64 = 4 * 1024 * 1024 * 1024;
 const MAX_SLUG_LEN: usize = 64;
 const HASH_LEN: usize = 8;
 const ID_PREFIX: &str = "mcpb:";
@@ -62,7 +62,7 @@ pub fn queue_opened<R: Runtime>(app: &AppHandle<R>, paths: impl IntoIterator<Ite
     let _ = app.emit(OPENED_EVENT, ());
 }
 
-fn slug_from_name(name: &str) -> String {
+pub(super) fn slug_from_name(name: &str) -> String {
     let slug: String = name
         .trim()
         .to_lowercase()
@@ -180,7 +180,10 @@ fn bundle_info<R: Runtime, F: Read + Seek>(
     })
 }
 
-fn extract<R: Read + Seek>(archive: &mut ZipArchive<R>, dest: &Path) -> Result<(), String> {
+pub(super) fn extract<R: Read + Seek>(
+    archive: &mut ZipArchive<R>,
+    dest: &Path,
+) -> Result<(), String> {
     if archive.len() > MAX_ENTRIES {
         return Err("This bundle has too many files.".into());
     }
@@ -228,6 +231,26 @@ fn extract<R: Read + Seek>(archive: &mut ZipArchive<R>, dest: &Path) -> Result<(
     Ok(())
 }
 
+pub(super) fn replace_dir(staging: &Path, dir: &Path) -> Result<(), String> {
+    let old = dir.with_file_name(format!(".old-{}", uuid::Uuid::new_v4()));
+    let replaced = dir.exists();
+    if replaced && let Err(error) = fs::rename(dir, &old) {
+        let _ = fs::remove_dir_all(staging);
+        return Err(error.to_string());
+    }
+    if let Err(error) = fs::rename(staging, dir) {
+        if replaced {
+            let _ = fs::rename(&old, dir);
+        }
+        let _ = fs::remove_dir_all(staging);
+        return Err(error.to_string());
+    }
+    if replaced {
+        let _ = fs::remove_dir_all(&old);
+    }
+    Ok(())
+}
+
 fn install<R: Runtime>(
     app: &AppHandle<R>,
     path: &str,
@@ -253,22 +276,7 @@ fn install<R: Runtime>(
         return Err(error);
     }
 
-    let old = parent.join(format!(".old-{}", uuid::Uuid::new_v4()));
-    let replaced = dir.exists();
-    if replaced && let Err(error) = fs::rename(&dir, &old) {
-        let _ = fs::remove_dir_all(&staging);
-        return Err(error.to_string());
-    }
-    if let Err(error) = fs::rename(&staging, &dir) {
-        if replaced {
-            let _ = fs::rename(&old, &dir);
-        }
-        let _ = fs::remove_dir_all(&staging);
-        return Err(error.to_string());
-    }
-    if replaced {
-        let _ = fs::remove_dir_all(&old);
-    }
+    replace_dir(&staging, &dir)?;
     Ok(info)
 }
 

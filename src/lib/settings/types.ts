@@ -120,12 +120,14 @@ export interface McpServerConfigBase {
   registryMetadata?: McpRegistryMetadata;
   installValues?: Record<string, string>;
   installTemplate?: { id: string; keys: string[] };
+  pluginName?: string;
 }
 
 export interface McpStdioServerConfig extends McpServerConfigBase {
   type: "stdio";
   command: string;
   env: Record<string, string>;
+  cwd?: string;
 }
 
 export interface McpHttpServerConfig extends McpServerConfigBase {

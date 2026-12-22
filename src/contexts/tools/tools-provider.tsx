@@ -88,6 +88,7 @@ function getServerLoadSignature(server: McpServerConfig): string {
       type: "stdio",
       command: server.command,
       env: server.env,
+      cwd: server.cwd,
     });
   }
 
