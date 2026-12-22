@@ -31,8 +31,8 @@ function ChatModelSelector({ id, modelId, onModelIdChange }: ChatModelSelectorPr
       value={modelId ? (getChatModelById(modelId) ?? null) : null}
       onValueChange={onModelIdChange}
       placeholder={modelId ? "Unavailable, using chat model" : "Same as chat model"}
-      className="w-60 max-w-full"
-      popoverClassName="w-60"
+      className="w-64 max-w-full min-w-0 shrink"
+      popoverClassName="w-64"
     />
   );
 }

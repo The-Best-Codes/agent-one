@@ -102,7 +102,7 @@ export function SettingsRow({
       )}
     >
       {heading}
-      <div className="flex items-center gap-2">
+      <div className="flex max-w-full min-w-0 items-center gap-2">
         {children}
         {action}
       </div>

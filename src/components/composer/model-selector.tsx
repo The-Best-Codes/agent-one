@@ -595,7 +595,7 @@ export const ModelSelector: FC<ModelSelectorProps> = ({
     )
   ) : (
     <>
-      <div className="min-w-0 flex-1 text-left">
+      <div className={cn("min-w-0 flex-1 text-left", variant !== "ghost" && "truncate")}>
         <span className="text-muted-foreground">{placeholder}</span>
       </div>
       <IconSelector className="size-4 shrink-0 opacity-50" />
