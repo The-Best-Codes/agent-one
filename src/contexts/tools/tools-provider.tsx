@@ -505,6 +505,7 @@ export const ToolsProvider: React.FC<ToolsProviderProps> = ({ children }) => {
       const filteredStaticTools: ToolSet = {};
       const chatContext = options?.chatContext ?? {};
       const projectFolder = chatContext.project?.folder;
+      const availableModels = options?.subAgentContext?.availableModels ?? [];
       const mergedEnabledTools = getMergedEnabledTools(enabledTools);
       const mergedToolConfigs = getMergedToolConfigs(toolConfigs);
 
@@ -556,10 +557,10 @@ export const ToolsProvider: React.FC<ToolsProviderProps> = ({ children }) => {
         filteredStaticTools.listScheduledAgents = createListScheduledAgentsTool();
       }
       if (mergedEnabledTools.createScheduledAgent) {
-        filteredStaticTools.createScheduledAgent = createCreateScheduledAgentTool();
+        filteredStaticTools.createScheduledAgent = createCreateScheduledAgentTool(availableModels);
       }
       if (mergedEnabledTools.updateScheduledAgent) {
-        filteredStaticTools.updateScheduledAgent = createUpdateScheduledAgentTool();
+        filteredStaticTools.updateScheduledAgent = createUpdateScheduledAgentTool(availableModels);
       }
       if (mergedEnabledTools.deleteScheduledAgent) {
         filteredStaticTools.deleteScheduledAgent = createDeleteScheduledAgentTool();

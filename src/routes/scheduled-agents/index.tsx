@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 
 import { SearchInput } from "@/components/common/search-input";
+import { ScheduledAgentModelField } from "@/components/scheduled-agents/scheduled-agent-model";
 import { ScheduledAgentSchedule } from "@/components/scheduled-agents/scheduled-agent-schedule";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -141,6 +142,7 @@ function AgentEditor({
   const [title, setTitle] = useState(agent.title);
   const [schedule, setSchedule] = useState(agent.schedule);
   const [prompt, setPrompt] = useState(agent.prompt);
+  const [modelId, setModelId] = useState(agent.modelId ?? "");
   const [delayCutoff, setDelayCutoff] = useState(() =>
     toDelayCutoffDraft(agent.delayCutoffSeconds),
   );
@@ -151,6 +153,7 @@ function AgentEditor({
     title !== agent.title ||
     schedule !== agent.schedule ||
     prompt !== agent.prompt ||
+    modelId !== (agent.modelId ?? "") ||
     delayCutoffSeconds !== resolveDelayCutoffSeconds(agent.delayCutoffSeconds);
   const valid =
     Boolean(title.trim() && schedule.trim() && prompt.trim()) && delayCutoffSeconds !== null;
@@ -159,6 +162,7 @@ function AgentEditor({
     setTitle(agent.title);
     setSchedule(agent.schedule);
     setPrompt(agent.prompt);
+    setModelId(agent.modelId ?? "");
     setDelayCutoff(toDelayCutoffDraft(agent.delayCutoffSeconds));
   };
 
@@ -172,11 +176,13 @@ function AgentEditor({
         schedule,
         prompt,
         delayCutoffSeconds,
+        modelId,
       );
       onSaved(updated);
       setTitle(updated.title);
       setSchedule(updated.schedule);
       setPrompt(updated.prompt);
+      setModelId(updated.modelId ?? "");
       setDelayCutoff(toDelayCutoffDraft(updated.delayCutoffSeconds));
     } catch (error) {
       logger.error("Failed to update scheduled agent", error);
@@ -234,6 +240,12 @@ function AgentEditor({
             onChange={setDelayCutoff}
             disabled={disabled}
           />
+          <ScheduledAgentModelField
+            id={agent.id}
+            value={modelId}
+            onChange={setModelId}
+            disabled={disabled}
+          />
           <Field>
             <FieldLabel htmlFor={`prompt-${agent.id}`}>Prompt</FieldLabel>
             <Textarea
@@ -277,6 +289,7 @@ export default function ScheduledAgentsRoute() {
   const [title, setTitle] = useState("");
   const [schedule, setSchedule] = useState(DEFAULT_SCHEDULE);
   const [prompt, setPrompt] = useState("");
+  const [modelId, setModelId] = useState("");
   const [delayCutoff, setDelayCutoff] = useState(() => toDelayCutoffDraft(undefined));
   const [creating, setCreating] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -315,12 +328,19 @@ export default function ScheduledAgentsRoute() {
     if (!canCreate || creating || delayCutoffSeconds === null) return;
     setCreating(true);
     try {
-      const agent = await createScheduledAgent(title, schedule, prompt, delayCutoffSeconds);
+      const agent = await createScheduledAgent(
+        title,
+        schedule,
+        prompt,
+        delayCutoffSeconds,
+        modelId,
+      );
       setAgents((current) => [...current, agent]);
       setCreateOpen(false);
       setTitle("");
       setSchedule(DEFAULT_SCHEDULE);
       setPrompt("");
+      setModelId("");
       setDelayCutoff(toDelayCutoffDraft(undefined));
     } catch (error) {
       logger.error("Failed to create scheduled agent", error);
@@ -434,46 +454,54 @@ export default function ScheduledAgentsRoute() {
           </DialogHeader>
           {manualCreate ? (
             <>
-              <FieldGroup>
-                <Field>
-                  <FieldLabel htmlFor="new-agent-title">Title</FieldLabel>
-                  <Input
-                    id="new-agent-title"
-                    value={title}
-                    onChange={(event) => setTitle(event.target.value)}
-                    placeholder="e.g., Daily email summary"
+              <div className="-mx-4 max-h-[60vh] overflow-y-auto px-4 pt-2 pb-1">
+                <FieldGroup>
+                  <Field>
+                    <FieldLabel htmlFor="new-agent-title">Title</FieldLabel>
+                    <Input
+                      id="new-agent-title"
+                      value={title}
+                      onChange={(event) => setTitle(event.target.value)}
+                      placeholder="e.g., Daily email summary"
+                      disabled={creating}
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="new-agent-schedule">Cron schedule</FieldLabel>
+                    <Input
+                      id="new-agent-schedule"
+                      value={schedule}
+                      onChange={(event) => setSchedule(event.target.value)}
+                      placeholder="e.g., 0 7 * * *"
+                      disabled={creating}
+                      autoComplete="off"
+                    />
+                  </Field>
+                  <DelayCutoffFields
+                    id="new-agent"
+                    value={delayCutoff}
+                    onChange={setDelayCutoff}
                     disabled={creating}
                   />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="new-agent-schedule">Cron schedule</FieldLabel>
-                  <Input
-                    id="new-agent-schedule"
-                    value={schedule}
-                    onChange={(event) => setSchedule(event.target.value)}
-                    placeholder="e.g., 0 7 * * *"
+                  <ScheduledAgentModelField
+                    id="new-agent"
+                    value={modelId}
+                    onChange={setModelId}
                     disabled={creating}
-                    autoComplete="off"
                   />
-                </Field>
-                <DelayCutoffFields
-                  id="new-agent"
-                  value={delayCutoff}
-                  onChange={setDelayCutoff}
-                  disabled={creating}
-                />
-                <Field>
-                  <FieldLabel htmlFor="new-agent-prompt">Prompt</FieldLabel>
-                  <Textarea
-                    id="new-agent-prompt"
-                    value={prompt}
-                    onChange={(event) => setPrompt(event.target.value)}
-                    placeholder="e.g., Summarize the unread emails in my inbox."
-                    disabled={creating}
-                    rows={5}
-                  />
-                </Field>
-              </FieldGroup>
+                  <Field>
+                    <FieldLabel htmlFor="new-agent-prompt">Prompt</FieldLabel>
+                    <Textarea
+                      id="new-agent-prompt"
+                      value={prompt}
+                      onChange={(event) => setPrompt(event.target.value)}
+                      placeholder="e.g., Summarize the unread emails in my inbox."
+                      disabled={creating}
+                      rows={5}
+                    />
+                  </Field>
+                </FieldGroup>
+              </div>
               <DialogFooter>
                 <Button variant="outline" onClick={() => setCreateOpen(false)} disabled={creating}>
                   Cancel

@@ -114,12 +114,14 @@ export async function createScheduledAgent(
   schedule: string,
   prompt: string,
   delayCutoffSeconds?: number,
+  modelId?: string,
 ): Promise<ScheduledAgent> {
   const agent = await invoke<ScheduledAgent>("create_scheduled_agent", {
     title,
     schedule,
     prompt,
     delayCutoffSeconds,
+    modelId,
   });
   notifyScheduledAgentsChanged();
   return agent;
@@ -131,6 +133,7 @@ export async function updateScheduledAgent(
   schedule: string,
   prompt: string,
   delayCutoffSeconds?: number,
+  modelId?: string,
 ): Promise<ScheduledAgent> {
   const agent = await invoke<ScheduledAgent>("update_scheduled_agent", {
     id,
@@ -138,6 +141,7 @@ export async function updateScheduledAgent(
     schedule,
     prompt,
     delayCutoffSeconds,
+    modelId,
   });
   notifyScheduledAgentsChanged();
   return agent;

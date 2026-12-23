@@ -87,7 +87,7 @@ fn create_cron_blocking(
         schedule,
         enabled: true,
         kind: CronKind::CronTest {
-            message: normalize_message(message),
+            message: normalize_optional(message),
         },
     };
 
@@ -127,7 +127,7 @@ fn update_cron_blocking(
         schedule,
         enabled: previous.enabled,
         kind: CronKind::CronTest {
-            message: normalize_message(message),
+            message: normalize_optional(message),
         },
     };
 
@@ -263,9 +263,17 @@ pub async fn create_scheduled_agent(
     schedule: String,
     prompt: String,
     delay_cutoff_seconds: Option<i64>,
+    model_id: Option<String>,
 ) -> Result<Cron, String> {
     run_blocking(move || {
-        create_scheduled_agent_blocking(app, title, schedule, prompt, delay_cutoff_seconds)
+        create_scheduled_agent_blocking(
+            app,
+            title,
+            schedule,
+            prompt,
+            delay_cutoff_seconds,
+            model_id,
+        )
     })
     .await
 }
@@ -276,6 +284,7 @@ fn create_scheduled_agent_blocking(
     schedule: String,
     prompt: String,
     delay_cutoff_seconds: Option<i64>,
+    model_id: Option<String>,
 ) -> Result<Cron, String> {
     let cron = Cron {
         id: Uuid::new_v4().to_string(),
@@ -284,7 +293,7 @@ fn create_scheduled_agent_blocking(
         kind: CronKind::ScheduledAgent {
             title: normalize_required("Title", title)?,
             prompt: normalize_required("Prompt", prompt)?,
-            model_id: None,
+            model_id: normalize_optional(model_id),
             model_config: None,
             delay_cutoff_seconds: Some(normalize_delay_cutoff(
                 delay_cutoff_seconds.unwrap_or(DEFAULT_DELAY_CUTOFF_SECONDS),
@@ -309,9 +318,18 @@ pub async fn update_scheduled_agent(
     schedule: String,
     prompt: String,
     delay_cutoff_seconds: Option<i64>,
+    model_id: Option<String>,
 ) -> Result<Cron, String> {
     run_blocking(move || {
-        update_scheduled_agent_blocking(app, id, title, schedule, prompt, delay_cutoff_seconds)
+        update_scheduled_agent_blocking(
+            app,
+            id,
+            title,
+            schedule,
+            prompt,
+            delay_cutoff_seconds,
+            model_id,
+        )
     })
     .await
 }
@@ -323,13 +341,14 @@ fn update_scheduled_agent_blocking(
     schedule: String,
     prompt: String,
     delay_cutoff_seconds: Option<i64>,
+    model_id: Option<String>,
 ) -> Result<Cron, String> {
     let schedule = normalize_schedule(&schedule)?;
     let mut crons = read_crons(&app)?;
     let index = find_cron_index(&crons, &id)?;
     let previous = crons[index].clone();
     let CronKind::ScheduledAgent {
-        model_id,
+        model_id: previous_model_id,
         model_config,
         delay_cutoff_seconds: previous_delay_cutoff_seconds,
         ..
@@ -344,7 +363,10 @@ fn update_scheduled_agent_blocking(
         kind: CronKind::ScheduledAgent {
             title: normalize_required("Title", title)?,
             prompt: normalize_required("Prompt", prompt)?,
-            model_id: model_id.clone(),
+            model_id: match model_id {
+                Some(model_id) => normalize_optional(Some(model_id)),
+                None => previous_model_id.clone(),
+            },
             model_config: model_config.clone(),
             delay_cutoff_seconds: delay_cutoff_seconds
                 .map(normalize_delay_cutoff)
@@ -433,10 +455,10 @@ fn normalize_delay_cutoff(value: i64) -> i64 {
     value.max(NEVER_SKIP_DELAY_CUTOFF_SECONDS)
 }
 
-fn normalize_message(message: Option<String>) -> Option<String> {
-    message.and_then(|message| {
-        let message = message.trim().to_string();
-        (!message.is_empty()).then_some(message)
+fn normalize_optional(value: Option<String>) -> Option<String> {
+    value.and_then(|value| {
+        let value = value.trim().to_string();
+        (!value.is_empty()).then_some(value)
     })
 }
 

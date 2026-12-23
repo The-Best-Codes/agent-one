@@ -1,6 +1,8 @@
 import { tool } from "ai";
 import { z } from "zod";
 
+import type { ModelData } from "@/hooks/ai/use-model-catalog";
+import { findAvailableModel } from "@/lib/ai/models/find-model";
 import { describeSchedule } from "@/lib/scheduled-agent-schedule";
 import {
   delayCutoffMinutesToSeconds,
@@ -10,7 +12,7 @@ import {
   updateScheduledAgent,
 } from "@/lib/scheduled-agents";
 
-export const createUpdateScheduledAgentTool = () =>
+export const createUpdateScheduledAgentTool = (availableModels: ModelData[]) =>
   tool({
     description:
       "Update, enable, or disable a scheduled agent. Only pass the fields you want to change; omitted fields keep their current values. Use listScheduledAgents first when the ID is unknown.",
@@ -37,8 +39,16 @@ export const createUpdateScheduledAgentTool = () =>
         .describe(
           "Skip a run if it starts more than this many minutes late, e.g. because the computer was asleep or the app was closed. Use null to never skip late runs.",
         ),
+      model: z
+        .string()
+        .min(1)
+        .nullable()
+        .optional()
+        .describe(
+          "The ID of the model each run uses. Only set this if the user asked for a specific model. Otherwise, leave it out. If you don't know a model's ID, enter its name to get a list of similar IDs. Use null to go back to the model selected for new chats.",
+        ),
     }),
-    execute: async ({ id, title, schedule, prompt, enabled, delayCutoffMinutes }) => {
+    execute: async ({ id, title, schedule, prompt, enabled, delayCutoffMinutes, model }) => {
       const current = (await listScheduledAgents()).find((agent) => agent.id === id);
       if (!current) throw new Error(`Scheduled agent "${id}" was not found`);
       let updated = current;
@@ -46,7 +56,8 @@ export const createUpdateScheduledAgentTool = () =>
         title !== undefined ||
         schedule !== undefined ||
         prompt !== undefined ||
-        delayCutoffMinutes !== undefined
+        delayCutoffMinutes !== undefined ||
+        model !== undefined
       ) {
         updated = await updateScheduledAgent(
           id,
@@ -56,6 +67,11 @@ export const createUpdateScheduledAgentTool = () =>
           delayCutoffMinutes === undefined
             ? undefined
             : delayCutoffMinutesToSeconds(delayCutoffMinutes),
+          model
+            ? findAvailableModel(model.trim(), availableModels).id
+            : model === null
+              ? ""
+              : undefined,
         );
       }
       if (enabled !== undefined && enabled !== updated.enabled) {

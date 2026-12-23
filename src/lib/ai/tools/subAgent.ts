@@ -13,7 +13,6 @@ import {
   type UIMessage,
   wrapLanguageModel,
 } from "ai";
-import fuzzysort from "fuzzysort";
 import { z } from "zod";
 
 import {
@@ -22,6 +21,7 @@ import {
   type ModelConfig,
   type ModelData,
 } from "@/hooks/ai/use-model-catalog";
+import { findAvailableModel } from "@/lib/ai/models/find-model";
 import { getPromptCachingOptions } from "@/lib/ai/prompt-caching";
 import { getAgentOneRequestHeaders } from "@/lib/ai/providers/agent-one-headers";
 import { prepareToolCatalog } from "@/lib/ai/tool-catalog";
@@ -33,7 +33,6 @@ const logger = getLogger(import.meta.url);
 
 const SUBAGENT_TOOL_NAME = "subAgent";
 const DEFAULT_SUBAGENT_MAX_STEPS = 20;
-const MAX_SUGGESTED_MODELS = 20;
 const LIVE_STATE_EMIT_INTERVAL_MS = 100;
 
 export interface SubAgentToolConfig {
@@ -339,18 +338,7 @@ function resolveSubAgentModel(
   const current = { model: currentModel, modelId, modelConfig, supportsTools: true };
   if (!id) return current;
 
-  const match = availableModels.find((model) => model.id === id);
-  if (!match) {
-    const similar = fuzzysort
-      .go(id, availableModels, { keys: ["id", "name"], limit: MAX_SUGGESTED_MODELS })
-      .map((result) => result.obj.id);
-    throw new Error(
-      similar.length > 0
-        ? `There's no available model with the ID "${id}". Similar models: ${similar.join(", ")}`
-        : `No available model matches "${id}". Try a shorter name, or leave out model to use the current one.`,
-    );
-  }
-
+  const match = findAvailableModel(id, availableModels);
   const model = match.getLanguageModel();
   if (model === currentModel) return current;
 

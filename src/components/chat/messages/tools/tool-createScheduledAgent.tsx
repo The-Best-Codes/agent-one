@@ -8,6 +8,7 @@ import {
 import type { ToolUIPart } from "ai";
 import { useState } from "react";
 
+import { ScheduledAgentModel } from "@/components/scheduled-agents/scheduled-agent-model";
 import { ScheduledAgentSchedule } from "@/components/scheduled-agents/scheduled-agent-schedule";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,6 +31,8 @@ interface CreateScheduledAgentInput {
   prompt?: string;
   delayCutoffMinutes?: number | null;
   delayCutoffSeconds?: number | null;
+  model?: string | null;
+  modelId?: string | null;
 }
 
 const getDelayCutoffSeconds = (input: CreateScheduledAgentInput) => {
@@ -41,6 +44,7 @@ const getDelayCutoffSeconds = (input: CreateScheduledAgentInput) => {
 
 const Detail = ({ input }: { input: CreateScheduledAgentInput }) => {
   const delayCutoffSeconds = getDelayCutoffSeconds(input);
+  const modelId = input.modelId === undefined ? input.model : input.modelId;
   return (
     <div className="flex w-full flex-col gap-2">
       {input.schedule && (
@@ -53,6 +57,7 @@ const Detail = ({ input }: { input: CreateScheduledAgentInput }) => {
         <span className="text-muted-foreground text-sm">Late runs</span>
         <span className="text-foreground text-sm">{describeDelayCutoff(delayCutoffSeconds)}</span>
       </div>
+      <ScheduledAgentModel modelId={modelId} />
       {input.prompt && (
         <div className="flex flex-col gap-0.5">
           <span className="text-muted-foreground text-sm">Prompt</span>

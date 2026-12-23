@@ -7,7 +7,7 @@ import { describeDelayCutoff, listScheduledAgents } from "@/lib/scheduled-agents
 export const createListScheduledAgentsTool = () =>
   tool({
     description:
-      "List the user's scheduled agents, including their IDs, schedules, prompts, late-run cutoffs, and enabled state.",
+      "List the user's scheduled agents, including their IDs, schedules, prompts, models, late-run cutoffs, and enabled state.",
     inputSchema: z.object({}),
     execute: async () => {
       const agents = await listScheduledAgents();
