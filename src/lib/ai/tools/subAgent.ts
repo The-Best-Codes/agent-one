@@ -22,6 +22,7 @@ import {
   type ModelConfig,
   type ModelData,
 } from "@/hooks/ai/use-model-catalog";
+import { getPromptCachingOptions } from "@/lib/ai/prompt-caching";
 import { getAgentOneRequestHeaders } from "@/lib/ai/providers/agent-one-headers";
 import { prepareToolCatalog } from "@/lib/ai/tool-catalog";
 import { toolApproval } from "@/lib/ai/tools/approval";
@@ -418,6 +419,7 @@ async function* streamSubAgentRun({
       presencePenalty: modelConfig.presencePenalty,
       seed: modelConfig.seed,
       reasoning: getReasoningEffort(modelConfig),
+      providerOptions: getPromptCachingOptions(modelId),
       messages: promptMessages,
       abortSignal,
       headers: getAgentOneRequestHeaders(wrappedModel, {

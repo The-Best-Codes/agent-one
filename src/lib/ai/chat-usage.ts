@@ -107,10 +107,10 @@ export function normalizeUsage(usage: MessageTokenUsage | LanguageModelUsage | u
   const inputTokens = sanitizeNumber(usage?.inputTokens);
   const outputTokens = sanitizeNumber(usage?.outputTokens);
   const totalTokens = sanitizeNumber(usage?.totalTokens ?? inputTokens + outputTokens);
-  const noCacheInputTokens = sanitizeNumber(
-    usage?.inputTokenDetails?.noCacheTokens ??
-      Math.max(0, inputTokens - cacheReadTokens - cacheWriteTokens),
-  );
+  const noCacheInputTokens =
+    usage?.inputTokens != null
+      ? Math.max(0, inputTokens - cacheReadTokens - cacheWriteTokens)
+      : sanitizeNumber(usage?.inputTokenDetails?.noCacheTokens);
   const textTokens = sanitizeNumber(
     usage?.outputTokenDetails?.textTokens ?? Math.max(0, outputTokens - reasoningTokens),
   );
@@ -169,20 +169,17 @@ export function calculateCostUsdFromUsage(
   if (!modelCost || !usage) return 0;
 
   const normalized = normalizeUsage(usage);
-  const billableInputTokens =
-    usage.inputTokenDetails?.noCacheTokens != null
-      ? normalized.noCacheInputTokens
-      : normalized.inputTokens;
   const billableOutputTokens =
     usage.outputTokenDetails?.textTokens != null
       ? normalized.textTokens
       : Math.max(0, normalized.outputTokens - normalized.reasoningTokens);
 
-  const inputCost = (billableInputTokens * (modelCost.input ?? 0)) / TOKENS_PER_MILLION;
+  const inputCost = (normalized.noCacheInputTokens * (modelCost.input ?? 0)) / TOKENS_PER_MILLION;
   const cacheReadCost =
     (normalized.cacheReadTokens * (modelCost.cache_read ?? 0)) / TOKENS_PER_MILLION;
   const cacheWriteCost =
-    (normalized.cacheWriteTokens * (modelCost.cache_write ?? 0)) / TOKENS_PER_MILLION;
+    (normalized.cacheWriteTokens * (modelCost.cache_write ?? modelCost.input ?? 0)) /
+    TOKENS_PER_MILLION;
   const outputCost = (billableOutputTokens * (modelCost.output ?? 0)) / TOKENS_PER_MILLION;
   const reasoningCost =
     (normalized.reasoningTokens * (modelCost.reasoning ?? modelCost.output ?? 0)) /

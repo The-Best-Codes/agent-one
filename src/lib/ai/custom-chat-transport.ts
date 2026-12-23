@@ -48,6 +48,7 @@ import {
   UIMessageChunkInjector,
   withCompactionSummary,
 } from "@/lib/ai/compaction";
+import { getPromptCachingOptions } from "@/lib/ai/prompt-caching";
 import {
   createAgentOneTurnId,
   getAgentOneRequestHeaders,
@@ -469,6 +470,7 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
       presencePenalty: modelConfig.presencePenalty,
       seed: modelConfig.seed,
       reasoning: getReasoningEffort(modelConfig),
+      providerOptions: getPromptCachingOptions(modelId),
       messages,
       abortSignal: options.abortSignal,
       headers: getAgentOneRequestHeaders(
