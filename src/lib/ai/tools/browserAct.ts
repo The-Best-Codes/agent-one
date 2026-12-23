@@ -9,6 +9,7 @@ import {
   type BrowserTabInfo,
   getAdBlockInfo,
   getBrowserTabInfo,
+  getNavigationMessage,
   getSidePanelInfo,
   listChatBrowserTabs,
   listChatDownloads,
@@ -289,13 +290,25 @@ async function act(
       return { message: "Moved the tab.", tabs: listChatBrowserTabs(chatId) };
     case "navigate": {
       const url = openableUrl(required(input.url, "url", action));
-      setBrowserTabUrl(tab.id, url);
       if (hasBrowserWebview(tab.id)) {
         await runAndSettle(tab.id, () => navigateBrowserTab(tab.id, url));
+        if (url === BLANK_PAGE_URL) setBrowserTabUrl(tab.id, url);
       } else {
+        setBrowserTabUrl(tab.id, url);
         await prepareBrowserTab({ ...tab, url });
       }
-      return { message: "Navigated.", tab: getBrowserTabInfo(chatId, tab.id) };
+      const info = getBrowserTabInfo(chatId, tab.id);
+      const stayed =
+        url !== BLANK_PAGE_URL && info?.url === tab.url && new URL(url).href !== tab.url;
+      return {
+        message: getNavigationMessage(
+          tab.id,
+          stayed
+            ? "The page didn't change. It may be busy, or asking the user to confirm leaving."
+            : "Navigated.",
+        ),
+        tab: info,
+      };
     }
     case "stop":
       if (hasBrowserWebview(tab.id)) await browserTabHistory(tab.id, "stop");
@@ -306,7 +319,10 @@ async function act(
       await prepareBrowserTab(tab);
       abortSignal?.throwIfAborted();
       await runAndSettle(tab.id, () => browserTabHistory(tab.id, action));
-      return { message: "Done.", tab: getBrowserTabInfo(chatId, tab.id) };
+      return {
+        message: getNavigationMessage(tab.id, "Done."),
+        tab: getBrowserTabInfo(chatId, tab.id),
+      };
     case "wait":
       await prepareBrowserTab(tab);
       if (input.milliseconds !== undefined) {

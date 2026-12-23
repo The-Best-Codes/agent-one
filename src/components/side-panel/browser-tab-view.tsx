@@ -180,6 +180,18 @@ function nextPaint() {
   });
 }
 
+const viewQueues = new Map<string, Promise<void>>();
+
+function enqueueViewTask(tabId: string, task: () => Promise<void>) {
+  const queue = (viewQueues.get(tabId) ?? Promise.resolve())
+    .then(task)
+    .catch((e: unknown) => logger.error("Failed to update browser tab:", e))
+    .finally(() => {
+      if (viewQueues.get(tabId) === queue) viewQueues.delete(tabId);
+    });
+  viewQueues.set(tabId, queue);
+}
+
 function useNativeBrowserView(
   tab: SidePanelTab,
   hostRef: RefObject<HTMLDivElement | null>,
@@ -211,7 +223,6 @@ function useNativeBrowserView(
     let visible = false;
     let shown = false;
     let applied: BrowserTabBounds | null = null;
-    let queue = Promise.resolve();
     let pending: Promise<BrowserTabSnapshot | null> | null = null;
 
     const capture = (bounds: BrowserTabBounds | null) => {
@@ -223,11 +234,7 @@ function useNativeBrowserView(
       return pending;
     };
 
-    const enqueue = (task: () => Promise<void>) => {
-      queue = queue
-        .then(task)
-        .catch((e: unknown) => logger.error("Failed to update browser tab:", e));
-    };
+    const enqueue = (task: () => Promise<void>) => enqueueViewTask(tab.id, task);
 
     const hide = (bounds: BrowserTabBounds | null) =>
       enqueue(async () => {
@@ -324,7 +331,7 @@ function useNativeBrowserView(
           if (!shown) return;
           await setBrowserTabVisible(tab.id, false);
           shown = false;
-          await capture(bounds);
+          void capture(bounds);
         });
       }
     };
@@ -456,6 +463,7 @@ function AddressBar({ tab, isLoading }: { tab: SidePanelTab; isLoading: boolean 
       navigateBrowserTab(tab.id, url).catch((e: unknown) =>
         logger.error("Failed to navigate browser tab:", e),
       );
+      return;
     }
     setBrowserTabUrl(tab.id, url);
   };

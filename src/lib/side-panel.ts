@@ -570,6 +570,11 @@ function handleTabEvent(event: BrowserTabEvent) {
       }
       break;
     }
+    case "closed": {
+      const found = findBrowserTab(event.tabId);
+      if (found) closeSidePanelTab(found.chatId, event.tabId);
+      break;
+    }
     case "downloadStarted":
       if (event.url) {
         recordDownloadStarted(event.tabId, event.url, event.path);

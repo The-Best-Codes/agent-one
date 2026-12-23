@@ -38,7 +38,7 @@ export interface BrowserNativeState {
 
 export interface BrowserTabEvent {
   tabId: string;
-  kind: "state" | "favicon" | "newTab" | "downloadStarted" | "downloadFinished";
+  kind: "state" | "favicon" | "newTab" | "downloadStarted" | "downloadFinished" | "closed";
   url?: string;
   path?: string;
   success?: boolean;
@@ -129,15 +129,21 @@ export function isHostOnSite(host: string, site: string) {
 
 export const BLANK_PAGE_URL = "about:blank";
 
+function isIpv6Address(value: string) {
+  return /^[\da-f:.]*:[\da-f:.]*$/i.test(value) && URL.canParse(`http://[${value}]`);
+}
+
 export function normalizeBrowserUrl(input: string): string {
   const value = input.trim();
   if (!value || value === BLANK_PAGE_URL) return BLANK_PAGE_URL;
   if (/^https?:\/\//i.test(value)) return value;
   if (/\s/.test(value)) return `https://duckduckgo.com/?q=${encodeURIComponent(value)}`;
-  if (/^[a-z][a-z\d+.-]*:/i.test(value) && !/^[^\s/:]+:\d+(\/|$)/.test(value)) return value;
-  if (/^localhost(:\d+)?(\/|$)/i.test(value) || /^[^\s/]+\.[^\s/]+/.test(value)) {
-    return `${/^(localhost|127\.|\[::1\])/i.test(value) ? "http" : "https"}://${value}`;
+  if (isIpv6Address(value)) return `http://[${value}]`;
+  if (/^[a-z][a-z\d+.-]*:/i.test(value) && !/^[^\s/:]+:\d+([/?#]|$)/.test(value)) return value;
+  if (/^(localhost|\d{1,3}(\.\d{1,3}){3}|\[[\da-f:.]+\])(:\d+)?([/?#]|$)/i.test(value)) {
+    return `http://${value}`;
   }
+  if (/^[^\s/]+\.[^\s/]+/.test(value) && !/^[\d.]+$/.test(value)) return `https://${value}`;
   return `https://duckduckgo.com/?q=${encodeURIComponent(value)}`;
 }
 
@@ -416,6 +422,9 @@ return {
 const ACTION_BODY = String.raw`
 const action = __ACTION__;
 const target = action.ref === undefined ? null : getElement(action.ref);
+if (["click", "type", "select", "check", "uncheck"].includes(action.type) && target.matches(":disabled")) {
+  throw new Error(JSON.stringify(describe(target)) + " is disabled.");
+}
 
 switch (action.type) {
   case "click": {
@@ -434,7 +443,11 @@ switch (action.type) {
     target.click();
     if (action.clickCount === 2) pointer(target, "dblclick", point, { detail: 2 });
     await settle();
-    return { message: "Clicked " + JSON.stringify(describe(target)) + "." };
+    const protocol = target.closest("a[href]")?.protocol;
+    const opensApp = protocol && !["http:", "https:", "javascript:", "blob:", "data:", "about:"].includes(protocol);
+    return {
+      message: "Clicked " + JSON.stringify(describe(target)) + "." + (opensApp ? " This browser doesn't open " + protocol + " links." : ""),
+    };
   }
   case "hover": {
     const point = center(target);
@@ -445,6 +458,10 @@ switch (action.type) {
     return { message: "Hovered over " + JSON.stringify(describe(target)) + "." };
   }
   case "type": {
+    if (target.localName === "input" && target.type === "file") {
+      throw new Error("Files can't be chosen by typing. Ask the user to choose the file.");
+    }
+    if (target.readOnly) throw new Error(JSON.stringify(describe(target)) + " is read-only.");
     center(target);
     target.focus({ preventScroll: true });
     const isField = target.localName === "input" || target.localName === "textarea";
@@ -465,6 +482,9 @@ switch (action.type) {
       if (isField) {
         const prototype = target.localName === "input" ? HTMLInputElement.prototype : HTMLTextAreaElement.prototype;
         Object.getOwnPropertyDescriptor(prototype, "value").set.call(target, action.text);
+        if (action.text && !target.value) {
+          throw new Error("This " + target.type + " field doesn't accept " + JSON.stringify(action.text) + ".");
+        }
       } else {
         target.innerText = action.text;
       }
@@ -490,6 +510,7 @@ switch (action.type) {
       (candidate) => candidate.value.toLowerCase() === wanted || candidate.label.trim().toLowerCase() === wanted,
     );
     if (!option) throw new Error("No option matches " + JSON.stringify(action.text) + ".");
+    if (option.matches(":disabled")) throw new Error("The option " + JSON.stringify(option.label) + " is disabled.");
     target.focus({ preventScroll: true });
     target.value = option.value;
     target.dispatchEvent(new Event("input", { bubbles: true }));
@@ -505,6 +526,9 @@ switch (action.type) {
       center(target);
       target.click();
       await settle();
+      if (target.checked === !wanted) {
+        throw new Error(JSON.stringify(describe(target)) + " is still " + (wanted ? "unchecked" : "checked") + ".");
+      }
     }
     return { message: (wanted ? "Checked " : "Unchecked ") + JSON.stringify(describe(target)) + "." };
   }
@@ -624,6 +648,7 @@ export const readBrowserTabText = (tabId: string, offset: number, maxLength: num
   );
 
 const NAVIGATED_AWAY_ERROR = "The page navigated away before the script finished.";
+const TAB_CLOSED_ERROR = "The tab closed before the script finished.";
 
 export const performBrowserPageAction = (tabId: string, action: BrowserPageAction) =>
   evalInBrowserTab<BrowserPageActionResult>(
@@ -631,5 +656,6 @@ export const performBrowserPageAction = (tabId: string, action: BrowserPageActio
     PAGE_HELPERS + ACTION_BODY.replace("__ACTION__", () => JSON.stringify(action)),
   ).catch((e: unknown): BrowserPageActionResult => {
     if (e === NAVIGATED_AWAY_ERROR) return { message: "Done. The page then went to a new page." };
+    if (e === TAB_CLOSED_ERROR) return { message: "Done. The page then closed its tab." };
     throw e;
   });

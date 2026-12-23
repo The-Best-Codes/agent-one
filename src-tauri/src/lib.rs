@@ -212,6 +212,7 @@ pub fn run() {
                 .file_open_strategy(FileOpenStrategy::Rotate)
                 .build(),
         )
+        .register_asynchronous_uri_scheme_protocol("asset", browser::serve_asset)
         .setup(|app| {
             use tauri_plugin_deep_link::DeepLinkExt;
 

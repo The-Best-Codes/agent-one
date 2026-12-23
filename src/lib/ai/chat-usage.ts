@@ -33,10 +33,16 @@ export interface MessageTokenUsage {
   };
 }
 
+export interface ModelTokenUsage {
+  modelId?: string;
+  usage: MessageTokenUsage;
+}
+
 export interface ChatMessageMetadata {
   modelId?: string;
   usage?: MessageTokenUsage;
   totalUsage?: MessageTokenUsage;
+  additionalUsage?: ModelTokenUsage[];
   compactionId?: string;
 }
 
@@ -101,8 +107,13 @@ export function normalizeUsage(usage: MessageTokenUsage | LanguageModelUsage | u
   const inputTokens = sanitizeNumber(usage?.inputTokens);
   const outputTokens = sanitizeNumber(usage?.outputTokens);
   const totalTokens = sanitizeNumber(usage?.totalTokens ?? inputTokens + outputTokens);
-  const noCacheInputTokens = sanitizeNumber(usage?.inputTokenDetails?.noCacheTokens);
-  const textTokens = sanitizeNumber(usage?.outputTokenDetails?.textTokens);
+  const noCacheInputTokens = sanitizeNumber(
+    usage?.inputTokenDetails?.noCacheTokens ??
+      Math.max(0, inputTokens - cacheReadTokens - cacheWriteTokens),
+  );
+  const textTokens = sanitizeNumber(
+    usage?.outputTokenDetails?.textTokens ?? Math.max(0, outputTokens - reasoningTokens),
+  );
 
   return {
     inputTokens,
@@ -137,6 +148,18 @@ export function addMessageTokenUsage(
       reasoningTokens: normalized1.reasoningTokens + normalized2.reasoningTokens,
     },
   };
+}
+
+export function addModelTokenUsage(
+  entries: ModelTokenUsage[],
+  modelId: string | undefined,
+  usage: MessageTokenUsage | LanguageModelUsage,
+): ModelTokenUsage[] {
+  const existing = entries.find((entry) => entry.modelId === modelId);
+  const updated = { modelId, usage: addMessageTokenUsage(existing?.usage, usage) };
+  return existing
+    ? entries.map((entry) => (entry === existing ? updated : entry))
+    : [...entries, updated];
 }
 
 export function calculateCostUsdFromUsage(
@@ -214,6 +237,25 @@ export function calculateChatUsageFromMessages(messages: UIMessage[]): ChatUsage
   let totalCostUsd = 0;
   let hasUnknownCost = false;
 
+  const addUsage = ({ modelId, usage }: ModelTokenUsage) => {
+    const summary = summarizeUsage(usage);
+    inputTokens += summary.inputTokens;
+    outputTokens += summary.outputTokens;
+    totalTokens += summary.totalTokens;
+    cacheReadTokens += summary.cacheReadTokens;
+    cacheWriteTokens += summary.cacheWriteTokens;
+    reasoningTokens += summary.reasoningTokens;
+
+    const cost = calculateMessageCostFromMetadata({ modelId, totalUsage: usage });
+    if (cost === null) {
+      if (summary.totalTokens > 0) {
+        hasUnknownCost = true;
+      }
+    } else {
+      totalCostUsd += cost;
+    }
+  };
+
   for (const message of messages) {
     if (message.role !== "assistant") {
       continue;
@@ -222,25 +264,7 @@ export function calculateChatUsageFromMessages(messages: UIMessage[]): ChatUsage
     for (const part of message.parts) {
       if (!isCompactionPart(part) || !part.data.usage) continue;
 
-      const compactionUsage = summarizeUsage(part.data.usage);
-      inputTokens += compactionUsage.inputTokens;
-      outputTokens += compactionUsage.outputTokens;
-      totalTokens += compactionUsage.totalTokens;
-      cacheReadTokens += compactionUsage.cacheReadTokens;
-      cacheWriteTokens += compactionUsage.cacheWriteTokens;
-      reasoningTokens += compactionUsage.reasoningTokens;
-
-      const compactionCost = calculateMessageCostFromMetadata({
-        modelId: part.data.modelId,
-        totalUsage: part.data.usage,
-      });
-      if (compactionCost === null) {
-        if (compactionUsage.totalTokens > 0) {
-          hasUnknownCost = true;
-        }
-      } else {
-        totalCostUsd += compactionCost;
-      }
+      addUsage({ modelId: part.data.modelId, usage: part.data.usage });
     }
 
     const metadata = message.metadata;
@@ -249,6 +273,8 @@ export function calculateChatUsageFromMessages(messages: UIMessage[]): ChatUsage
     }
 
     const usageMetadata = metadata as ChatMessageMetadata;
+    usageMetadata.additionalUsage?.forEach(addUsage);
+
     const usageSummary = summarizeUsage(usageMetadata.usage);
 
     inputTokens += usageSummary.inputTokens;

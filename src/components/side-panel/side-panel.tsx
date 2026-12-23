@@ -242,7 +242,7 @@ function SidePanelTabButton({
 function useMobileViewport(chatId: string, panelRef: RefObject<HTMLDivElement | null>) {
   const siteMode = useAtomValue(browserSiteModeAtom);
   const isResizing = useIsResizing();
-  const [isNarrow, setIsNarrow] = useState(false);
+  const [isNarrow, setIsNarrow] = useState<boolean | null>(null);
   const setPanelWidth = useSetAtom(sidePanelWidthAtom);
 
   useEffect(() => {
@@ -260,8 +260,9 @@ function useMobileViewport(chatId: string, panelRef: RefObject<HTMLDivElement | 
   }, [panelRef, setPanelWidth]);
 
   useEffect(() => {
-    if (isResizing) return;
-    setBrowserMobileMode(chatId, siteMode === "auto" ? isNarrow : siteMode === "mobile");
+    const isMobile = siteMode === "auto" ? isNarrow : siteMode === "mobile";
+    if (isResizing || isMobile === null) return;
+    setBrowserMobileMode(chatId, isMobile);
   }, [chatId, siteMode, isNarrow, isResizing]);
 }
 

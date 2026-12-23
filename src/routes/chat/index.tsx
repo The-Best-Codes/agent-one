@@ -28,7 +28,7 @@ import { useChatSidePanel } from "@/hooks/use-chat-side-panel";
 import { useKeyboardShortcut } from "@/hooks/use-keyboard-shortcut";
 import { cssImageUrl, getChatBackgroundUrl } from "@/lib/chat-backgrounds";
 import { CHAT_LOADING_DELAY_MS } from "@/lib/constants";
-import { appearanceAtoms } from "@/lib/jotai/appearance-atoms";
+import { appearanceAtoms, isCustomizingAppearanceAtom } from "@/lib/jotai/appearance-atoms";
 import { clearEditingMessagesAtom, editingMessageIdsAtom } from "@/lib/jotai/message-editing-atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 import { chatSyncDownloadingIdsAtom } from "@/lib/jotai/sync-atoms";
@@ -154,9 +154,11 @@ const ChatContent = ({ chatId }: { chatId: string | undefined }) => {
           style={{ opacity: chatBackgroundShade / 100 }}
         />
       )}
-      <div className="absolute top-2 right-2 z-30">
-        {chatId ? <SidePanelToggle chatId={chatId} /> : <CustomizeAppearanceButton />}
-      </div>
+      {chatId && (
+        <div className="absolute top-2 right-2 z-30">
+          <SidePanelToggle chatId={chatId} />
+        </div>
+      )}
       <div className="relative flex h-full w-full flex-1 flex-col items-center">
         {isChatLoading && showSpinner ? (
           <div className="flex flex-1 items-center justify-center">
@@ -223,6 +225,13 @@ const ChatContent = ({ chatId }: { chatId: string | undefined }) => {
                 getScrollElement={getChatScrollElement}
               />
             ) : null}
+          </div>
+        )}
+        {!chatId && (
+          <div className="relative w-full @4xl/chat:static">
+            <div className="absolute right-2 bottom-2 z-30">
+              <CustomizeAppearanceButton />
+            </div>
           </div>
         )}
         <div className="w-full max-w-3xl">
@@ -293,13 +302,21 @@ const ChatPanels = ({ chatId }: { chatId: string | undefined }) => {
   );
 };
 
-const ChatInterface = ({ chatId }: { chatId: string | undefined }) => (
-  <main className="flex h-svh" role="main" data-testid="main">
-    <Sidebar />
-    {chatId && <ChatUsageStatus />}
-    <ChatPanels chatId={chatId} />
-  </main>
-);
+const ChatInterface = ({ chatId }: { chatId: string | undefined }) => {
+  const isCustomizing = useAtomValue(isCustomizingAppearanceAtom);
+
+  return (
+    <main
+      className={cn("flex h-svh transition-[padding] duration-200", isCustomizing && "lg:pr-80")}
+      role="main"
+      data-testid="main"
+    >
+      <Sidebar />
+      {chatId && <ChatUsageStatus />}
+      <ChatPanels chatId={chatId} />
+    </main>
+  );
+};
 
 function ChatRoute() {
   const { id } = useParams<{ id: string }>();

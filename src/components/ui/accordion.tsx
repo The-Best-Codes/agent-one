@@ -69,7 +69,7 @@ function AccordionContent({
     >
       <div
         className={cn(
-          "h-(--radix-accordion-content-height) pt-0 pb-2.5 [&_a]:underline [&_a]:underline-offset-4 [&_a]:hover:text-link [&_p:not(:last-child)]:mb-4",
+          "pt-0 pb-2.5 [&_a]:underline [&_a]:underline-offset-4 [&_a]:hover:text-link [&_p:not(:last-child)]:mb-4",
           className,
         )}
       >

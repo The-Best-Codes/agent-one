@@ -186,7 +186,7 @@ const ProjectForm = ({ project, onClose }: { project?: Project; onClose: () => v
             <AccordionTrigger className="py-3 text-sm">
               Memory, instruction files, and skills
             </AccordionTrigger>
-            <AccordionContent className="h-auto pb-3">
+            <AccordionContent className="pb-3">
               <div className="flex flex-col gap-5">
                 <Field
                   orientation="horizontal"

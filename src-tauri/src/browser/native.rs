@@ -43,7 +43,7 @@ fn set_load_error(key: &str, error: Option<LoadError>) {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 fn load_error(key: &str) -> Option<LoadError> {
     LOAD_ERRORS.lock().ok()?.get(key).cloned()
 }
@@ -78,6 +78,34 @@ pub fn track<R: Runtime>(webview: &Webview<R>) {
     let key = webview.label().to_string();
     if let Err(error) = webview.with_webview(move |platform| platform::track(&platform, key)) {
         log::error!("Failed to track browser tab state: {error}");
+    }
+}
+
+#[cfg(windows)]
+pub fn ensure_first_load<R: Runtime>(webview: &Webview<R>, url: String) {
+    if let Err(error) = webview.with_webview(move |view| platform::ensure_first_load(&view, url)) {
+        log::error!("Failed to watch the first load of a browser tab: {error}");
+    }
+}
+
+#[cfg(windows)]
+pub fn on_close_requested<R: Runtime>(webview: &Webview<R>, handler: impl Fn() + Send + 'static) {
+    if let Err(error) =
+        webview.with_webview(move |platform| platform::on_close_requested(&platform, handler))
+    {
+        log::error!("Failed to watch for a browser page closing itself: {error}");
+    }
+}
+
+#[cfg(windows)]
+pub fn guard_frames<R: Runtime>(
+    webview: &Webview<R>,
+    is_allowed: impl Fn(&str) -> bool + Send + 'static,
+) {
+    if let Err(error) =
+        webview.with_webview(move |platform| platform::guard_frames(&platform, is_allowed))
+    {
+        log::error!("Failed to guard browser frames: {error}");
     }
 }
 
@@ -460,19 +488,36 @@ mod platform {
 
 #[cfg(windows)]
 mod platform {
-    use super::{HistoryAction, NativeState, SnapshotSender, SnapshotSize};
+    use super::{HistoryAction, LoadError, NativeState, SnapshotSender, SnapshotSize};
+    use std::cell::Cell;
     use std::collections::{HashMap, HashSet};
+    use std::rc::Rc;
     use std::sync::{LazyLock, Mutex};
     use tauri::webview::PlatformWebview;
     use webview2_com::Microsoft::Web::WebView2::Win32::{
-        COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG, ICoreWebView2, ICoreWebView2Settings2,
+        COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG, COREWEBVIEW2_WEB_ERROR_STATUS,
+        COREWEBVIEW2_WEB_ERROR_STATUS_CANNOT_CONNECT,
+        COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_COMMON_NAME_IS_INCORRECT,
+        COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_EXPIRED,
+        COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_IS_INVALID,
+        COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_REVOKED,
+        COREWEBVIEW2_WEB_ERROR_STATUS_CLIENT_CERTIFICATE_CONTAINS_ERRORS,
+        COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_ABORTED,
+        COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_RESET, COREWEBVIEW2_WEB_ERROR_STATUS_DISCONNECTED,
+        COREWEBVIEW2_WEB_ERROR_STATUS_HOST_NAME_NOT_RESOLVED,
+        COREWEBVIEW2_WEB_ERROR_STATUS_SERVER_UNREACHABLE, COREWEBVIEW2_WEB_ERROR_STATUS_TIMEOUT,
+        COREWEBVIEW2_WEB_ERROR_STATUS_UNKNOWN, ICoreWebView2, ICoreWebView2Controller,
+        ICoreWebView2NavigationCompletedEventArgs2, ICoreWebView2Settings2,
     };
     use webview2_com::{
-        CapturePreviewCompletedHandler, NavigationCompletedEventHandler,
-        NavigationStartingEventHandler, take_pwstr,
+        CapturePreviewCompletedHandler, ContentLoadingEventHandler,
+        NavigationCompletedEventHandler, NavigationStartingEventHandler,
+        WindowCloseRequestedEventHandler, take_pwstr,
     };
+    use windows::Win32::Foundation::HWND;
     use windows::Win32::System::Com::IStream;
     use windows::Win32::UI::Shell::{IStream_Read, IStream_Reset, IStream_Size, SHCreateMemStream};
+    use windows::Win32::UI::WindowsAndMessaging::{GWL_STYLE, GetWindowLongPtrW, WS_VISIBLE};
     use windows::core::{BOOL, HSTRING, Interface, PWSTR};
 
     static LOADING: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(|| Mutex::new(HashSet::new()));
@@ -514,7 +559,7 @@ mod platform {
                 loading: LOADING.lock().is_ok_and(|set| set.contains(key)),
                 can_go_back: can_go_back.as_bool(),
                 can_go_forward: can_go_forward.as_bool(),
-                load_error: None,
+                load_error: super::load_error(key),
             }
         }
     }
@@ -547,13 +592,29 @@ mod platform {
         }
     }
 
+    fn is_host_hidden(controller: &ICoreWebView2Controller) -> bool {
+        let mut host = HWND::default();
+        unsafe {
+            controller.ParentWindow(&mut host).is_ok()
+                && GetWindowLongPtrW(host, GWL_STYLE) & WS_VISIBLE.0 as isize == 0
+        }
+    }
+
     pub fn snapshot(platform: &PlatformWebview, _size: SnapshotSize, sender: SnapshotSender) {
         let (Some(core), Some(stream)) = (core(platform), unsafe { SHCreateMemStream(None) })
         else {
             return;
         };
+        // Hidden webviews don't render, so the capture would never complete.
+        let controller = platform.controller();
+        if is_host_hidden(&controller) {
+            let _ = unsafe { controller.SetIsVisible(true) };
+        }
         let target = stream.clone();
         let handler = CapturePreviewCompletedHandler::create(Box::new(move |result| {
+            if is_host_hidden(&controller) {
+                let _ = unsafe { controller.SetIsVisible(false) };
+            }
             let _ = sender.send(result.ok().and_then(|()| read_stream(&target)));
             Ok(())
         }));
@@ -595,23 +656,149 @@ mod platform {
         }
     }
 
+    fn error_kind(status: COREWEBVIEW2_WEB_ERROR_STATUS, http_status: i32) -> &'static str {
+        match status {
+            // Refused connections are reported as unknown errors without a response.
+            COREWEBVIEW2_WEB_ERROR_STATUS_UNKNOWN if http_status == 0 => "connection",
+            COREWEBVIEW2_WEB_ERROR_STATUS_DISCONNECTED => "offline",
+            COREWEBVIEW2_WEB_ERROR_STATUS_HOST_NAME_NOT_RESOLVED => "dns",
+            COREWEBVIEW2_WEB_ERROR_STATUS_TIMEOUT => "timeout",
+            COREWEBVIEW2_WEB_ERROR_STATUS_CANNOT_CONNECT
+            | COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_ABORTED
+            | COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_RESET
+            | COREWEBVIEW2_WEB_ERROR_STATUS_SERVER_UNREACHABLE => "connection",
+            COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_COMMON_NAME_IS_INCORRECT
+            | COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_EXPIRED
+            | COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_IS_INVALID
+            | COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_REVOKED
+            | COREWEBVIEW2_WEB_ERROR_STATUS_CLIENT_CERTIFICATE_CONTAINS_ERRORS => "certificate",
+            _ => "other",
+        }
+    }
+
+    pub fn on_close_requested(platform: &PlatformWebview, handler: impl Fn() + 'static) {
+        let Some(core) = core(platform) else {
+            return;
+        };
+        let mut token = 0i64;
+        unsafe {
+            let _ = core.add_WindowCloseRequested(
+                &WindowCloseRequestedEventHandler::create(Box::new(move |_, _| {
+                    handler();
+                    Ok(())
+                })),
+                &mut token,
+            );
+        }
+    }
+
+    pub fn guard_frames(platform: &PlatformWebview, is_allowed: impl Fn(&str) -> bool + 'static) {
+        let Some(core) = core(platform) else {
+            return;
+        };
+        let mut token = 0i64;
+        unsafe {
+            let _ = core.add_FrameNavigationStarting(
+                &NavigationStartingEventHandler::create(Box::new(move |_, args| {
+                    if let Some(args) = args
+                        && !read_string(|value| args.Uri(value)).is_some_and(|url| is_allowed(&url))
+                    {
+                        args.SetCancel(true)?;
+                    }
+                    Ok(())
+                })),
+                &mut token,
+            );
+        }
+    }
+
     pub fn track(platform: &PlatformWebview, key: String) {
         let Some(core) = core(platform) else {
             return;
         };
         let started_key = key.clone();
+        let error_page = Rc::new(Cell::new(false));
+        let started_error_page = error_page.clone();
+        let loading_error_page = error_page.clone();
         let mut token = 0i64;
         unsafe {
             let _ = core.add_NavigationStarting(
                 &NavigationStartingEventHandler::create(Box::new(move |_, _| {
+                    started_error_page.set(false);
+                    super::set_load_error(&started_key, None);
                     set_loading(&started_key, true);
                     Ok(())
                 })),
                 &mut token,
             );
+            let _ = core.add_ContentLoading(
+                &ContentLoadingEventHandler::create(Box::new(move |_, args| {
+                    if let Some(args) = args {
+                        let mut is_error_page = BOOL::default();
+                        args.IsErrorPage(&mut is_error_page)?;
+                        loading_error_page.set(is_error_page.as_bool());
+                    }
+                    Ok(())
+                })),
+                &mut token,
+            );
             let _ = core.add_NavigationCompleted(
-                &NavigationCompletedEventHandler::create(Box::new(move |_, _| {
+                &NavigationCompletedEventHandler::create(Box::new(move |sender, args| {
+                    if let (true, Some(sender), Some(args)) = (error_page.get(), sender, args) {
+                        let mut status = COREWEBVIEW2_WEB_ERROR_STATUS::default();
+                        let mut http_status = 0;
+                        let _ = args.WebErrorStatus(&mut status);
+                        if let Ok(args) = args.cast::<ICoreWebView2NavigationCompletedEventArgs2>()
+                        {
+                            let _ = args.HttpStatusCode(&mut http_status);
+                        }
+                        super::set_load_error(
+                            &key,
+                            Some(LoadError {
+                                url: read_string(|value| sender.Source(value)),
+                                kind: error_kind(status, http_status),
+                            }),
+                        );
+                    }
                     set_loading(&key, false);
+                    Ok(())
+                })),
+                &mut token,
+            );
+        }
+    }
+
+    /// WebView2 replaces the first navigation with `about:blank` when the tab's profile is new.
+    pub fn ensure_first_load(platform: &PlatformWebview, url: String) {
+        const BLANK: &str = "about:blank";
+        let Some(core) = core(platform).filter(|_| url != BLANK) else {
+            return;
+        };
+        let replaced = Rc::new(Cell::new(false));
+        let started_replaced = replaced.clone();
+        let done = Cell::new(false);
+        let mut token = 0i64;
+        unsafe {
+            let _ = core.add_NavigationStarting(
+                &NavigationStartingEventHandler::create(Box::new(move |_, args| {
+                    let target = args.and_then(|args| read_string(|value| args.Uri(value)));
+                    started_replaced.set(target.as_deref() == Some(BLANK));
+                    Ok(())
+                })),
+                &mut token,
+            );
+            let _ = core.add_NavigationCompleted(
+                &NavigationCompletedEventHandler::create(Box::new(move |sender, _| {
+                    let Some(sender) = sender.filter(|_| !done.get()) else {
+                        return Ok(());
+                    };
+                    let source = read_string(|value| sender.Source(value));
+                    if source.as_deref() != Some(BLANK) {
+                        done.set(true);
+                    } else if replaced.get() {
+                        done.set(true);
+                        sender.Navigate(&HSTRING::from(url.as_str()))?;
+                    }
                     Ok(())
                 })),
                 &mut token,

@@ -1,5 +1,5 @@
 import { readDir, readFile, stat } from "@tauri-apps/plugin-fs";
-import { generateText, type LanguageModel, tool } from "ai";
+import { generateText, type LanguageModel, type LanguageModelUsage, tool } from "ai";
 import { z } from "zod";
 
 import { getAgentOneRequestHeaders } from "@/lib/ai/providers/agent-one-headers";
@@ -65,10 +65,16 @@ async function resolveFile(
   return { path, size };
 }
 
+export interface AnalyzeFileModel {
+  model: LanguageModel;
+  modelId?: string;
+}
+
 export interface AnalyzeFileContext {
-  models: Record<FileKind, LanguageModel>;
+  models: Record<FileKind, AnalyzeFileModel>;
   chatId?: string;
   parentTurnId?: string;
+  onUsage?: (modelId: string | undefined, usage: LanguageModelUsage) => void;
 }
 
 export const createAnalyzeFileTool = (context: AnalyzeFileContext) =>
@@ -102,7 +108,8 @@ export const createAnalyzeFileTool = (context: AnalyzeFileContext) =>
         abortSignal?.throwIfAborted();
         const mediaType =
           getMediaType(name) ?? (isTextContent(data) ? "text/plain" : "application/octet-stream");
-        model = context.models[getFileKind(mediaType)];
+        const selected = context.models[getFileKind(mediaType)];
+        model = selected.model;
         const result = await generateText({
           model,
           instructions:
@@ -125,6 +132,7 @@ export const createAnalyzeFileTool = (context: AnalyzeFileContext) =>
             parentTurnId: context.parentTurnId,
           }),
         });
+        context.onUsage?.(selected.modelId, result.usage);
         return {
           name,
           model: typeof model === "string" ? model : model.modelId,

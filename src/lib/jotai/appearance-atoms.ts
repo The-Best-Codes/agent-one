@@ -51,6 +51,8 @@ const appearanceCustomizerAtom = atom<AppearanceCustomizerState | null>(null);
 
 export const isCustomizingAppearanceAtom = atom((get) => get(appearanceCustomizerAtom) !== null);
 
+export const isCustomizerMountedAtom = atom(false);
+
 function createAppearanceAtom<K extends AppearanceKey>(key: K) {
   const valueAtom = atom((get) => {
     const draft = get(appearanceCustomizerAtom)?.draft;

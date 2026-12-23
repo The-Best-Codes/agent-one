@@ -8,6 +8,7 @@ import { usePersistence } from "@/contexts/persistence/persistence-hooks";
 import { useTools } from "@/contexts/tools/tools-hooks";
 import { type ModelConfig, useModelCatalog } from "@/hooks/ai/use-model-catalog";
 import { CustomChatTransport } from "@/lib/ai/custom-chat-transport";
+import type { AnalyzeFileModel } from "@/lib/ai/tools/analyzeFile";
 import { FILE_KINDS, type FileKind } from "@/lib/attachments";
 import { systemPromptAtom } from "@/lib/jotai/atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
@@ -44,7 +45,10 @@ export function useChat(
   const { AVAILABLE_ENABLED_CHAT_MODELS, getChatModelById } = useModelCatalog();
   const autoModeModelData = autoModeModelId ? getChatModelById(autoModeModelId) : undefined;
   const autoModeModel = useMemo(
-    () => autoModeModelData?.getLanguageModel() ?? null,
+    () =>
+      autoModeModelData
+        ? { model: autoModeModelData.getLanguageModel(), modelId: autoModeModelData.id }
+        : null,
     [autoModeModelData],
   );
   const analyzeFileModelIds = useAtomValue(settingAtoms.FILE_ANALYSIS_MODELS);
@@ -54,11 +58,12 @@ export function useChat(
     return Object.fromEntries(
       FILE_KINDS.flatMap((kind) => {
         const id = ids[kind];
-        const languageModel =
-          typeof id === "string" && id ? getChatModelById(id)?.getLanguageModel() : undefined;
-        return languageModel ? [[kind, languageModel]] : [];
+        const modelData = typeof id === "string" && id ? getChatModelById(id) : undefined;
+        return modelData
+          ? [[kind, { model: modelData.getLanguageModel(), modelId: modelData.id }]]
+          : [];
       }),
-    ) as Partial<Record<FileKind, LanguageModel>>;
+    ) as Partial<Record<FileKind, AnalyzeFileModel>>;
   }, [analyzeFileModelIds, getChatModelById]);
   const getSystemPrompt = useAtomValue(systemPromptAtom);
   const { getApiKeysLoadedPromise } = useApiKeys();
