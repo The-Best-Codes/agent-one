@@ -277,12 +277,13 @@ export function respondToSubAgentApproval(
   approved: boolean,
   reason?: string,
 ) {
+  if (!getSubAgentLiveState(toolCallId)?.pendingApprovalIds.includes(approvalId)) return;
+
   updateLiveState(toolCallId, (state) => ({
     ...state,
-    message:
-      state.message && state.pendingApprovalIds.includes(approvalId)
-        ? patchApprovalResponses(state.message, new Map([[approvalId, { approved, reason }]]))
-        : state.message,
+    message: state.message
+      ? patchApprovalResponses(state.message, new Map([[approvalId, { approved, reason }]]))
+      : state.message,
     pendingApprovalIds: state.pendingApprovalIds.filter((id) => id !== approvalId),
     status:
       state.pendingApprovalIds.filter((id) => id !== approvalId).length > 0

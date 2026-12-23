@@ -107,7 +107,9 @@ const inputSchema = z.object({
   tabId: z
     .string()
     .optional()
-    .describe("The tab to act on. Defaults to the tab the user is looking at."),
+    .describe(
+      "The tab to act on. Defaults to the browser tab the user is looking at, or looked at last.",
+    ),
   url: z
     .string()
     .optional()

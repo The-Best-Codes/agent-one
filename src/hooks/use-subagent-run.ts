@@ -1,4 +1,4 @@
-import type { ToolUIPart } from "ai";
+import { isToolUIPart, type ToolUIPart, type UIMessage } from "ai";
 import { useCallback, useSyncExternalStore } from "react";
 
 import { type ChatApprovalHandler, useChatStatus } from "@/contexts/chat/chat-hooks";
@@ -53,6 +53,22 @@ function getErrorText(part: ToolUIPart, output: SubAgentOutput | undefined) {
   return output?.kind === "complete" ? output.error : undefined;
 }
 
+function finishMessage(message: UIMessage, errorText: string): UIMessage {
+  return {
+    ...message,
+    parts: message.parts.map((part) => {
+      const isUnfinished =
+        isToolUIPart(part) &&
+        (part.state === "approval-requested" ||
+          part.state === "input-streaming" ||
+          part.state === "input-available" ||
+          (part.state === "approval-responded" && part.approval.approved) ||
+          (part.state === "output-available" && part.preliminary === true));
+      return isUnfinished ? ({ ...part, state: "output-error", errorText } as ToolUIPart) : part;
+    }),
+  };
+}
+
 export function useSubagentRun(part: ToolUIPart) {
   const callId = part.toolCallId;
   const { status: chatStatus } = useChatStatus();
@@ -67,16 +83,20 @@ export function useSubagentRun(part: ToolUIPart) {
   );
 
   const input = part.input as SubAgentInput | undefined;
-  const output =
-    part.state === "output-available" ? (part.output as SubAgentOutput | undefined) : undefined;
+  const output = part.output as SubAgentOutput | undefined;
   const errorText = getErrorText(part, output);
   const isChatBusy = chatStatus === "streaming" || chatStatus === "submitted";
   const isPreliminary = part.state === "output-available" && part.preliminary === true;
+  const hasEnded = !liveState || liveState.status === "completed";
+  const message = liveState?.message ?? output?.message;
 
   return {
     task: input?.task || "unknown task",
     modelId: input?.model,
-    message: liveState?.message ?? output?.message,
+    message:
+      message && hasEnded
+        ? finishMessage(message, errorText ?? TOOL_CANCELLED_BY_USER_SYMBOL)
+        : message,
     pendingApprovalIds: liveState?.pendingApprovalIds ?? [],
     isRunning: isChatBusy && (isPreliminary || liveState?.status === "running"),
     statusText: getStatusText(part, liveState, errorText),

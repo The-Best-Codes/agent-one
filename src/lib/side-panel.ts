@@ -103,7 +103,19 @@ export function getChatSidePanel(chatId: string) {
   return normalizeSidePanel(store.get(sidePanelsAtom)[chatId]);
 }
 
+const lastBrowserTabIds = new Map<string, string>();
+
+function getActiveBrowserTabId({ tabs, activeTabId }: ChatSidePanel) {
+  return tabs.find((tab) => tab.id === activeTabId && !tab.subagentCallId)?.id;
+}
+
+export function getDefaultBrowserTabId(chatId: string) {
+  return getActiveBrowserTabId(getChatSidePanel(chatId)) ?? lastBrowserTabIds.get(chatId);
+}
+
 function updateChatSidePanel(chatId: string, update: (panel: ChatSidePanel) => ChatSidePanel) {
+  const browserTabId = getActiveBrowserTabId(getChatSidePanel(chatId));
+  if (browserTabId) lastBrowserTabIds.set(chatId, browserTabId);
   store.set(sidePanelsAtom, (prev) => ({
     ...prev,
     [chatId]: update(normalizeSidePanel(prev[chatId])),
@@ -192,6 +204,8 @@ export function openSidePanelTab(
 }
 
 export function openSubagentTab(chatId: string, callId: string, title: string) {
+  const closed = closedTabs.get(chatId)?.filter(({ tab }) => tab.subagentCallId !== callId);
+  if (closed) closedTabs.set(chatId, closed);
   updateChatSidePanel(chatId, (panel) => {
     const existing = panel.tabs.find((tab) => tab.subagentCallId === callId);
     const tab = existing ?? {
@@ -402,6 +416,7 @@ export function setBrowserTabUrl(tabId: string, url: string) {
 
 export function removeChatSidePanel(chatId: string) {
   closedTabs.delete(chatId);
+  lastBrowserTabIds.delete(chatId);
   const panel = getChatSidePanel(chatId);
   for (const tab of panel.tabs) destroyWebview(tab.id);
   store.set(sidePanelsAtom, (prev) => {

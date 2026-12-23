@@ -55,7 +55,9 @@ ${BROWSER_GUIDANCE}`,
       tabId: z
         .string()
         .optional()
-        .describe("The tab to read. Defaults to the tab the user is looking at."),
+        .describe(
+          "The tab to read. Defaults to the browser tab the user is looking at, or looked at last.",
+        ),
       maxLength: z
         .number()
         .int()

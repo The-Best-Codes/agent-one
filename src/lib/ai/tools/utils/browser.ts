@@ -10,6 +10,7 @@ import {
   ensureBrowserWebview,
   getBrowserDownloads,
   getChatSidePanel,
+  getDefaultBrowserTabId,
   getSidePanelTabTitle,
   isAdBlockingSite,
   getBrowserTabLoadError,
@@ -27,7 +28,7 @@ export const BROWSER_GUIDANCE = `The browser lives in the side panel of this cha
 
 Typical flow: open or pick a tab with browserAct, read it with browserObserve (snapshot gives [ref=N] handles for interactive elements), act on refs with browserAct, then observe again to check the result. Refs only last until the next snapshot or page change.
 
-When the user refers to "this page", "this form", or similar, they mean the tab they're looking at: the active tab while the side panel is open. Actions default to that tab. The user can switch tabs, resize the side panel, and close it at any time, so ALWAYS check listTabs to confirm what they're looking at, even if you're sure they're referring to the same site as their previous messages were.
+When the user refers to "this page", "this form", or similar, they mean the tab they're looking at: the active tab while the side panel is open. Actions default to that tab, or to the last browser tab they looked at if something else is showing. The user can switch tabs, resize the side panel, and close it at any time, so ALWAYS check listTabs to confirm what they're looking at, even if you're sure they're referring to the same site as their previous messages were.
 
 To see how a page looks (images, charts, layout, or anything the snapshot misses), take a screenshot with browserObserve and view the saved image with analyzeFile.
 
@@ -119,7 +120,7 @@ export function getBrowserTabInfo(chatId: string, tabId: string) {
 
 export function resolveBrowserTab(chatId: string, tabId: string | undefined): SidePanelTab {
   const panel = getChatSidePanel(chatId);
-  const id = tabId ?? panel.activeTabId;
+  const id = tabId ?? getDefaultBrowserTabId(chatId);
   const tab = panel.tabs.find((candidate) => candidate.id === id && !candidate.subagentCallId);
   if (!tab) {
     throw new Error(
