@@ -304,7 +304,7 @@ export async function discoverProviderModels(ref: ProviderRef) {
   }
 }
 
-export async function discoverModelsOnStartup(kinds: ProviderKind[]) {
+export async function discoverModelsAutomatically(kinds: ProviderKind[]) {
   const store = getDefaultStore();
   const providers = store.get(providerEntriesAtom).filter((entry) => {
     if (!kinds.includes(entry.kind)) {

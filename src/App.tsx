@@ -8,7 +8,7 @@ import { FileDropGuard } from "@/components/app/file-drop-guard";
 import { GuidedTour } from "@/components/app/guided-tour";
 import { ModelListStartupSync } from "@/components/app/model-list-startup-sync";
 import { OnboardingReminder } from "@/components/app/onboarding-reminder";
-import { ProviderStartupSync } from "@/components/app/provider-startup-sync";
+import { ProviderModelSync } from "@/components/app/provider-model-sync";
 import { StarReminder } from "@/components/app/star-reminder";
 import { AttachmentPreviewDialog } from "@/components/chat/attachment-preview-dialog";
 import { Spinner } from "@/components/ui/spinner";
@@ -49,7 +49,7 @@ function App() {
   return (
     <BrowserRouter>
       <ModelListStartupSync />
-      <ProviderStartupSync />
+      <ProviderModelSync />
       <ExtensionUpdateCheck />
       <KeyboardShortcutHandler />
       <FileDropGuard />

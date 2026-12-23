@@ -182,8 +182,8 @@ function ProviderSettingsFields({ state }: { state: ProviderState }) {
       {state.modelListUrl ? (
         <SwitchField
           id={`discover-${fieldId}`}
-          label="Find new models on startup"
-          description={`Check ${state.name} for new models each time AgentOne opens.`}
+          label="Find new models automatically"
+          description={`Check ${state.name} for new models when AgentOne opens and every few hours after.`}
           checked={state.discoverModelsOnStartup}
           onCheckedChange={(discoverModelsOnStartup) =>
             updateProvider(state, { discoverModelsOnStartup })

@@ -185,8 +185,8 @@ function AddOpenAICompatibleDialog({ open, onOpenChange, onAdd }: AddOpenAICompa
 
                 <SwitchField
                   id="provider-discover-models"
-                  label="Find new models on startup"
-                  description="Check this provider for new models each time AgentOne opens."
+                  label="Find new models automatically"
+                  description="Check this provider for new models when AgentOne opens and every few hours after."
                   checked={draft.discoverModelsOnStartup}
                   onCheckedChange={(discoverModelsOnStartup) =>
                     setDraft((current) => ({ ...current, discoverModelsOnStartup }))
