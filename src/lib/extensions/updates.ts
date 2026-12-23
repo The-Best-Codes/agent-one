@@ -24,7 +24,7 @@ export type ExtensionLatestVersions = z.infer<typeof responseSchema>["extensions
 export const extensionLatestVersionsAtom = atom<ExtensionLatestVersions>({});
 
 function getInstalledVersion(server: McpServerConfig): string | undefined {
-  if (isMcpBundleServerId(server.id)) return undefined;
+  if (isMcpBundleServerId(server.id) || server.pluginName) return undefined;
   return getInstalledExtensionMetadata(server)?.version || undefined;
 }
 

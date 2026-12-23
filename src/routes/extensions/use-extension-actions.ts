@@ -1,4 +1,4 @@
-import { useAtom, useAtomValue, useSetAtom } from "jotai";
+import { useAtomValue, useSetAtom } from "jotai";
 import { useCallback } from "react";
 import { toast } from "sonner";
 
@@ -14,13 +14,15 @@ import {
 import { isMcpBundleServerId, removeMcpBundle } from "@/lib/extensions/mcpb";
 import { extensionLatestVersionsAtom } from "@/lib/extensions/updates";
 import { mcpAuthStatesAtom, mcpServerLoadStatesAtom, mcpServersAtom } from "@/lib/jotai/mcp-atoms";
+import { activeMcpServersAtom } from "@/lib/jotai/plugin-atoms";
 import { getLogger } from "@/lib/logger";
 import type { McpRegistryMetadata, McpServerConfig } from "@/lib/settings/types";
 
 const logger = getLogger(import.meta.url);
 
 export function useExtensionActions() {
-  const [servers, setServers] = useAtom(mcpServersAtom);
+  const servers = useAtomValue(activeMcpServersAtom);
+  const setServers = useSetAtom(mcpServersAtom);
   const loadStates = useAtomValue(mcpServerLoadStatesAtom);
   const authStates = useAtomValue(mcpAuthStatesAtom);
   const setLatestVersions = useSetAtom(extensionLatestVersionsAtom);

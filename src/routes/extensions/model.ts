@@ -4,9 +4,11 @@ import { formatCount } from "@/lib/intl";
 import type { McpAuthState, McpServerLoadState } from "@/lib/jotai/mcp-atoms";
 import type { McpServerType } from "@/lib/settings/types";
 
-export type AddCustomChoice = McpServerType | "import";
+export type AddCustomChoice = McpServerType | "import" | "plugin-folder" | "plugin-file";
 
 export const openExtensionIdAtom = atom<string | null>(null);
+
+export const openPluginNameAtom = atom<string | null>(null);
 
 export type ServerStatusTone = "ok" | "warn" | "error" | "off" | "loading";
 

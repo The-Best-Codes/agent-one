@@ -14,8 +14,11 @@ import { AddServerDialog } from "./add-server-dialog";
 import { ExtensionDetailsDialog } from "./extension-details-dialog";
 import { InstallFromFile } from "./install-from-file";
 import { InstallFromLink } from "./install-from-link";
+import { InstallPlugin } from "./install-plugin";
 import { type AddCustomChoice, openExtensionIdAtom } from "./model";
+import { PluginDetailsDialog } from "./plugin-details-dialog";
 import { useExtensionActions } from "./use-extension-actions";
+import { usePluginInstaller } from "./use-plugin-installer";
 
 const PREFILL_KEYS = ["mcpName", "mcpType", "mcpCommand", "mcpUrl"];
 
@@ -27,6 +30,7 @@ export default function ExtensionsLayout() {
   const [addType, setAddType] = useState<McpServerType>("stdio");
   const [addCount, setAddCount] = useState(0);
   const installedRef = useRef(false);
+  const { pluginPackage, choosePlugin, closePlugin } = usePluginInstaller();
   const importFile = useCallback(async () => {
     const path = await openFile({ filters: [{ name: "Extension file", extensions: ["mcpb"] }] });
     if (typeof path !== "string") return;
@@ -45,11 +49,15 @@ export default function ExtensionsLayout() {
         void importFile();
         return;
       }
+      if (choice === "plugin-folder" || choice === "plugin-file") {
+        void choosePlugin(choice === "plugin-folder");
+        return;
+      }
       setAddType(choice);
       setAddCount((count) => count + 1);
       setShowAddDialog(true);
     },
-    [importFile],
+    [importFile, choosePlugin],
   );
   const back = useBack();
 
@@ -122,7 +130,9 @@ export default function ExtensionsLayout() {
 
       <InstallFromLink />
       <InstallFromFile />
+      <InstallPlugin pluginPackage={pluginPackage} onClose={closePlugin} />
       <ExtensionDetailsDialog />
+      <PluginDetailsDialog />
     </main>
   );
 }

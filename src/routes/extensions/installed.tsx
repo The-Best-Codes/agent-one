@@ -1,7 +1,9 @@
 import {
   IconChevronDown,
   IconFileImport,
+  IconFileZip,
   IconFilter,
+  IconFolder,
   IconRefresh,
   IconPlus,
   IconPuzzle,
@@ -60,6 +62,7 @@ import { formatCount } from "@/lib/intl";
 import type { McpServerConfig } from "@/lib/settings/types";
 
 import { ExtensionIcon } from "./components/extension-icon";
+import { PluginCard } from "./components/plugin-card";
 import { ServerStatusDot } from "./components/server-status";
 import {
   type AddCustomChoice,
@@ -68,6 +71,7 @@ import {
   type ServerStatusTone,
 } from "./model";
 import { useExtensionActions } from "./use-extension-actions";
+import { getPluginStatus, usePluginActions } from "./use-plugin-actions";
 
 const FILTERS = [
   { id: "all", label: "All extensions" },
@@ -97,6 +101,7 @@ function matchesFilter(
 export default function InstalledRoute() {
   const { servers, loadStates, authStates, updateServer } = useExtensionActions();
   const openExtension = useSetAtom(openExtensionIdAtom);
+  const { plugins, togglePlugin } = usePluginActions();
   const latestVersions = useAtomValue(extensionLatestVersionsAtom);
   const addCustom = useOutletContext<(choice: AddCustomChoice) => void>();
   const [query, setQuery] = useState("");
@@ -121,6 +126,10 @@ export default function InstalledRoute() {
     [servers, latestVersions, loadStates, authStates],
   );
 
+  const pluginsByName = useMemo(
+    () => new Map(plugins.map((plugin) => [plugin.name, plugin])),
+    [plugins],
+  );
   const updateCount = rows.filter((row) => row.update).length;
   const filtered = rows.filter((row) => matchesFilter(filter, row));
   const filterLabel = FILTERS.find((item) => item.id === filter)?.label;
@@ -137,6 +146,23 @@ export default function InstalledRoute() {
         .sort((a, b) => b.score - a.score)
         .map((item) => item.row)
     : filtered;
+  const visiblePlugins = plugins.filter((plugin) => {
+    const { tone } = getPluginStatus(plugin, servers, loadStates, authStates);
+    const matches =
+      filter === "all" ||
+      (filter === "on" && plugin.enabled) ||
+      (filter === "off" && !plugin.enabled) ||
+      (filter === "attention" && (tone === "error" || tone === "warn"));
+    return (
+      matches &&
+      (!text ||
+        fuzzysort.single(
+          text,
+          `${plugin.displayName} ${plugin.description ?? ""} ${plugin.name}`,
+        ) !== null)
+    );
+  });
+  const nothingVisible = visible.length === 0 && visiblePlugins.length === 0;
 
   return (
     <>
@@ -204,6 +230,17 @@ export default function InstalledRoute() {
               <IconFileImport />
               Import File (.mcpb)
             </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuItem onSelect={() => addCustom("plugin-folder")}>
+                <IconFolder />
+                Plugin Folder
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => addCustom("plugin-file")}>
+                <IconFileZip />
+                Plugin File (.zip)
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -233,7 +270,7 @@ export default function InstalledRoute() {
         </Alert>
       ) : null}
 
-      {rows.length === 0 ? (
+      {rows.length === 0 && plugins.length === 0 ? (
         <Empty className="border">
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -253,7 +290,7 @@ export default function InstalledRoute() {
             </Button>
           </EmptyContent>
         </Empty>
-      ) : !text && visible.length === 0 ? (
+      ) : !text && nothingVisible ? (
         <Empty className="border">
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -268,7 +305,7 @@ export default function InstalledRoute() {
             </Button>
           </EmptyContent>
         </Empty>
-      ) : text && visible.length === 0 ? (
+      ) : text && nothingVisible ? (
         <Empty className="border">
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -314,8 +351,19 @@ export default function InstalledRoute() {
               </a>
             </li>
           )}
+          {visiblePlugins.map((plugin) => (
+            <li key={`plugin:${plugin.name}`} className="min-w-0">
+              <PluginCard
+                plugin={plugin}
+                status={getPluginStatus(plugin, servers, loadStates, authStates)}
+                onToggle={(enabled) => togglePlugin(plugin.name, enabled)}
+              />
+            </li>
+          ))}
           {visible.map((row) => {
             const { server, update } = row;
+            const plugin = server.pluginName ? pluginsByName.get(server.pluginName) : undefined;
+            const pluginOff = plugin?.enabled === false;
             const status = getServerStatus(
               loadStates[server.id],
               authStates[server.id],
@@ -342,7 +390,9 @@ export default function InstalledRoute() {
                     </CardDescription>
                     {row.source ? (
                       <CardAction>
-                        <Badge variant="outline">{row.source}</Badge>
+                        <Badge variant="outline" className="max-w-32">
+                          <span className="truncate">{plugin?.displayName ?? row.source}</span>
+                        </Badge>
                       </CardAction>
                     ) : null}
                   </CardHeader>
@@ -382,7 +432,9 @@ export default function InstalledRoute() {
                         </span>
                       </AdaptiveTooltipTrigger>
                       <AdaptiveTooltipContent className="max-w-xs wrap-anywhere">
-                        {status.description}
+                        {pluginOff
+                          ? `Turn on the ${plugin.displayName} plugin to use this.`
+                          : status.description}
                       </AdaptiveTooltipContent>
                     </AdaptiveTooltip>
                     {status.tone === "ok" &&
@@ -402,6 +454,7 @@ export default function InstalledRoute() {
                     <Switch
                       className="ml-auto"
                       checked={server.enabled}
+                      disabled={pluginOff}
                       aria-label={`Turn ${row.name} on or off`}
                       onCheckedChange={(enabled) => updateServer(server.id, { enabled })}
                     />

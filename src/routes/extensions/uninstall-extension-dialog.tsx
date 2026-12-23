@@ -10,6 +10,7 @@ import {
 
 interface UninstallExtensionDialogProps {
   serverName: string | null;
+  description?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
@@ -18,6 +19,7 @@ interface UninstallExtensionDialogProps {
 
 export function UninstallExtensionDialog({
   serverName,
+  description = "Are you sure you want to uninstall this extension?",
   open,
   onOpenChange,
   onConfirm,
@@ -32,7 +34,7 @@ export function UninstallExtensionDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{`Uninstall ${serverName}`}</DialogTitle>
-          <DialogDescription>Are you sure you want to uninstall this extension?</DialogDescription>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
 
         <DialogFooter>

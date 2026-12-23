@@ -223,7 +223,7 @@ export interface InstallDetails {
   pageUrl?: string;
 }
 
-function InstallHeader({
+export function InstallHeader({
   name,
   details,
   updating,

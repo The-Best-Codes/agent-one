@@ -23,7 +23,12 @@
       "csp": null,
       "assetProtocol": {
         "enable": true,
-        "scope": ["$APPLOCALDATA/chat-backgrounds/**/*", "$APPLOCALDATA/extensions/**/*"]
+        "scope": [
+          "$APPLOCALDATA/chat-backgrounds/**/*",
+          "$APPLOCALDATA/extensions/**/*",
+          "$APPLOCALDATA/plugins/**/*",
+          "$APPLOCALDATA/plugin-staging/**/*"
+        ]
       }
     }
   },

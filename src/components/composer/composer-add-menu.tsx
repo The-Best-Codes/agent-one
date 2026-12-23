@@ -45,7 +45,7 @@ import {
 } from "@/hooks/ai/use-model-catalog";
 import { getInstalledExtensionMetadata } from "@/lib/extensions/metadata";
 import { includesText } from "@/lib/intl";
-import { mcpServersAtom } from "@/lib/jotai/mcp-atoms";
+import { activeMcpServersAtom } from "@/lib/jotai/plugin-atoms";
 import { ExtensionIcon } from "@/routes/extensions/components/extension-icon";
 
 const TOOL_SEARCH_LABELS: Record<ToolSearchMode, string> = {
@@ -58,7 +58,7 @@ const TOOL_SEARCH_LABELS: Record<ToolSearchMode, string> = {
 const ExtensionsSubmenuContent = () => {
   const { currentModelConfig } = useModel();
   const updateModelConfig = useUpdateModelConfig();
-  const servers = useAtomValue(mcpServersAtom);
+  const servers = useAtomValue(activeMcpServersAtom);
   const { id: chatId } = useParams<{ id: string }>();
   const [query, setQuery] = useState("");
   const toolSearch = getToolSearchMode(currentModelConfig);

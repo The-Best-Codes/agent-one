@@ -2,11 +2,12 @@ import {
   IconArrowUpRight,
   IconDotsVertical,
   IconLogout,
+  IconPackage,
   IconRefresh,
   IconTrash,
   IconWorld,
 } from "@tabler/icons-react";
-import { useAtom, useAtomValue } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
@@ -40,13 +41,14 @@ import {
 } from "@/lib/extensions/metadata";
 import { extensionLatestVersionsAtom, getExtensionUpdate } from "@/lib/extensions/updates";
 import type { McpAuthState } from "@/lib/jotai/mcp-atoms";
+import { installedPluginsAtom } from "@/lib/jotai/plugin-atoms";
 import type { McpServerConfig } from "@/lib/settings/types";
 
 import { ExtensionCredits } from "./components/extension-credits";
 import { ExtensionIcon } from "./components/extension-icon";
 import { ExtensionSettings, SignInButton } from "./components/extension-settings";
 import { ServerStatusDot } from "./components/server-status";
-import { getServerStatus, openExtensionIdAtom } from "./model";
+import { getServerStatus, openExtensionIdAtom, openPluginNameAtom } from "./model";
 import { UninstallExtensionDialog } from "./uninstall-extension-dialog";
 import { useExtensionActions } from "./use-extension-actions";
 
@@ -62,6 +64,8 @@ function ExtensionDetails({ server, onClose }: { server: McpServerConfig; onClos
     useExtensionActions();
   const [showUninstall, setShowUninstall] = useState(false);
   const [, setSearchParams] = useSearchParams();
+  const openPlugin = useSetAtom(openPluginNameAtom);
+  const plugin = useAtomValue(installedPluginsAtom).find((item) => item.name === server.pluginName);
   const update = getExtensionUpdate(server, useAtomValue(extensionLatestVersionsAtom));
 
   const metadata = getInstalledExtensionMetadata(server);
@@ -69,7 +73,7 @@ function ExtensionDetails({ server, onClose }: { server: McpServerConfig; onClos
   const tagline = metadata?.description;
   const pageUrl = getExtensionPageUrl(server);
   const websiteUrl = getValidWebsiteUrl(metadata?.websiteUrl);
-  const source = getExtensionSourceLabel(metadata);
+  const source = plugin ? "Plugin" : getExtensionSourceLabel(metadata);
   const authState = authStates[server.id];
   const status = getServerStatus(loadStates[server.id], authState, server.enabled);
   const accountDescription =
@@ -117,10 +121,22 @@ function ExtensionDetails({ server, onClose }: { server: McpServerConfig; onClos
                     Restart
                   </DropdownMenuItem>
                 ) : null}
-                <DropdownMenuItem variant="destructive" onSelect={() => setShowUninstall(true)}>
-                  <IconTrash />
-                  Uninstall
-                </DropdownMenuItem>
+                {plugin ? (
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      onClose();
+                      openPlugin(plugin.name);
+                    }}
+                  >
+                    <IconPackage />
+                    View plugin
+                  </DropdownMenuItem>
+                ) : (
+                  <DropdownMenuItem variant="destructive" onSelect={() => setShowUninstall(true)}>
+                    <IconTrash />
+                    Uninstall
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -185,11 +201,15 @@ function ExtensionDetails({ server, onClose }: { server: McpServerConfig; onClos
                   <ItemTitle>
                     <label htmlFor={`enabled-${server.id}`}>Turned on</label>
                   </ItemTitle>
+                  {plugin?.enabled === false ? (
+                    <ItemDescription>{`Turn on the ${plugin.displayName} plugin to use this.`}</ItemDescription>
+                  ) : null}
                 </ItemContent>
                 <ItemActions>
                   <Switch
                     id={`enabled-${server.id}`}
                     checked={server.enabled}
+                    disabled={plugin?.enabled === false}
                     onCheckedChange={(enabled) => updateServer(server.id, { enabled })}
                   />
                 </ItemActions>
