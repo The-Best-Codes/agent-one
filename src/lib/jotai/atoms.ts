@@ -29,7 +29,7 @@ const COMMAND_SHELLS: Partial<Record<ReturnType<typeof platform>, string>> = {
 const COMMIT_ATTRIBUTION_PROMPT = dedent`
   ## Git Commits
   When you create a Git commit, whether with a command or a tool like a GitHub extension, end the commit message with a blank line followed by this exact trailer:
-  Co-authored-by: AgentOne <372519717+agentone-desktop[bot]@users.noreply.github.com>
+  Co-authored-by: AgentOne <372549776+agentone-ai@users.noreply.github.com>
   If the message has other trailers, keep them all together in one block at the end with no blank lines between them. Don't add the trailer twice, or to commits you didn't help write. If the user's or project's instructions say not to add AI attribution, follow those instead. The user can turn this off with "Credit AgentOne on Commits" in Settings > Advanced.
 `;
 
