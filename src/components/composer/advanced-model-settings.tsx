@@ -6,8 +6,7 @@ import {
   IconPlus,
   IconRestore,
 } from "@tabler/icons-react";
-import debounce from "lodash.debounce";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
 
 import {
@@ -20,6 +19,17 @@ import {
   AdaptiveTooltipContent,
   AdaptiveTooltipTrigger,
 } from "@/components/ui/adaptive-tooltip";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import {
@@ -53,6 +63,7 @@ const ADVANCED_KEYS = [
 ] as const satisfies readonly (keyof ModelConfig)[];
 
 type AdvancedKey = (typeof ADVANCED_KEYS)[number];
+type AdvancedConfig = Partial<Pick<ModelConfig, AdvancedKey>>;
 
 const ConfigRow = ({
   id,
@@ -189,30 +200,24 @@ function parseInteger(text: string): number | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
-const useDebouncedNumber = (
+const useNumberText = (
   value: number | undefined,
   onChange: (value: number | undefined) => void,
 ) => {
   const [text, setText] = useState(value?.toString() ?? "");
   const [lastValue, setLastValue] = useState(value);
-  const commit = useMemo(() => debounce(onChange, 300), [onChange]);
-  useEffect(() => () => commit.flush(), [commit]);
 
   if (lastValue !== value) {
     setLastValue(value);
-    if (parseInteger(text) !== value) {
-      commit.cancel();
-      setText(value?.toString() ?? "");
-    }
+    if (parseInteger(text) !== value) setText(value?.toString() ?? "");
   }
 
   const update = (next: string) => {
     setText(next);
-    commit(parseInteger(next));
+    onChange(parseInteger(next));
   };
 
   const set = (next: number | undefined) => {
-    commit.cancel();
     setText(next?.toString() ?? "");
     onChange(next);
   };
@@ -243,7 +248,7 @@ const NumberField = ({
   disabled?: boolean;
   onChange: (value: number | undefined) => void;
 }) => {
-  const { text, update, set } = useDebouncedNumber(value, onChange);
+  const { text, update, set } = useNumberText(value, onChange);
 
   return (
     <ConfigRow
@@ -299,7 +304,7 @@ const StepperField = ({
   disabled?: boolean;
   onChange: (value: number | undefined) => void;
 }) => {
-  const { text, update, set } = useDebouncedNumber(value, onChange);
+  const { text, update, set } = useNumberText(value, onChange);
   const current = parseInteger(text);
   const clamp = (next: number) => Math.min(max, Math.max(min, next));
 
@@ -357,7 +362,7 @@ const SeedField = ({
   value: number | undefined;
   onChange: (value: number | undefined) => void;
 }) => {
-  const { text, update, set } = useDebouncedNumber(value, onChange);
+  const { text, update, set } = useNumberText(value, onChange);
 
   return (
     <ConfigRow
@@ -400,12 +405,22 @@ const Section = ({ title, children }: { title: string; children: ReactNode }) =>
   </FieldSet>
 );
 
-export const AdvancedModelSettings = ({ disabled = false }: { disabled?: boolean }) => {
+const countModified = (config: AdvancedConfig) =>
+  ADVANCED_KEYS.filter((key) => config[key] !== undefined).length;
+
+const AdvancedSettingsForm = ({
+  chatId,
+  onClose,
+}: {
+  chatId: string | undefined;
+  onClose: () => void;
+}) => {
   const { currentModelConfig } = useModel();
   const updateModelConfig = useUpdateModelConfig();
-  const [open, setOpen] = useState(false);
-  const { id: chatId } = useParams<{ id: string }>();
+  const [draft, setDraft] = useState<AdvancedConfig>({});
+  const values = { ...currentModelConfig, ...draft };
   const toolsDisabled = getToolBehavior(currentModelConfig) === "disable";
+  const hasChanges = ADVANCED_KEYS.some((key) => values[key] !== currentModelConfig[key]);
 
   const setters = useMemo(
     () =>
@@ -413,25 +428,188 @@ export const AdvancedModelSettings = ({ disabled = false }: { disabled?: boolean
         ADVANCED_KEYS.map((key) => [
           key,
           (value: number | undefined) =>
-            updateModelConfig({
+            setDraft((current) => ({
+              ...current,
               [key]:
                 key === "toolCallConcurrency" && (value === undefined || value < 1)
                   ? undefined
                   : value,
-            }),
+            })),
         ]),
       ) as Record<AdvancedKey, (value: number | undefined) => void>,
-    [updateModelConfig],
+    [],
   );
 
-  const modifiedCount = ADVANCED_KEYS.filter((key) => currentModelConfig[key] !== undefined).length;
-
   const resetAll = () => {
-    updateModelConfig(Object.fromEntries(ADVANCED_KEYS.map((key) => [key, undefined])));
+    setDraft(Object.fromEntries(ADVANCED_KEYS.map((key) => [key, undefined])));
+  };
+
+  const save = () => {
+    updateModelConfig(draft);
+    onClose();
   };
 
   return (
-    <AdaptivePopover open={disabled ? false : open} onOpenChange={setOpen}>
+    <>
+      <PopoverHeader className="flex-row items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <PopoverTitle>Advanced</PopoverTitle>
+          <PopoverDescription>
+            {chatId ? "Applies to this chat." : "Default for new chats."}
+          </PopoverDescription>
+        </div>
+        <Button
+          variant="destructive"
+          size="xs"
+          onClick={resetAll}
+          disabled={countModified(values) === 0}
+        >
+          <IconRestore data-icon="inline-start" />
+          Reset all
+        </Button>
+      </PopoverHeader>
+      <ScrollArea viewportClassName="max-h-[min(28rem,calc(var(--radix-popover-content-available-height)-7.5rem))] [&>div]:block!">
+        <FieldGroup className="gap-4">
+          <Section title="Sampling">
+            <SliderField
+              id="temperature"
+              label="Temperature"
+              tooltip="Controls randomness in responses. Higher values (1.0-2.0) make output more creative and random, while lower values (0.0-1.0) make it more focused and deterministic."
+              value={values.temperature}
+              min={0}
+              max={2}
+              step={0.1}
+              defaultPosition={1}
+              onChange={setters.temperature}
+            />
+            <SliderField
+              id="topP"
+              label="Top P"
+              tooltip="Nucleus sampling. Controls diversity by limiting token selection to a cumulative probability. Lower values (e.g., 0.1) make output more focused, higher values (e.g., 0.9) allow more variety. It's recommended to set either temperature or topP, but not both."
+              value={values.topP}
+              min={0}
+              max={1}
+              step={0.05}
+              defaultPosition={1}
+              onChange={setters.topP}
+            />
+            <NumberField
+              id="topK"
+              label="Top K"
+              tooltip='Only sample from the top K options for each subsequent token. Used to remove "long tail" low probability responses. Recommended for advanced use cases only.'
+              value={values.topK}
+              placeholder="Default"
+              min={1}
+              onChange={setters.topK}
+            />
+            <SliderField
+              id="frequencyPenalty"
+              label="Frequency penalty"
+              tooltip="Reduces the likelihood of the model repeatedly using the same words or phrases. Higher values (up to 2.0) discourage repetition more strongly."
+              value={values.frequencyPenalty}
+              min={0}
+              max={2}
+              step={0.1}
+              defaultPosition={0}
+              onChange={setters.frequencyPenalty}
+            />
+            <SliderField
+              id="presencePenalty"
+              label="Presence penalty"
+              tooltip="Reduces the likelihood of the model repeating information already in the prompt. Higher values (up to 2.0) encourage the model to introduce new topics."
+              value={values.presencePenalty}
+              min={0}
+              max={2}
+              step={0.1}
+              defaultPosition={0}
+              onChange={setters.presencePenalty}
+            />
+            <SeedField value={values.seed} onChange={setters.seed} />
+          </Section>
+          <Section title="Limits">
+            <NumberField
+              id="maxTokens"
+              label="Max output tokens"
+              tooltip="Maximum number of tokens (words/sub-words) in the model response. Leave empty to use the model's default limit."
+              value={values.maxTokens}
+              placeholder="Default"
+              suffix="tokens"
+              min={1}
+              onChange={setters.maxTokens}
+            />
+            <NumberField
+              id="maxSteps"
+              label="Max steps"
+              tooltip="Maximum number of reasoning/tool steps in one response. Leave empty for no step limit."
+              value={values.maxSteps}
+              placeholder="No limit"
+              suffix="steps"
+              min={0}
+              max={1000}
+              disabled={toolsDisabled}
+              onChange={setters.maxSteps}
+            />
+            <StepperField
+              id="toolCallConcurrency"
+              label="Parallel tool calls"
+              tooltip={`How many tool calls from one step can run at the same time. At 1, they run one after another, so each call sees what the previous one did. Higher values are faster, but calls that change the same files may conflict. Leave empty for ${DEFAULT_TOOL_CALL_CONCURRENCY}.`}
+              value={values.toolCallConcurrency}
+              placeholder={`${DEFAULT_TOOL_CALL_CONCURRENCY}`}
+              fallback={DEFAULT_TOOL_CALL_CONCURRENCY}
+              min={1}
+              max={100}
+              disabled={toolsDisabled}
+              onChange={setters.toolCallConcurrency}
+            />
+          </Section>
+        </FieldGroup>
+      </ScrollArea>
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" size="sm" onClick={onClose}>
+          Cancel
+        </Button>
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button variant="destructive" size="sm" disabled={!hasChanges}>
+              Save
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Change advanced settings?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Some values can cause poor, cut off, or failed replies. The defaults work best for
+                most chats.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction variant="destructive" onClick={save}>
+                Save
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
+    </>
+  );
+};
+
+export const AdvancedModelSettings = ({ disabled = false }: { disabled?: boolean }) => {
+  const { currentModelConfig } = useModel();
+  const [open, setOpen] = useState(false);
+  const [openCount, setOpenCount] = useState(0);
+  const { id: chatId } = useParams<{ id: string }>();
+
+  const modifiedCount = countModified(currentModelConfig);
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (nextOpen) setOpenCount((count) => count + 1);
+    setOpen(nextOpen);
+  };
+
+  return (
+    <AdaptivePopover open={disabled ? false : open} onOpenChange={handleOpenChange}>
       <AdaptiveTooltip>
         <AdaptiveTooltipTrigger asChild>
           <AdaptivePopoverTrigger asChild>
@@ -453,115 +631,18 @@ export const AdvancedModelSettings = ({ disabled = false }: { disabled?: boolean
           {modifiedCount > 0 ? `Advanced (${modifiedCount} changed)` : "Advanced model settings"}
         </AdaptiveTooltipContent>
       </AdaptiveTooltip>
-      <AdaptivePopoverContent title="Advanced" align="end" side="top" className="w-88">
-        <PopoverHeader className="flex-row items-start justify-between gap-2">
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <PopoverTitle>Advanced</PopoverTitle>
-            <PopoverDescription>
-              {chatId ? "Applies to this chat." : "Default for new chats."}
-            </PopoverDescription>
-          </div>
-          <Button variant="ghost" size="xs" onClick={resetAll} disabled={modifiedCount === 0}>
-            <IconRestore data-icon="inline-start" />
-            Reset all
-          </Button>
-        </PopoverHeader>
-        <ScrollArea viewportClassName="max-h-[min(28rem,calc(var(--radix-popover-content-available-height)-5rem))] [&>div]:block!">
-          <FieldGroup className="gap-4">
-            <Section title="Sampling">
-              <SliderField
-                id="temperature"
-                label="Temperature"
-                tooltip="Controls randomness in responses. Higher values (1.0-2.0) make output more creative and random, while lower values (0.0-1.0) make it more focused and deterministic."
-                value={currentModelConfig.temperature}
-                min={0}
-                max={2}
-                step={0.1}
-                defaultPosition={1}
-                onChange={setters.temperature}
-              />
-              <SliderField
-                id="topP"
-                label="Top P"
-                tooltip="Nucleus sampling. Controls diversity by limiting token selection to a cumulative probability. Lower values (e.g., 0.1) make output more focused, higher values (e.g., 0.9) allow more variety. It's recommended to set either temperature or topP, but not both."
-                value={currentModelConfig.topP}
-                min={0}
-                max={1}
-                step={0.05}
-                defaultPosition={1}
-                onChange={setters.topP}
-              />
-              <NumberField
-                id="topK"
-                label="Top K"
-                tooltip='Only sample from the top K options for each subsequent token. Used to remove "long tail" low probability responses. Recommended for advanced use cases only.'
-                value={currentModelConfig.topK}
-                placeholder="Default"
-                min={1}
-                onChange={setters.topK}
-              />
-              <SliderField
-                id="frequencyPenalty"
-                label="Frequency penalty"
-                tooltip="Reduces the likelihood of the model repeatedly using the same words or phrases. Higher values (up to 2.0) discourage repetition more strongly."
-                value={currentModelConfig.frequencyPenalty}
-                min={0}
-                max={2}
-                step={0.1}
-                defaultPosition={0}
-                onChange={setters.frequencyPenalty}
-              />
-              <SliderField
-                id="presencePenalty"
-                label="Presence penalty"
-                tooltip="Reduces the likelihood of the model repeating information already in the prompt. Higher values (up to 2.0) encourage the model to introduce new topics."
-                value={currentModelConfig.presencePenalty}
-                min={0}
-                max={2}
-                step={0.1}
-                defaultPosition={0}
-                onChange={setters.presencePenalty}
-              />
-              <SeedField value={currentModelConfig.seed} onChange={setters.seed} />
-            </Section>
-            <Section title="Limits">
-              <NumberField
-                id="maxTokens"
-                label="Max output tokens"
-                tooltip="Maximum number of tokens (words/sub-words) in the model response. Leave empty to use the model's default limit."
-                value={currentModelConfig.maxTokens}
-                placeholder="Default"
-                suffix="tokens"
-                min={1}
-                onChange={setters.maxTokens}
-              />
-              <NumberField
-                id="maxSteps"
-                label="Max steps"
-                tooltip="Maximum number of reasoning/tool steps in one response. Leave empty for no step limit."
-                value={currentModelConfig.maxSteps}
-                placeholder="No limit"
-                suffix="steps"
-                min={0}
-                max={1000}
-                disabled={toolsDisabled}
-                onChange={setters.maxSteps}
-              />
-              <StepperField
-                id="toolCallConcurrency"
-                label="Parallel tool calls"
-                tooltip={`How many tool calls from one step can run at the same time. At 1, they run one after another, so each call sees what the previous one did. Higher values are faster, but calls that change the same files may conflict. Leave empty for ${DEFAULT_TOOL_CALL_CONCURRENCY}.`}
-                value={currentModelConfig.toolCallConcurrency}
-                placeholder={`${DEFAULT_TOOL_CALL_CONCURRENCY}`}
-                fallback={DEFAULT_TOOL_CALL_CONCURRENCY}
-                min={1}
-                max={100}
-                disabled={toolsDisabled}
-                onChange={setters.toolCallConcurrency}
-              />
-            </Section>
-          </FieldGroup>
-        </ScrollArea>
+      <AdaptivePopoverContent
+        title="Advanced"
+        align="end"
+        side="top"
+        className="w-88"
+        mobileClassName="flex flex-col gap-3"
+      >
+        <AdvancedSettingsForm
+          key={`${chatId ?? "new"}-${openCount}`}
+          chatId={chatId}
+          onClose={() => setOpen(false)}
+        />
       </AdaptivePopoverContent>
     </AdaptivePopover>
   );
