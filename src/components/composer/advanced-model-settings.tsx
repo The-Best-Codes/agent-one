@@ -65,6 +65,11 @@ const ADVANCED_KEYS = [
 type AdvancedKey = (typeof ADVANCED_KEYS)[number];
 type AdvancedConfig = Partial<Pick<ModelConfig, AdvancedKey>>;
 
+const AGENT_ONE_KEYS: readonly AdvancedKey[] = ["maxSteps", "toolCallConcurrency"];
+
+const getAvailableKeys = (isAgentOne: boolean): readonly AdvancedKey[] =>
+  isAgentOne ? AGENT_ONE_KEYS : ADVANCED_KEYS;
+
 const ConfigRow = ({
   id,
   label,
@@ -405,20 +410,23 @@ const Section = ({ title, children }: { title: string; children: ReactNode }) =>
   </FieldSet>
 );
 
-const countModified = (config: AdvancedConfig) =>
-  ADVANCED_KEYS.filter((key) => config[key] !== undefined).length;
+const countModified = (config: AdvancedConfig, keys: readonly AdvancedKey[]) =>
+  keys.filter((key) => config[key] !== undefined).length;
 
 const AdvancedSettingsForm = ({
   chatId,
+  isAgentOne,
   onClose,
 }: {
   chatId: string | undefined;
+  isAgentOne: boolean;
   onClose: () => void;
 }) => {
   const { currentModelConfig } = useModel();
   const updateModelConfig = useUpdateModelConfig();
   const [draft, setDraft] = useState<AdvancedConfig>({});
   const values = { ...currentModelConfig, ...draft };
+  const availableKeys = getAvailableKeys(isAgentOne);
   const toolsDisabled = getToolBehavior(currentModelConfig) === "disable";
   const hasChanges = ADVANCED_KEYS.some((key) => values[key] !== currentModelConfig[key]);
 
@@ -441,7 +449,7 @@ const AdvancedSettingsForm = ({
   );
 
   const resetAll = () => {
-    setDraft(Object.fromEntries(ADVANCED_KEYS.map((key) => [key, undefined])));
+    setDraft(Object.fromEntries(availableKeys.map((key) => [key, undefined])));
   };
 
   const save = () => {
@@ -462,7 +470,7 @@ const AdvancedSettingsForm = ({
           variant="destructive"
           size="xs"
           onClick={resetAll}
-          disabled={countModified(values) === 0}
+          disabled={countModified(values, availableKeys) === 0}
         >
           <IconRestore data-icon="inline-start" />
           Reset all
@@ -470,73 +478,77 @@ const AdvancedSettingsForm = ({
       </PopoverHeader>
       <ScrollArea viewportClassName="max-h-[min(28rem,calc(var(--radix-popover-content-available-height)-7.5rem))] [&>div]:block!">
         <FieldGroup className="gap-4">
-          <Section title="Sampling">
-            <SliderField
-              id="temperature"
-              label="Temperature"
-              tooltip="Controls randomness in responses. Higher values (1.0-2.0) make output more creative and random, while lower values (0.0-1.0) make it more focused and deterministic."
-              value={values.temperature}
-              min={0}
-              max={2}
-              step={0.1}
-              defaultPosition={1}
-              onChange={setters.temperature}
-            />
-            <SliderField
-              id="topP"
-              label="Top P"
-              tooltip="Nucleus sampling. Controls diversity by limiting token selection to a cumulative probability. Lower values (e.g., 0.1) make output more focused, higher values (e.g., 0.9) allow more variety. It's recommended to set either temperature or topP, but not both."
-              value={values.topP}
-              min={0}
-              max={1}
-              step={0.05}
-              defaultPosition={1}
-              onChange={setters.topP}
-            />
-            <NumberField
-              id="topK"
-              label="Top K"
-              tooltip='Only sample from the top K options for each subsequent token. Used to remove "long tail" low probability responses. Recommended for advanced use cases only.'
-              value={values.topK}
-              placeholder="Default"
-              min={1}
-              onChange={setters.topK}
-            />
-            <SliderField
-              id="frequencyPenalty"
-              label="Frequency penalty"
-              tooltip="Reduces the likelihood of the model repeatedly using the same words or phrases. Higher values (up to 2.0) discourage repetition more strongly."
-              value={values.frequencyPenalty}
-              min={0}
-              max={2}
-              step={0.1}
-              defaultPosition={0}
-              onChange={setters.frequencyPenalty}
-            />
-            <SliderField
-              id="presencePenalty"
-              label="Presence penalty"
-              tooltip="Reduces the likelihood of the model repeating information already in the prompt. Higher values (up to 2.0) encourage the model to introduce new topics."
-              value={values.presencePenalty}
-              min={0}
-              max={2}
-              step={0.1}
-              defaultPosition={0}
-              onChange={setters.presencePenalty}
-            />
-            <SeedField value={values.seed} onChange={setters.seed} />
-          </Section>
+          {!isAgentOne && (
+            <Section title="Sampling">
+              <SliderField
+                id="temperature"
+                label="Temperature"
+                tooltip="Controls randomness in responses. Higher values (1.0-2.0) make output more creative and random, while lower values (0.0-1.0) make it more focused and deterministic."
+                value={values.temperature}
+                min={0}
+                max={2}
+                step={0.1}
+                defaultPosition={1}
+                onChange={setters.temperature}
+              />
+              <SliderField
+                id="topP"
+                label="Top P"
+                tooltip="Nucleus sampling. Controls diversity by limiting token selection to a cumulative probability. Lower values (e.g., 0.1) make output more focused, higher values (e.g., 0.9) allow more variety. It's recommended to set either temperature or topP, but not both."
+                value={values.topP}
+                min={0}
+                max={1}
+                step={0.05}
+                defaultPosition={1}
+                onChange={setters.topP}
+              />
+              <NumberField
+                id="topK"
+                label="Top K"
+                tooltip='Only sample from the top K options for each subsequent token. Used to remove "long tail" low probability responses. Recommended for advanced use cases only.'
+                value={values.topK}
+                placeholder="Default"
+                min={1}
+                onChange={setters.topK}
+              />
+              <SliderField
+                id="frequencyPenalty"
+                label="Frequency penalty"
+                tooltip="Reduces the likelihood of the model repeatedly using the same words or phrases. Higher values (up to 2.0) discourage repetition more strongly."
+                value={values.frequencyPenalty}
+                min={0}
+                max={2}
+                step={0.1}
+                defaultPosition={0}
+                onChange={setters.frequencyPenalty}
+              />
+              <SliderField
+                id="presencePenalty"
+                label="Presence penalty"
+                tooltip="Reduces the likelihood of the model repeating information already in the prompt. Higher values (up to 2.0) encourage the model to introduce new topics."
+                value={values.presencePenalty}
+                min={0}
+                max={2}
+                step={0.1}
+                defaultPosition={0}
+                onChange={setters.presencePenalty}
+              />
+              <SeedField value={values.seed} onChange={setters.seed} />
+            </Section>
+          )}
           <Section title="Limits">
-            <NumberField
-              id="maxTokens"
-              label="Max output tokens"
-              tooltip="Maximum number of tokens (words/sub-words) in the model response. Leave empty to use the model's default limit."
-              value={values.maxTokens}
-              placeholder="Default"
-              suffix="tokens"
-              min={1}
-              onChange={setters.maxTokens}
-            />
+            {!isAgentOne && (
+              <NumberField
+                id="maxTokens"
+                label="Max output tokens"
+                tooltip="Maximum number of tokens (words/sub-words) in the model response. Leave empty to use the model's default limit."
+                value={values.maxTokens}
+                placeholder="Default"
+                suffix="tokens"
+                min={1}
+                onChange={setters.maxTokens}
+              />
+            )}
             <NumberField
               id="maxSteps"
               label="Max steps"
@@ -596,12 +608,13 @@ const AdvancedSettingsForm = ({
 };
 
 export const AdvancedModelSettings = ({ disabled = false }: { disabled?: boolean }) => {
-  const { currentModelConfig } = useModel();
+  const { currentModel, currentModelConfig } = useModel();
   const [open, setOpen] = useState(false);
   const [openCount, setOpenCount] = useState(0);
   const { id: chatId } = useParams<{ id: string }>();
 
-  const modifiedCount = countModified(currentModelConfig);
+  const isAgentOne = currentModel?.providerId === "agent-one";
+  const modifiedCount = countModified(currentModelConfig, getAvailableKeys(isAgentOne));
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (nextOpen) setOpenCount((count) => count + 1);
@@ -641,6 +654,7 @@ export const AdvancedModelSettings = ({ disabled = false }: { disabled?: boolean
         <AdvancedSettingsForm
           key={`${chatId ?? "new"}-${openCount}`}
           chatId={chatId}
+          isAgentOne={isAgentOne}
           onClose={() => setOpen(false)}
         />
       </AdaptivePopoverContent>
