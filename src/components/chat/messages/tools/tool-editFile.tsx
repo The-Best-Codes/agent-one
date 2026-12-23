@@ -109,11 +109,11 @@ export const MessagePartToolEditFile = ({ part }: EditFileToolPartProps) => {
               AgentOne wants to edit <span className="font-mono text-xs">{filePath}</span>
             </span>
           </div>
-          {input?.oldContent && input?.newContent && (
+          {(input?.oldContent || input?.newContent) && (
             <div className="border-border overflow-hidden rounded-sm border">
               <DiffView
-                oldContent={input.oldContent}
-                newContent={input.newContent}
+                oldContent={input.oldContent ?? ""}
+                newContent={input.newContent ?? ""}
                 filePath={filePath}
               />
             </div>
@@ -181,8 +181,8 @@ export const MessagePartToolEditFile = ({ part }: EditFileToolPartProps) => {
     }
 
     case "output-available": {
-      const oldContent = input?.oldContent;
-      const newContent = input?.newContent;
+      const oldContent = input?.oldContent ?? "";
+      const newContent = input?.newContent ?? "";
 
       return (
         <Accordion
@@ -226,7 +226,7 @@ export const MessagePartToolEditFile = ({ part }: EditFileToolPartProps) => {
               </span>
             </AccordionTrigger>
             <AccordionContent className="p-0 pt-2">
-              {oldContent && newContent ? (
+              {oldContent || newContent ? (
                 <div className="border-border w-full overflow-hidden rounded-sm border">
                   <DiffView oldContent={oldContent} newContent={newContent} filePath={filePath} />
                 </div>

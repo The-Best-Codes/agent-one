@@ -163,7 +163,7 @@ export function AccountStatus() {
       )}
       {(user || isAuthLoading) && (
         <SettingsTarget id="setting-credits-used" className="flex flex-col gap-4">
-          {isAuthLoading || billingLoading || (user && !customerState) ? (
+          {isAuthLoading || billingLoading || (user && !customerState && !billingError) ? (
             <div className="flex flex-col gap-4">
               <div className="flex items-start justify-between gap-4">
                 <div className="flex flex-col gap-1">

@@ -35,6 +35,7 @@ type MarkdownBlock = {
   content: string;
   lang?: string;
   complete?: boolean;
+  linkLabel?: string;
 };
 
 type ParsedMarkdown = {
@@ -60,7 +61,18 @@ function tokenToBlock(token: Token): MarkdownBlock {
   return {
     type: token.type,
     content: token.raw,
+    linkLabel: token.type === "def" ? (token as Tokens.Def).tag : undefined,
   };
+}
+
+function getUsedLinkDefinitions(block: MarkdownBlock, linkDefinitions: MarkdownBlock[]) {
+  if (linkDefinitions.length === 0 || block.type === "code" || block.type === "def") return "";
+
+  const text = block.content.toLowerCase().replace(/\s+/g, " ");
+  return linkDefinitions
+    .filter((definition) => text.includes(`[${definition.linkLabel}]`))
+    .map((definition) => definition.content.trim())
+    .join("\n");
 }
 
 function parseMarkdownIntoBlocks(
@@ -218,6 +230,7 @@ const MemoizedMarkdownBlock = memo(
   ({
     block,
     complete,
+    linkDefinitions,
     markdownOptions,
     messageRole,
     remendEnabled,
@@ -225,6 +238,7 @@ const MemoizedMarkdownBlock = memo(
   }: {
     block: MarkdownBlock;
     complete?: boolean;
+    linkDefinitions: string;
     markdownOptions: MarkdownToJSX.Options;
     messageRole: UIMessage["role"];
     remendEnabled: boolean;
@@ -246,7 +260,11 @@ const MemoizedMarkdownBlock = memo(
       );
     } else {
       const completedContent = remendEnabled ? remend(content) : content;
-      return <Markdown options={markdownOptions}>{completedContent}</Markdown>;
+      return (
+        <Markdown options={markdownOptions}>
+          {linkDefinitions ? `${completedContent}\n\n${linkDefinitions}` : completedContent}
+        </Markdown>
+      );
     }
   },
   (prevProps, nextProps) => {
@@ -255,6 +273,7 @@ const MemoizedMarkdownBlock = memo(
       prevProps.block.content === nextProps.block.content &&
       prevProps.block.lang === nextProps.block.lang &&
       prevProps.complete === nextProps.complete &&
+      prevProps.linkDefinitions === nextProps.linkDefinitions &&
       prevProps.markdownOptions === nextProps.markdownOptions &&
       prevProps.remendEnabled === nextProps.remendEnabled &&
       prevProps.simpleCodeBlocks === nextProps.simpleCodeBlocks
@@ -292,10 +311,18 @@ export const MemoizedMarkdown = memo(
       [allowInternalLinks, id],
     );
 
+    const linkDefinitions = blocks.filter(
+      (block, index) =>
+        block.linkLabel &&
+        !block.linkLabel.startsWith("^") &&
+        (!streaming || index < blocks.length - 1),
+    );
+
     return blocks.map((block, index) => (
       <MemoizedMarkdownBlock
         block={block}
         complete={block.type === "code" ? block.complete || !streaming : undefined}
+        linkDefinitions={getUsedLinkDefinitions(block, linkDefinitions)}
         markdownOptions={markdownOptions}
         messageRole={messageRole}
         remendEnabled={remendEnabled}

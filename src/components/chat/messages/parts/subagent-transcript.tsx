@@ -9,7 +9,7 @@ import { MessagePartReasoning } from "./reasoning";
 import { MessagePartStepStart } from "./step-start";
 import { MessagePartText } from "./text";
 
-export function SubagentTranscript({ message }: { message: UIMessage }) {
+export function SubagentTranscript({ message, isBusy }: { message: UIMessage; isBusy: boolean }) {
   return (
     <div className="flex flex-col gap-2">
       {message.parts.map((part, index) => {
@@ -24,10 +24,18 @@ export function SubagentTranscript({ message }: { message: UIMessage }) {
                 id={message.id}
                 text={part.text}
                 messageRole={message.role}
+                isBusy={isBusy && part.state === "streaming"}
               />
             );
           case "reasoning":
-            return <MessagePartReasoning key={key} id={message.id} text={part.text} />;
+            return (
+              <MessagePartReasoning
+                key={key}
+                id={message.id}
+                text={part.text}
+                isBusy={isBusy && part.state === "streaming"}
+              />
+            );
           case "step-start":
             return <MessagePartStepStart key={key} />;
           case "file":

@@ -244,7 +244,7 @@ export const MessagePartToolSubAgent = ({ part }: SubAgentToolPartProps) => {
                 {input?.model && <SubAgentModel modelId={input.model} />}
                 {displayedMessage ? (
                   <ChatApprovalHandlerContext.Provider value={nestedApprovalHandler}>
-                    <SubagentTranscript message={displayedMessage} />
+                    <SubagentTranscript message={displayedMessage} isBusy={showSpinnerIcon} />
                   </ChatApprovalHandlerContext.Provider>
                 ) : null}
                 {errorText && <div className="text-destructive text-xs">{errorText}</div>}

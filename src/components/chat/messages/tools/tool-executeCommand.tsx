@@ -61,19 +61,25 @@ const EMPTY_OUTPUT: ExecuteCommandOutput = {
 function applyCarriageReturns(text: string): string {
   let result = "";
   let lineBuffer = "";
+  let isAtLineStart = false;
 
   for (const char of text.replaceAll("\r\n", "\n")) {
     if (char === "\r") {
-      lineBuffer = "";
+      isAtLineStart = true;
       continue;
     }
 
     if (char === "\n") {
       result += `${lineBuffer}\n`;
       lineBuffer = "";
+      isAtLineStart = false;
       continue;
     }
 
+    if (isAtLineStart) {
+      lineBuffer = "";
+      isAtLineStart = false;
+    }
     lineBuffer += char;
   }
 

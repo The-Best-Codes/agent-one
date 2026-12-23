@@ -105,7 +105,13 @@ export const MessagePartReasoning = ({
           ) : shouldUsePerformantRenderer ? (
             <PerformantMarkdown content={text} />
           ) : shouldRenderMarkdown ? (
-            <MemoizedMarkdown id={id} content={text} messageRole="assistant" simpleCodeBlocks />
+            <MemoizedMarkdown
+              id={id}
+              content={text}
+              messageRole="assistant"
+              simpleCodeBlocks
+              streaming={isLoading}
+            />
           ) : (
             <pre
               className="text-base wrap-break-word whitespace-pre-wrap"
