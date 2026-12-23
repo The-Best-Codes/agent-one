@@ -529,6 +529,13 @@ export const SETTINGS = {
       "Show a warning before switching the permission mode to YOLO, which runs tools without asking for your approval.",
     default: true,
   }),
+  COMMIT_ATTRIBUTION: toggle({
+    keywords: ["git", "github", "commit", "co-author", "co-authored-by", "attribution", "credit"],
+    label: "Credit AgentOne on commits",
+    description: "Add AgentOne as a co-author on Git commits it makes for you.",
+    default: true,
+    ai: "write",
+  }),
   AUTO_UPDATE: toggle({
     keywords: ["updates", "auto update", "download", "install", "version"],
     label: "Automatically download and install updates",

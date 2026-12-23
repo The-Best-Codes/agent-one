@@ -26,12 +26,20 @@ const COMMAND_SHELLS: Partial<Record<ReturnType<typeof platform>, string>> = {
   macos: "zsh",
 };
 
+const COMMIT_ATTRIBUTION_PROMPT = dedent`
+  ## Git Commits
+  When you create a Git commit, whether with a command or a tool like a GitHub extension, end the commit message with a blank line followed by this exact trailer:
+  Co-authored-by: AgentOne <372519717+agentone-desktop[bot]@users.noreply.github.com>
+  If the message has other trailers, keep them all together in one block at the end with no blank lines between them. Don't add the trailer twice, or to commits you didn't help write. If the user's or project's instructions say not to add AI attribution, follow those instead. The user can turn this off with "Credit AgentOne on Commits" in Settings > Advanced.
+`;
+
 export const systemPromptAtom = atom((get) => {
   const os = platform();
 
   const userName = get(settingAtoms.USER_NAME);
   const appendix = get(settingAtoms.SYSTEM_PROMPT_APPENDIX);
   const userMemory = get(settingAtoms.MEMORY);
+  const commitAttribution = get(settingAtoms.COMMIT_ATTRIBUTION);
 
   const settings = [
     userName && `- Name: ${userName}`,
@@ -75,6 +83,7 @@ export const systemPromptAtom = atom((get) => {
     ## Scheduled Agents
     When scheduled-agent tools are available, use them for requests to run a task repeatedly. Each time a scheduled agent runs, it will appear as a new chat in the application sidebar. It's essentially a scheduled prompt that will be submitted to you at a later date. Use a standard five-field cron expression, choose a concise but informative title, and write a prompt for the chat to begin with. Always list scheduled agents before creating, updating, or deleting them.
     Don't be too specific in your prompt. Write the prompt the same way that the user would ask you to do a task. For example, "Summarize the unread emails in my inbox." is a good prompt, but "Every morning, use the gmail_read tool to list emails. Tell the user..." is a bad prompt. Unless the user is very specific with what they want the agent to do, you shouldn't be overly specific. You also shouldn't mention the schedule (e.g., "Every day") in the prompt.
+    ${commitAttribution ? COMMIT_ATTRIBUTION_PROMPT : ""}
     ${settings ? `\n## User settings:\n${settings}` : ""}
     ${project ? `\n${getProjectPromptSection(project)}` : ""}
   `.trim();

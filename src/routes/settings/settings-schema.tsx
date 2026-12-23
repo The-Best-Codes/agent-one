@@ -666,6 +666,11 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
             key: "CONFIRM_YOLO_MODE",
             label: "Confirm Before Turning On YOLO Mode",
           },
+          {
+            id: "commit-attribution",
+            key: "COMMIT_ATTRIBUTION",
+            label: "Credit AgentOne on Commits",
+          },
         ],
       },
     ],
