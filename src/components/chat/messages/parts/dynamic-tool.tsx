@@ -30,7 +30,7 @@ import {
 } from "@/components/ui/native/accordion";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
-import { useGetChatFunctions } from "@/contexts/chat/chat-hooks";
+import { useChatApprovalHandler } from "@/contexts/chat/chat-hooks";
 import { hideAutomaticApprovalRequest } from "@/lib/ai/tools/approval";
 import { getToolDisplayName } from "@/lib/ai/tools/mcp";
 import {
@@ -84,7 +84,7 @@ const MessagePartDynamicToolFallback = ({ part, labels }: DynamicToolFallbackPro
   const callId = part.toolCallId;
   const toolName = getToolDisplayName(part.toolName, part.title);
   const maxToolResultChars = useAtomValue(settingAtoms.MAX_TOOL_RESULT_CHARS);
-  const getChatFunctions = useGetChatFunctions();
+  const approvalHandler = useChatApprovalHandler();
 
   switch (part.state) {
     case "approval-requested": {
@@ -122,7 +122,7 @@ const MessagePartDynamicToolFallback = ({ part, labels }: DynamicToolFallbackPro
               size="sm"
               variant="outline"
               onClick={() =>
-                getChatFunctions().addToolApprovalResponse({
+                approvalHandler?.({
                   id: part.approval.id,
                   approved: false,
                 })
@@ -135,7 +135,7 @@ const MessagePartDynamicToolFallback = ({ part, labels }: DynamicToolFallbackPro
               size="sm"
               variant="outline"
               onClick={() =>
-                getChatFunctions().addToolApprovalResponse({
+                approvalHandler?.({
                   id: part.approval.id,
                   approved: true,
                 })

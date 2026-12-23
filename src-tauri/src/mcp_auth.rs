@@ -201,28 +201,6 @@ pub async fn mcp_authenticate(
 
     let server_handle = tokio::spawn(async move { axum::serve(listener, router).await });
 
-    let db_path = resolve_agent_db_path(&app)?;
-    let oauth_client = load_oauth_client(&server_id, &db_path).await?;
-    let cred_store = KeyringCredentialStore::new(server_id.clone(), db_path);
-
-    let mut oauth_state = initialize_and_start_auth(
-        &server_url,
-        &redirect_uri,
-        &client_metadata_url,
-        cred_store,
-        oauth_client,
-    )
-    .await?;
-
-    let auth_url = oauth_state
-        .get_authorization_url()
-        .await
-        .map_err(|e| e.to_string())?;
-
-    app.opener()
-        .open_url(&auth_url, None::<&str>)
-        .map_err(|e| format!("Failed to open browser: {}", e))?;
-
     let (cancel_tx, cancel_rx) = oneshot::channel::<()>();
 
     {
@@ -230,17 +208,48 @@ pub async fn mcp_authenticate(
         map.insert(server_id.clone(), cancel_tx);
     }
 
-    let params_result = tokio::select! {
-        res = tokio::time::timeout(Duration::from_secs(OAUTH_CALLBACK_TIMEOUT_SECS), code_receiver) => {
-            match res {
-                Ok(Ok(params)) => Ok(params),
-                Ok(Err(_)) => Err("Authorization callback failed".to_string()),
-                Err(_) => Err(format!("Authorization timed out after {} seconds", OAUTH_CALLBACK_TIMEOUT_SECS)),
-            }
-        },
-        _ = cancel_rx => {
-            Err("Authorization cancelled".to_string())
+    let authorize = async {
+        let db_path = resolve_agent_db_path(&app)?;
+        let oauth_client = load_oauth_client(&server_id, &db_path).await?;
+        let cred_store = KeyringCredentialStore::new(server_id.clone(), db_path);
+
+        let oauth_state = initialize_and_start_auth(
+            &server_url,
+            &redirect_uri,
+            &client_metadata_url,
+            cred_store,
+            oauth_client,
+        )
+        .await?;
+
+        let auth_url = oauth_state
+            .get_authorization_url()
+            .await
+            .map_err(|e| e.to_string())?;
+
+        app.opener()
+            .open_url(&auth_url, None::<&str>)
+            .map_err(|e| format!("Failed to open browser: {}", e))?;
+
+        match tokio::time::timeout(
+            Duration::from_secs(OAUTH_CALLBACK_TIMEOUT_SECS),
+            code_receiver,
+        )
+        .await
+        {
+            Ok(Ok(Ok(query))) => Ok((oauth_state, query)),
+            Ok(Ok(Err(e))) => Err(format!("Authorization failed: {}", e)),
+            Ok(Err(_)) => Err("Authorization callback failed".to_string()),
+            Err(_) => Err(format!(
+                "Authorization timed out after {} seconds",
+                OAUTH_CALLBACK_TIMEOUT_SECS
+            )),
         }
+    };
+
+    let authorized = tokio::select! {
+        result = authorize => result,
+        _ = cancel_rx => Err("Authorization cancelled".to_string()),
     };
 
     {
@@ -250,7 +259,7 @@ pub async fn mcp_authenticate(
 
     server_handle.abort();
 
-    let query = params_result?.map_err(|e| format!("Authorization failed: {}", e))?;
+    let (mut oauth_state, query) = authorized?;
 
     oauth_state
         .handle_callback_url(&format!("{}?{}", redirect_uri, query))

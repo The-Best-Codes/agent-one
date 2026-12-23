@@ -314,8 +314,8 @@ class TauriHttpMCPTransport implements MCPTransport {
         buffer = lines.pop() || "";
 
         for (const line of lines) {
-          if (line.startsWith("data: ")) {
-            const data = line.slice(6).trim();
+          if (line.startsWith("data:")) {
+            const data = line.slice(5).trim();
             if (data && data !== "[DONE]") {
               try {
                 const message = JSON.parse(data) as JSONRPCMessage;

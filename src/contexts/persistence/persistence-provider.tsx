@@ -483,6 +483,7 @@ export const PersistenceProvider: React.FC<{ children: ReactNode }> = ({ childre
         });
         for (const id of chatIds) {
           removeMetadata(id);
+          removeChatSidePanel(id);
         }
         const deletedIds = new Set(chatIds);
         setChatIds((currentChatIds) => {

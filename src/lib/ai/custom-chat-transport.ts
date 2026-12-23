@@ -335,7 +335,10 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
           }),
       uncompactedMessages,
     );
-    const convertedMessages = await convertToModelMessages(uncompactedMessages, { tools });
+    const convertedMessages = await convertToModelMessages(uncompactedMessages, {
+      tools,
+      ignoreIncompleteToolCalls: true,
+    });
     const messages = existingCompaction?.data.summary
       ? withCompactionSummary(existingCompaction.data.summary, convertedMessages)
       : convertedMessages;

@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrent, onOpenUrl } from "@tauri-apps/plugin-deep-link";
+import { platform } from "@tauri-apps/plugin-os";
 import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
@@ -8,6 +9,7 @@ import { toast } from "sonner";
 import deepLinkSchema from "@/assets/deep-links/schema.json";
 import { useChatFunctions } from "@/contexts/chat/chat-hooks";
 import { isValidExtensionLinkId } from "@/lib/extensions/manifest";
+import { quoteCommand } from "@/lib/extensions/mcpb";
 import { getLogger } from "@/lib/logger";
 import { getCronInvocation } from "@/lib/scheduled-agents";
 
@@ -20,6 +22,28 @@ function getDeepLinkMeta(id: string): { version: number; allowNoVersion: boolean
     version: deepLink.version,
     allowNoVersion: "dangerouslyAllowNoVersion" in deepLink && !!deepLink.dangerouslyAllowNoVersion,
   };
+}
+
+interface InstallConfig {
+  type?: string;
+  command?: string;
+  args?: unknown[] | null;
+  url?: string;
+}
+
+function parseInstallConfig(value: string): InstallConfig {
+  try {
+    return JSON.parse(value);
+  } catch {
+    return JSON.parse(decodeURIComponent(value));
+  }
+}
+
+function quoteInstallArgs(rawArgs: InstallConfig["args"]): string {
+  const args = (rawArgs ?? []).filter((arg) => arg != null).map(String);
+  const isWindows = platform() === "windows";
+  if (isWindows && args.some((arg) => /["\r\n]/.test(arg))) return args.join(" ");
+  return quoteCommand(args, isWindows ? "cmd" : "posix");
 }
 
 export function DeepLinkHandler() {
@@ -146,9 +170,9 @@ export function DeepLinkHandler() {
             return;
           }
 
-          let config: { type?: string; command?: string; args?: string[]; url?: string };
+          let config: InstallConfig;
           try {
-            config = JSON.parse(decodeURIComponent(configParam));
+            config = parseInstallConfig(configParam);
           } catch {
             logger.warn("Deep link mcp/install has invalid config JSON");
             return;
@@ -160,7 +184,9 @@ export function DeepLinkHandler() {
             mcpType: serverType,
           });
           if (serverType === "stdio") {
-            const command = [config.command, ...(config.args ?? [])].filter(Boolean).join(" ");
+            const command = [config.command, quoteInstallArgs(config.args)]
+              .filter(Boolean)
+              .join(" ");
             if (command) params.set("mcpCommand", command);
           } else if (config.url) {
             params.set("mcpUrl", config.url);

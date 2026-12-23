@@ -1,21 +1,26 @@
 import { type UseChatHelpers } from "@ai-sdk/react";
 import {
+  type DynamicToolUIPart,
+  isToolUIPart,
   type LanguageModel,
   lastAssistantMessageIsCompleteWithApprovalResponses,
+  type ToolUIPart,
   type UIMessage,
 } from "ai";
-import { useAtomValue, useAtomValueRawSync } from "jotai";
+import { useAtomValue, useAtomValueRawSync, useStore } from "jotai";
 import { memo, useCallback, useEffect, useMemo, useRef } from "react";
 
 import { usePersistence } from "@/contexts/persistence/persistence-hooks";
 import { useChat } from "@/hooks/ai/use-chat";
 import { type ModelConfig, useModelCatalog } from "@/hooks/ai/use-model-catalog";
+import { isCompactionPart } from "@/lib/ai/compaction";
 import { getLastTextPart, truncateMessagePreview } from "@/lib/ai/message-preview";
 import {
   generateChatTitle,
   getChatTitleFallback,
   hasMessageTextContent,
 } from "@/lib/ai/title-generator";
+import { TOOL_CANCELLED_BY_USER_SYMBOL, TOOL_INTERRUPTED_BY_ERROR_TEXT } from "@/lib/constants";
 import { chatIdsAtom } from "@/lib/jotai/atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 import { getLogger } from "@/lib/logger";
@@ -24,6 +29,28 @@ import { sendNotificationIfAllowed } from "@/lib/notifications";
 const logger = getLogger(import.meta.url);
 
 export type ChatInstanceHelpers = ReturnType<typeof useChat>;
+
+function finishInterruptedParts(parts: UIMessage["parts"], errorText: string) {
+  let hasChanges = false;
+  const finishedParts = parts.flatMap((part): UIMessage["parts"] => {
+    if (isCompactionPart(part) && part.data.status !== "done") {
+      hasChanges = true;
+      return [];
+    }
+    if (
+      isToolUIPart(part) &&
+      (part.state === "approval-responded" ||
+        part.state === "input-streaming" ||
+        part.state === "input-available" ||
+        (part.state === "output-available" && part.preliminary === true))
+    ) {
+      hasChanges = true;
+      return [{ ...part, state: "output-error", errorText } as ToolUIPart | DynamicToolUIPart];
+    }
+    return [part];
+  });
+  return hasChanges ? finishedParts : null;
+}
 
 export const ChatInstance = memo(
   ({
@@ -64,9 +91,11 @@ export const ChatInstance = memo(
     const notificationSetting = useAtomValue(settingAtoms.NOTIFICATION_SETTING);
     const { loadChatMetadata, saveChat, markChatMessageSent, saveChatTitleState, saveChatTitle } =
       usePersistence();
+    const store = useStore();
     const chatIds = useAtomValueRawSync(chatIdsAtom);
     const suppressAutoSubmitAfterAbortRef = useRef(false);
     const wasBusyRef = useRef(false);
+    const mayHaveUnfinishedPartsRef = useRef(false);
     const notifiedApprovalIdsRef = useRef(new Set<string>());
     const lastSavedMessagesRef = useRef(initialMessages);
 
@@ -97,6 +126,7 @@ export const ChatInstance = memo(
       id: chatId,
       messages: initialMessages,
     });
+    const { setMessages } = chat;
 
     useEffect(() => {
       const pendingApproval = chat.messages
@@ -167,6 +197,25 @@ export const ChatInstance = memo(
     }, [chat.status, chat.messages, chatId, loadChatMetadata, notificationSetting]);
 
     useEffect(() => {
+      if (chat.status === "streaming" || chat.status === "submitted") {
+        mayHaveUnfinishedPartsRef.current = true;
+        return;
+      }
+      if (!mayHaveUnfinishedPartsRef.current) return;
+      mayHaveUnfinishedPartsRef.current = false;
+
+      const lastMessage = chat.messages.at(-1);
+      if (lastMessage?.role !== "assistant") return;
+      const parts = finishInterruptedParts(
+        lastMessage.parts,
+        chat.status === "error" ? TOOL_INTERRUPTED_BY_ERROR_TEXT : TOOL_CANCELLED_BY_USER_SYMBOL,
+      );
+      if (parts) {
+        setMessages([...chat.messages.slice(0, -1), { ...lastMessage, parts }]);
+      }
+    }, [chat.status, chat.messages, setMessages]);
+
+    useEffect(() => {
       if (chat.messages.length > 0) {
         if (!chatIds.includes(chatId)) {
           return;
@@ -184,7 +233,9 @@ export const ChatInstance = memo(
         const hasUserMessage = titleMessages.some((m) => m.role === "user");
         const needsAssistantMessage =
           titleGenerationSettings.method === "first-assistant-message" &&
-          !titleMessages.some((m) => m.role === "assistant");
+          (chat.status === "submitted" ||
+            chat.status === "streaming" ||
+            !titleMessages.some((m) => m.role === "assistant"));
 
         if (hasUserMessage && !chatMetadata.titleState && !needsAssistantMessage) {
           logger.verbose(
@@ -207,13 +258,13 @@ export const ChatInstance = memo(
             chatId,
           )
             .then((generatedTitle) => {
-              if (chatIds.includes(chatId)) {
+              if (store.get(chatIdsAtom).includes(chatId)) {
                 saveChatTitle({ chatId, title: generatedTitle });
               }
             })
             .catch((error) => {
               logger.error("Failed to generate title for chat:", chatId, error);
-              if (chatIds.includes(chatId)) {
+              if (store.get(chatIdsAtom).includes(chatId)) {
                 saveChatTitleState({ chatId, titleState: "error" });
               }
             });
@@ -230,6 +281,7 @@ export const ChatInstance = memo(
       saveChat,
       saveChatTitle,
       saveChatTitleState,
+      store,
       titleGenerationSettings,
     ]);
 

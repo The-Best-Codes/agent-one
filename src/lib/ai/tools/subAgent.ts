@@ -3,6 +3,7 @@ import {
   convertToModelMessages,
   extractReasoningMiddleware,
   generateId,
+  isToolUIPart,
   type LanguageModel,
   type LanguageModelUsage,
   readUIMessageStream,
@@ -244,7 +245,7 @@ function patchApprovalResponses(message: UIMessage, responses: Map<string, Appro
   return {
     ...message,
     parts: message.parts.map((part) => {
-      if (!part.type.startsWith("tool-") || !("state" in part)) {
+      if (!isToolUIPart(part)) {
         return part;
       }
 
@@ -469,8 +470,7 @@ async function* streamSubAgentRun({
     finalMessage = latestMessage;
 
     const hasPendingApproval = latestMessage.parts.some(
-      (part) =>
-        part.type.startsWith("tool-") && "state" in part && part.state === "approval-requested",
+      (part) => isToolUIPart(part) && part.state === "approval-requested",
     );
 
     if (!hasPendingApproval) {
@@ -478,12 +478,7 @@ async function* streamSubAgentRun({
     }
 
     const approvalIds = latestMessage.parts.flatMap((part) => {
-      if (
-        !part.type.startsWith("tool-") ||
-        !("state" in part) ||
-        part.state !== "approval-requested" ||
-        !("approval" in part)
-      ) {
+      if (!isToolUIPart(part) || part.state !== "approval-requested" || !("approval" in part)) {
         return [];
       }
 

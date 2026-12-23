@@ -93,11 +93,14 @@ export function getModelCostByChatModelId(
 ): ModelRecord["pricing"] | undefined {
   if (!chatModelId) return undefined;
 
-  const providerId = PROVIDER_IDS.find((id) => chatModelId.startsWith(`${id}-`));
-  if (!providerId) return undefined;
-  const modelId = chatModelId.slice(providerId.length + 1);
+  const modelList = getDefaultStore().get(modelListDataAtom);
+  for (const id of PROVIDER_IDS) {
+    if (!chatModelId.startsWith(`${id}-`)) continue;
+    const model = modelList[id]?.models[chatModelId.slice(id.length + 1)];
+    if (model) return model.pricing;
+  }
 
-  return getDefaultStore().get(modelListDataAtom)[providerId]?.models[modelId]?.pricing;
+  return undefined;
 }
 
 export function normalizeUsage(usage: MessageTokenUsage | LanguageModelUsage | undefined) {
