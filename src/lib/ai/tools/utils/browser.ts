@@ -57,9 +57,10 @@ export interface SidePanelInfo {
 
 export function getSidePanelInfo(chatId: string): SidePanelInfo {
   const panel = getChatSidePanel(chatId);
+  const activeTab = panel.tabs.find((tab) => tab.id === panel.activeTabId);
   return {
     open: panel.open,
-    focusedTabId: panel.open ? panel.activeTabId : null,
+    focusedTabId: panel.open && activeTab && !activeTab.subagentCallId ? activeTab.id : null,
     siteMode: getDefaultStore().get(browserSiteModeAtom),
   };
 }
@@ -95,17 +96,21 @@ export function requireChatId(chatId: string | undefined) {
 
 export function listChatBrowserTabs(chatId: string): BrowserTabInfo[] {
   const panel = getChatSidePanel(chatId);
-  return panel.tabs.map((tab, index) => ({
-    tabId: tab.id,
-    index,
-    title: getSidePanelTabTitle(tab),
-    url: tab.url,
-    active: tab.id === panel.activeTabId,
-    loading: isBrowserTabLoading(tab.id),
-    loadError: getBrowserTabLoadError(tab.id)?.kind,
-    adBlocking: isWebUrl(tab.url) ? isAdBlockingSite(tab.url) : undefined,
-    snoozed: isBrowserTabSnoozed(tab.id) || undefined,
-  }));
+  return panel.tabs.flatMap((tab, index) =>
+    tab.subagentCallId
+      ? []
+      : {
+          tabId: tab.id,
+          index,
+          title: getSidePanelTabTitle(tab),
+          url: tab.url,
+          active: tab.id === panel.activeTabId,
+          loading: isBrowserTabLoading(tab.id),
+          loadError: getBrowserTabLoadError(tab.id)?.kind,
+          adBlocking: isWebUrl(tab.url) ? isAdBlockingSite(tab.url) : undefined,
+          snoozed: isBrowserTabSnoozed(tab.id) || undefined,
+        },
+  );
 }
 
 export function getBrowserTabInfo(chatId: string, tabId: string) {
@@ -115,12 +120,12 @@ export function getBrowserTabInfo(chatId: string, tabId: string) {
 export function resolveBrowserTab(chatId: string, tabId: string | undefined): SidePanelTab {
   const panel = getChatSidePanel(chatId);
   const id = tabId ?? panel.activeTabId;
-  const tab = panel.tabs.find((candidate) => candidate.id === id);
+  const tab = panel.tabs.find((candidate) => candidate.id === id && !candidate.subagentCallId);
   if (!tab) {
     throw new Error(
       tabId
         ? `There's no tab with ID "${tabId}". List the tabs with browserObserve.`
-        : "No tab is open. Open one with browserAct first.",
+        : "No browser tab is active. Pass the tabId of an open tab, or open one with browserAct first.",
     );
   }
   return tab;

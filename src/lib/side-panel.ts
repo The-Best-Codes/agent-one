@@ -33,6 +33,7 @@ export interface SidePanelTab {
   title: string;
   favicon?: string;
   openedByAgent?: boolean;
+  subagentCallId?: string;
 }
 
 interface BrowserTabState {
@@ -78,6 +79,7 @@ function normalizeTab(value: unknown): SidePanelTab | null {
     title: typeof tab.title === "string" ? tab.title : "",
     favicon: typeof tab.favicon === "string" ? tab.favicon : undefined,
     openedByAgent: tab.openedByAgent === true ? true : undefined,
+    subagentCallId: typeof tab.subagentCallId === "string" ? tab.subagentCallId : undefined,
   };
 }
 
@@ -187,6 +189,24 @@ export function openSidePanelTab(
     };
   });
   return tab;
+}
+
+export function openSubagentTab(chatId: string, callId: string, title: string) {
+  updateChatSidePanel(chatId, (panel) => {
+    const existing = panel.tabs.find((tab) => tab.subagentCallId === callId);
+    const tab = existing ?? {
+      id: createSidePanelTabId(),
+      url: BLANK_PAGE_URL,
+      title,
+      subagentCallId: callId,
+    };
+    return {
+      ...panel,
+      open: true,
+      tabs: existing ? panel.tabs : [...panel.tabs, tab],
+      activeTabId: tab.id,
+    };
+  });
 }
 
 export function activateSidePanelTab(chatId: string, tabId: string) {
@@ -314,12 +334,12 @@ function destroyWebview(tabId: string) {
 }
 
 const MAX_CLOSED_TABS = 25;
-const closedTabs = new Map<string, { url: string; index: number }[]>();
+const closedTabs = new Map<string, { tab: SidePanelTab; index: number }[]>();
 
 function rememberClosedTab(chatId: string, tab: SidePanelTab, index: number) {
-  if (tab.url === BLANK_PAGE_URL) return;
+  if (tab.url === BLANK_PAGE_URL && !tab.subagentCallId) return;
   const stack = closedTabs.get(chatId) ?? [];
-  stack.push({ url: tab.url, index });
+  stack.push({ tab, index });
   closedTabs.set(chatId, stack.slice(-MAX_CLOSED_TABS));
 }
 
@@ -330,13 +350,16 @@ export function hasClosedSidePanelTabs(chatId: string) {
 export function reopenClosedSidePanelTab(chatId: string) {
   const closed = closedTabs.get(chatId)?.pop();
   if (!closed) return;
-  const tab = openSidePanelTab(chatId, closed.url);
-  moveSidePanelTab(chatId, tab.id, closed.index);
+  const { tab, index } = closed;
+  if (tab.subagentCallId) openSubagentTab(chatId, tab.subagentCallId, tab.title);
+  else openSidePanelTab(chatId, tab.url);
+  const { activeTabId } = getChatSidePanel(chatId);
+  if (activeTabId) moveSidePanelTab(chatId, activeTabId, index);
 }
 
 export function duplicateSidePanelTab(chatId: string, tabId: string) {
   const tab = getChatSidePanel(chatId).tabs.find((candidate) => candidate.id === tabId);
-  if (tab) openSidePanelTab(chatId, tab.url, { afterTabId: tabId });
+  if (tab && !tab.subagentCallId) openSidePanelTab(chatId, tab.url, { afterTabId: tabId });
 }
 
 export function closeOtherSidePanelTabs(chatId: string, tabId: string) {

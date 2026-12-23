@@ -95,6 +95,7 @@ import { cn } from "@/lib/utils";
 import { BrowserTabView } from "./browser-tab-view";
 import { ClearBrowsingDataDialog } from "./clear-browsing-data-dialog";
 import { SidePanelTabIcon } from "./side-panel-tab-icon";
+import { SubagentTabView } from "./subagent-tab-view";
 
 const logger = getLogger(import.meta.url);
 
@@ -197,21 +198,25 @@ function SidePanelTabButton({
         </div>
       </ContextMenuTrigger>
       <ContextMenuContent className="w-48">
-        <ContextMenuGroup>
-          <ContextMenuItem disabled={!isWeb} onSelect={() => reloadTab(tab)}>
-            <IconRefresh />
-            Reload
-          </ContextMenuItem>
-          <ContextMenuItem onSelect={() => duplicateSidePanelTab(chatId, tab.id)}>
-            <IconCopyPlus />
-            Duplicate
-          </ContextMenuItem>
-          <ContextMenuItem disabled={!isWeb} onSelect={() => copyTabLink(tab)}>
-            <IconCopy />
-            Copy link
-          </ContextMenuItem>
-        </ContextMenuGroup>
-        <ContextMenuSeparator />
+        {!tab.subagentCallId && (
+          <>
+            <ContextMenuGroup>
+              <ContextMenuItem disabled={!isWeb} onSelect={() => reloadTab(tab)}>
+                <IconRefresh />
+                Reload
+              </ContextMenuItem>
+              <ContextMenuItem onSelect={() => duplicateSidePanelTab(chatId, tab.id)}>
+                <IconCopyPlus />
+                Duplicate
+              </ContextMenuItem>
+              <ContextMenuItem disabled={!isWeb} onSelect={() => copyTabLink(tab)}>
+                <IconCopy />
+                Copy link
+              </ContextMenuItem>
+            </ContextMenuGroup>
+            <ContextMenuSeparator />
+          </>
+        )}
         <ContextMenuGroup>
           <ContextMenuItem variant="destructive" onSelect={() => closeSidePanelTab(chatId, tab.id)}>
             <IconX />
@@ -361,7 +366,7 @@ export function SidePanel({ chatId }: { chatId: string }) {
                 Reopen closed tab
               </DropdownMenuItem>
               <DropdownMenuItem
-                disabled={!activeTab}
+                disabled={!activeTab || !!activeTab.subagentCallId}
                 onSelect={() => activeTab && duplicateSidePanelTab(chatId, activeTab.id)}
               >
                 <IconCopyPlus />
@@ -451,7 +456,11 @@ export function SidePanel({ chatId }: { chatId: string }) {
           </AdaptiveTooltipContent>
         </AdaptiveTooltip>
       </div>
-      {activeTab && <BrowserTabView key={activeTab.id} tab={activeTab} />}
+      {activeTab?.subagentCallId ? (
+        <SubagentTabView key={activeTab.id} callId={activeTab.subagentCallId} />
+      ) : (
+        activeTab && <BrowserTabView key={activeTab.id} tab={activeTab} />
+      )}
       <ClearBrowsingDataDialog open={isClearDataOpen} onOpenChange={setIsClearDataOpen} />
     </div>
   );
