@@ -201,6 +201,7 @@ function useNativeBrowserView(
   const [snapshot, setSnapshot] = useState(() => getBrowserTabSnapshot(tab.id));
   const hiddenRef = useRef(hidden);
   const syncRef = useRef<(() => void) | null>(null);
+  const retryRef = useRef<(() => void) | null>(null);
   const isBlank = tab.url === BLANK_PAGE_URL;
   const createWebview = useEffectEvent((bounds: BrowserTabBounds) =>
     ensureBrowserWebview(tab, bounds, false),
@@ -218,6 +219,7 @@ function useNativeBrowserView(
 
     let disposed = false;
     let created = false;
+    let failed = false;
     let frame = 0;
     let lastBounds = "";
     let visible = false;
@@ -293,16 +295,25 @@ function useNativeBrowserView(
     };
     syncRef.current = sync;
 
-    createWebview(measure())
-      .then(() => {
-        if (disposed) return;
-        created = true;
-        setError(null);
-        schedule();
-      })
-      .catch((e: unknown) => {
-        if (!disposed) setError(e instanceof Error ? e.message : String(e));
-      });
+    const create = () => {
+      failed = false;
+      createWebview(measure())
+        .then(() => {
+          if (disposed) return;
+          created = true;
+          setError(null);
+          schedule();
+        })
+        .catch((e: unknown) => {
+          if (disposed) return;
+          failed = true;
+          setError(e instanceof Error ? e.message : String(e));
+        });
+    };
+    create();
+    retryRef.current = () => {
+      if (failed) create();
+    };
 
     const prepare = (event: PointerEvent) => {
       if (!shown || !visible || disposed || !applied) return;
@@ -320,6 +331,7 @@ function useNativeBrowserView(
       disposed = true;
       visible = false;
       syncRef.current = null;
+      retryRef.current = null;
       cancelAnimationFrame(frame);
       observer.disconnect();
       window.removeEventListener("resize", schedule);
@@ -336,6 +348,10 @@ function useNativeBrowserView(
       }
     };
   }, [tab.id, isBlank, hostRef]);
+
+  useLayoutEffect(() => {
+    retryRef.current?.();
+  }, [tab.url]);
 
   return { error, snapshot };
 }

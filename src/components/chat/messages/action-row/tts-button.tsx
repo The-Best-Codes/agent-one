@@ -65,7 +65,15 @@ export function TtsButton({
       setController(null);
       logger.error("Error generating speech:", error);
       setTtsState({ status: "error", messageId });
-      window.setTimeout(() => setTtsState({ status: "idle", messageId: null }), 1500);
+      window.setTimeout(
+        () =>
+          setTtsState((current) =>
+            current.status === "error" && current.messageId === messageId
+              ? { status: "idle", messageId: null }
+              : current,
+          ),
+        1500,
+      );
     };
 
     if (ttsSettings.provider === SYSTEM_TTS_OPTION.id) {

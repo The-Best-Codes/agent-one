@@ -200,6 +200,25 @@ pub struct StorageResponse {
     pub error: Option<String>,
 }
 
+pub enum ReadError {
+    Unavailable(String),
+    Unrecoverable(String),
+}
+
+impl From<String> for ReadError {
+    fn from(message: String) -> Self {
+        Self::Unavailable(message)
+    }
+}
+
+impl From<ReadError> for String {
+    fn from(error: ReadError) -> Self {
+        match error {
+            ReadError::Unavailable(message) | ReadError::Unrecoverable(message) => message,
+        }
+    }
+}
+
 pub fn resolve_agent_db_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     let app_config_dir = app
         .path()
@@ -455,23 +474,30 @@ async fn load_fallback_value(
     db_path: &Path,
     logical_key: &str,
     keyring_ref: &str,
-) -> Result<String, String> {
+) -> Result<String, ReadError> {
     let record = get_fallback_record(db_path, logical_key)
         .await?
-        .ok_or_else(|| "Fallback secret metadata not found in database".to_string())?;
+        .ok_or_else(|| {
+            ReadError::Unrecoverable("Fallback secret metadata not found in database".to_string())
+        })?;
 
     if record.keyring_ref != keyring_ref {
-        return Err("Fallback key reference mismatch".to_string());
+        return Err(ReadError::Unrecoverable(
+            "Fallback key reference mismatch".to_string(),
+        ));
     }
 
     let encryption_key = get_keyring_password_only(keyring_ref)
         .await?
-        .ok_or_else(|| "Fallback decryption key not found in keyring".to_string())?;
+        .ok_or_else(|| {
+            ReadError::Unrecoverable("Fallback decryption key not found in keyring".to_string())
+        })?;
 
     decrypt_value(&encryption_key, &record.nonce_b64, &record.ciphertext_b64)
+        .map_err(ReadError::Unrecoverable)
 }
 
-pub async fn get_password(key: &str, db_path: &Path) -> Result<Option<String>, String> {
+pub async fn get_password(key: &str, db_path: &Path) -> Result<Option<String>, ReadError> {
     let keyring_value = get_keyring_password_only(key).await?;
 
     let Some(value) = keyring_value else {
@@ -545,15 +571,16 @@ pub async fn storage_get_item(
 ) -> Result<StorageResponse, String> {
     let db_path = resolve_agent_db_path(&app)?;
 
-    match get_password(&key, &db_path).await? {
-        Some(value) => Ok(StorageResponse {
-            value: Some(value),
+    match get_password(&key, &db_path).await {
+        Ok(value) => Ok(StorageResponse {
+            value: Some(value.unwrap_or(default_json)),
             error: None,
         }),
-        None => Ok(StorageResponse {
-            value: Some(default_json),
-            error: None,
+        Err(ReadError::Unrecoverable(message)) => Ok(StorageResponse {
+            value: None,
+            error: Some(message),
         }),
+        Err(ReadError::Unavailable(message)) => Err(message),
     }
 }
 

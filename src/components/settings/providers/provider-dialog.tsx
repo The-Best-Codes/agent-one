@@ -33,6 +33,7 @@ import {
   getProviderStateAtom,
   setProviderApiKeyAtom,
   updateProviderAtom,
+  updateProviderModelsAtom,
   type ProviderKind,
   type ProviderRef,
   type ProviderState,
@@ -208,6 +209,7 @@ function ProviderDialogBody({
   const state = useAtomValue(getProviderStateAtom(provider));
   const apiKey = useAtomValue(getProviderApiKeyAtom(provider));
   const updateProvider = useSetAtom(updateProviderAtom);
+  const updateProviderModels = useSetAtom(updateProviderModelsAtom);
   const setApiKey = useSetAtom(setProviderApiKeyAtom);
   const [setupApiKey, setSetupApiKey] = useState("");
   const [step, setStep] = useState<"guide" | "configure">(
@@ -301,7 +303,7 @@ function ProviderDialogBody({
                   ? "Download the model list or add a model yourself."
                   : `Find models from ${state.name} or add one yourself.`
               }
-              onChange={(models) => updateProvider(state, { models })}
+              onChange={(updateModels) => updateProviderModels(state, updateModels)}
             />
           </TabsContent>
           <TabsContent value="settings">

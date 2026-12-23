@@ -2,7 +2,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { useSetAtom } from "jotai";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { authClient, CLIENT_ID, setAuthToken } from "@/lib/auth/auth-client";
+import { authClient, CLIENT_ID, getAuthToken, setAuthToken } from "@/lib/auth/auth-client";
 import { getApiKeyBaseAtom } from "@/lib/jotai/api-key-atoms";
 import { getProviderConfigAtom } from "@/lib/jotai/provider-atoms";
 import { getLogger } from "@/lib/logger";
@@ -23,6 +23,7 @@ import {
 const logger = getLogger(import.meta.url);
 
 const TOKEN_KEY = "agent-one-web-auth-token";
+const RESTORE_RETRY_MS = 60_000;
 const DEVICE_GRANT_TYPE = "urn:ietf:params:oauth:grant-type:device_code" as const;
 
 function getAuthUrl(verificationUri: string, intent: AuthIntent): string {
@@ -37,6 +38,8 @@ export const WebAuthProvider: React.FC<{ children: ReactNode }> = ({ children })
 
   const [user, setUser] = useState<WebAuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [needsRestore, setNeedsRestore] = useState(false);
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [deviceFlow, setDeviceFlow] = useState<DeviceFlowState | null>(null);
@@ -48,10 +51,11 @@ export const WebAuthProvider: React.FC<{ children: ReactNode }> = ({ children })
   const loadBillingRef = useRef<((silent?: boolean) => Promise<void>) | null>(null);
 
   const fetchSession = useCallback(
-    async (accessToken: string): Promise<"valid" | "invalid" | "error"> => {
+    async (accessToken: string): Promise<"valid" | "invalid" | "error" | "superseded"> => {
       try {
         setAuthToken(accessToken);
         const { data, error } = await authClient.getSession();
+        if (getAuthToken() !== accessToken) return "superseded";
         if (data?.user) {
           setUser({
             id: data.user.id,
@@ -78,7 +82,7 @@ export const WebAuthProvider: React.FC<{ children: ReactNode }> = ({ children })
         return "invalid";
       } catch (error) {
         logger.warn("Failed to fetch session:", error);
-        return "error";
+        return getAuthToken() === accessToken ? "error" : "superseded";
       }
     },
     [setAgentOneApiKey, setAgentOneConfig],
@@ -88,8 +92,11 @@ export const WebAuthProvider: React.FC<{ children: ReactNode }> = ({ children })
     const restoreSession = async () => {
       try {
         const token = await keyringStorage.getItem<string | null>(TOKEN_KEY, null);
-        if (token) {
+        const activeToken = getAuthToken();
+        if (token && (!activeToken || activeToken === token)) {
           const result = await fetchSession(token);
+          if (result === "superseded") return;
+          setNeedsRestore(result === "error");
           if (result === "invalid") {
             await keyringStorage.removeItem(TOKEN_KEY);
           }
@@ -101,7 +108,19 @@ export const WebAuthProvider: React.FC<{ children: ReactNode }> = ({ children })
       }
     };
     void restoreSession();
-  }, [fetchSession]);
+  }, [fetchSession, restoreAttempt]);
+
+  useEffect(() => {
+    if (!needsRestore || user || isSigningIn) return;
+
+    const retry = () => setRestoreAttempt((attempt) => attempt + 1);
+    const id = setInterval(retry, RESTORE_RETRY_MS);
+    window.addEventListener("online", retry);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener("online", retry);
+    };
+  }, [needsRestore, user, isSigningIn]);
 
   useEffect(() => {
     if (!user) {
@@ -187,8 +206,9 @@ export const WebAuthProvider: React.FC<{ children: ReactNode }> = ({ children })
           });
 
           if (data?.access_token) {
+            setAuthToken(data.access_token);
             await keyringStorage.setItem(TOKEN_KEY, data.access_token);
-            await fetchSession(data.access_token);
+            setNeedsRestore((await fetchSession(data.access_token)) === "error");
             setIsSigningIn(false);
             setDeviceFlow(null);
             return;
@@ -212,6 +232,10 @@ export const WebAuthProvider: React.FC<{ children: ReactNode }> = ({ children })
                 setDeviceFlow(null);
                 return;
               default:
+                if (error.status >= 500) {
+                  logger.warn("Device token request failed, retrying:", error);
+                  break;
+                }
                 logger.error("Device token error:", error);
                 setIsSigningIn(false);
                 setDeviceFlow(null);
@@ -219,10 +243,7 @@ export const WebAuthProvider: React.FC<{ children: ReactNode }> = ({ children })
             }
           }
         } catch (error) {
-          logger.error("Device token poll error:", error);
-          setIsSigningIn(false);
-          setDeviceFlow(null);
-          return;
+          logger.warn("Device token poll failed, retrying:", error);
         }
 
         pollingRef.current = setTimeout(poll, currentInterval * 1000);

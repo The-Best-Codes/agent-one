@@ -271,11 +271,11 @@ class SettingsSyncManager {
             logger.verbose(
               `Applied server value for ${settingKey} (server: ${serverTime}, local: ${localTime ?? "none"})`,
             );
+            this.timestamps[settingKey] = serverTime;
+            appliedCount++;
           } else {
             logger.verbose(`No atom setter registered for ${settingKey}, skipping apply`);
           }
-          this.timestamps[settingKey] = serverTime;
-          appliedCount++;
         } else {
           logger.verbose(
             `Kept local value for ${settingKey} (local: ${localTime} >= server: ${serverTime})`,

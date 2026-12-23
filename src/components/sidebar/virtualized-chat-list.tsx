@@ -338,6 +338,8 @@ export const VirtualizedChatList = ({
           id: r.chatId,
           title: r.title,
           branchOf: metadataMap.get(r.chatId)?.branchOf,
+          scheduledAgentId: metadataMap.get(r.chatId)?.scheduledAgentId,
+          scheduledAgentTitle: metadataMap.get(r.chatId)?.scheduledAgentTitle,
           projectId: metadataMap.get(r.chatId)?.projectId,
           snippet: r.snippet,
           createdAt: metadataMap.get(r.chatId)?.createdAt,

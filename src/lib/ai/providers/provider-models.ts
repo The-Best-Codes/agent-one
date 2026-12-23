@@ -58,6 +58,8 @@ export function getBuiltInProviderModels(providerId: string, modelDirectoryData:
   );
 }
 
+export type UpdateModels = (models: ProviderModelMetadata[]) => ProviderModelMetadata[];
+
 export function mergeDiscoveredModels(
   existingModels: ProviderModelMetadata[],
   discoveredModels: ProviderModelMetadata[],

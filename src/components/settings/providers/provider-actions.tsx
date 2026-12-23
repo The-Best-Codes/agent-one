@@ -164,7 +164,9 @@ function AddOpenAICompatibleDialog({ open, onOpenChange, onAdd }: AddOpenAICompa
                 headers={draft.headers}
                 autoFetchOnMount={!hasModels}
                 emptyDescription="Find the provider's models or add one yourself."
-                onChange={(models) => setDraft((current) => ({ ...current, models }))}
+                onChange={(updateModels) =>
+                  setDraft((current) => ({ ...current, models: updateModels(current.models) }))
+                }
               />
             </TabsContent>
             <TabsContent value="settings">

@@ -292,14 +292,18 @@ export default function ScheduledAgentsRoute() {
   const [modelId, setModelId] = useState("");
   const [delayCutoff, setDelayCutoff] = useState(() => toDelayCutoffDraft(undefined));
   const [creating, setCreating] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const errorMessage =
+    actionError ??
+    (loadFailed ? "Couldn't load your scheduled agents. Try reopening this page." : null);
 
   useEffect(() => {
     void listScheduledAgents()
       .then(setAgents)
       .catch((error) => {
         logger.error("Failed to load scheduled agents", error);
-        setErrorMessage("Couldn't load your scheduled agents. Try reopening this page.");
+        setLoadFailed(true);
       })
       .finally(() => setLoading(false));
   }, []);
@@ -336,6 +340,7 @@ export default function ScheduledAgentsRoute() {
         modelId,
       );
       setAgents((current) => [...current, agent]);
+      setActionError(null);
       setCreateOpen(false);
       setTitle("");
       setSchedule(DEFAULT_SCHEDULE);
@@ -344,7 +349,7 @@ export default function ScheduledAgentsRoute() {
       setDelayCutoff(toDelayCutoffDraft(undefined));
     } catch (error) {
       logger.error("Failed to create scheduled agent", error);
-      setErrorMessage(`Failed to create scheduled agent: ${String(error)}`);
+      setActionError(`Failed to create scheduled agent: ${String(error)}`);
     } finally {
       setCreating(false);
     }
@@ -355,9 +360,10 @@ export default function ScheduledAgentsRoute() {
     try {
       const updated = await setScheduledAgentEnabled(agent.id, enabled);
       setAgents((current) => current.map((item) => (item.id === agent.id ? updated : item)));
+      setActionError(null);
     } catch (error) {
       logger.error("Failed to change scheduled agent state", error);
-      setErrorMessage(`Failed to change scheduled agent state: ${String(error)}`);
+      setActionError(`Failed to change scheduled agent state: ${String(error)}`);
     } finally {
       setBusyId(null);
     }
@@ -370,9 +376,10 @@ export default function ScheduledAgentsRoute() {
       await deleteScheduledAgent(deleteTarget.id);
       setAgents((current) => current.filter((agent) => agent.id !== deleteTarget.id));
       setDeleteTarget(null);
+      setActionError(null);
     } catch (error) {
       logger.error("Failed to delete scheduled agent", error);
-      setErrorMessage(`Failed to delete scheduled agent: ${String(error)}`);
+      setActionError(`Failed to delete scheduled agent: ${String(error)}`);
     } finally {
       setBusyId(null);
     }
@@ -430,12 +437,13 @@ export default function ScheduledAgentsRoute() {
                 busy={busyId === agent.id}
                 onToggle={(enabled) => void toggle(agent, enabled)}
                 onDelete={() => setDeleteTarget(agent)}
-                onSaved={(updated) =>
+                onSaved={(updated) => {
                   setAgents((current) =>
                     current.map((item) => (item.id === updated.id ? updated : item)),
-                  )
-                }
-                onError={setErrorMessage}
+                  );
+                  setActionError(null);
+                }}
+                onError={setActionError}
               />
             ))}
           </Accordion>

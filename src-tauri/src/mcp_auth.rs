@@ -138,7 +138,7 @@ impl CredentialStore for KeyringCredentialStore {
                 Ok(Some(creds))
             }
             Ok(None) => Ok(None),
-            Err(e) => Err(AuthError::InternalError(e)),
+            Err(e) => Err(AuthError::InternalError(e.into())),
         }
     }
 

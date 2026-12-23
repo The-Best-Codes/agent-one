@@ -60,6 +60,7 @@ import {
   haveModelsChanged,
   mergeDiscoveredModels,
   type ProviderModelMetadata,
+  type UpdateModels,
 } from "@/lib/ai/providers/provider-models";
 import { collator } from "@/lib/intl";
 import { getLogger } from "@/lib/logger";
@@ -75,7 +76,7 @@ interface ProviderModelListProps {
   headers: Record<string, string>;
   autoFetchOnMount: boolean;
   emptyDescription: string;
-  onChange: (models: ProviderModelMetadata[]) => void;
+  onChange: (updateModels: UpdateModels) => void;
 }
 
 interface AddModelFormProps {
@@ -732,7 +733,7 @@ export function ProviderModelList({
   };
 
   const handleAddModel = (model: ProviderModelMetadata) => {
-    onChange([model, ...models]);
+    onChange((current) => [model, ...current]);
     setIsAdding(false);
   };
 
@@ -742,15 +743,15 @@ export function ProviderModelList({
       return;
     }
 
-    if (models.some((model) => model.id === nextModel.id)) {
-      onChange(models.map((model) => (model.id === nextModel.id ? nextModel : model)));
-    } else {
-      onChange([nextModel, ...models]);
-    }
+    onChange((current) =>
+      current.some((model) => model.id === nextModel.id)
+        ? current.map((model) => (model.id === nextModel.id ? nextModel : model))
+        : [nextModel, ...current],
+    );
   };
 
   const handleDeleteModel = (modelId: string) => {
-    onChange(models.filter((model) => model.id !== modelId));
+    onChange((current) => current.filter((model) => model.id !== modelId));
   };
 
   const handleFetchModels = async (removeMissing = false) => {
@@ -763,14 +764,13 @@ export function ProviderModelList({
     try {
       const response = await fetchProviderModelMetadata(baseUrl, apiKey, headers, providerId);
       const foundIds = new Set(response.map((model) => model.id));
-      const keptModels = removeMissing
-        ? models.filter((model) => foundIds.has(model.id) || builtInModelIds.has(model.id))
-        : models;
-      const nextModels = mergeDiscoveredModels(keptModels, response, builtInModelIds);
-
-      if (haveModelsChanged(models, nextModels)) {
-        onChange(nextModels);
-      }
+      onChange((current) => {
+        const keptModels = removeMissing
+          ? current.filter((model) => foundIds.has(model.id) || builtInModelIds.has(model.id))
+          : current;
+        const nextModels = mergeDiscoveredModels(keptModels, response, builtInModelIds);
+        return haveModelsChanged(current, nextModels) ? nextModels : current;
+      });
 
       setFetchStateWithReset("success");
     } catch (error) {
@@ -873,7 +873,7 @@ export function ProviderModelList({
           canDeleteAll={models.length > 0}
           hasBuiltInModels={hasBuiltInModels}
           onRefresh={() => void handleFetchModels(true)}
-          onDeleteAll={() => onChange([])}
+          onDeleteAll={() => onChange(() => [])}
         />
       </div>
 

@@ -171,7 +171,10 @@ export const PersistenceProvider: React.FC<{ children: ReactNode }> = ({ childre
         logger.error("Failed to reload chats after sync", error);
       }
     }, 300);
-    const unsubscribe = chatSyncManager.onRemoteChange(() => void reload());
+    const unsubscribe = chatSyncManager.onRemoteChange(({ deleted }) => {
+      for (const id of deleted) removeChatSidePanel(id);
+      void reload();
+    });
     return () => {
       cancelled = true;
       reload.cancel();

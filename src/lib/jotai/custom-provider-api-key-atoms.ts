@@ -1,18 +1,14 @@
 import { atom, getDefaultStore, type Atom } from "jotai";
-import { atomWithStorage, unwrap } from "jotai/utils";
+import { unwrap } from "jotai/utils";
 
+import { createApiKeyMapStorage } from "@/lib/jotai/api-key-map-storage";
 import { loadable } from "@/lib/jotai/loadable";
-import { keyringStorage } from "@/lib/storage/keyring-storage";
 import { encryptedSyncManager } from "@/lib/sync/encrypted-sync-manager";
 
 const STORAGE_KEY = "agent-one-custom-provider-api-keys";
 const SYNC_PREFIX = "customProviderKey:";
 
-type CustomProviderApiKeys = Record<string, string>;
-
-const baseAtom = atomWithStorage<CustomProviderApiKeys>(STORAGE_KEY, {}, keyringStorage, {
-  getOnInit: true,
-});
+const { mapAtom: baseAtom, write, writeWithToast } = createApiKeyMapStorage(STORAGE_KEY);
 
 export const customProviderApiKeysStorageAtom = baseAtom;
 export const customProviderApiKeysAtom = unwrap(baseAtom, (prev) => prev ?? {});
@@ -34,31 +30,19 @@ export function getCustomProviderApiKeyAtom(providerId: string) {
 
 export const setCustomProviderApiKeyAtom = atom(
   null,
-  async (get, set, providerId: string, apiKey: string) => {
-    const current = get(customProviderApiKeysAtom);
-    await set(baseAtom, { ...current, [providerId]: apiKey });
+  async (_get, _set, providerId: string, apiKey: string) => {
+    await writeWithToast(providerId, apiKey);
     encryptedSyncManager.markDirty(`${SYNC_PREFIX}${providerId}`);
   },
 );
 
-export const deleteCustomProviderApiKeyAtom = atom(null, async (get, set, providerId: string) => {
-  const current = get(customProviderApiKeysAtom);
-  const rest = { ...current };
-  delete rest[providerId];
-  await set(baseAtom, rest);
+export const deleteCustomProviderApiKeyAtom = atom(null, async (_get, _set, providerId: string) => {
+  await writeWithToast(providerId, "");
   encryptedSyncManager.markDirty(`${SYNC_PREFIX}${providerId}`);
 });
 
 encryptedSyncManager.registerSource({
   prefix: SYNC_PREFIX,
   readAll: async () => getDefaultStore().get(baseAtom),
-  write: async (providerId, apiKey) => {
-    const store = getDefaultStore();
-    const rest = { ...(await store.get(baseAtom)) };
-    delete rest[providerId];
-    await store.set(
-      baseAtom,
-      typeof apiKey === "string" && apiKey ? { ...rest, [providerId]: apiKey } : rest,
-    );
-  },
+  write: (providerId, apiKey) => write(providerId, typeof apiKey === "string" ? apiKey : ""),
 });

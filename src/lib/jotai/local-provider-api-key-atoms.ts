@@ -1,19 +1,14 @@
 import { atom, type Atom } from "jotai";
-import { atomWithStorage, unwrap } from "jotai/utils";
+import { unwrap } from "jotai/utils";
 
+import { createApiKeyMapStorage } from "@/lib/jotai/api-key-map-storage";
 import { loadable } from "@/lib/jotai/loadable";
-import { keyringStorage } from "@/lib/storage/keyring-storage";
 
 const STORAGE_KEY = "agent-one-local-provider-api-keys";
 
-type LocalProviderApiKeys = Record<string, string>;
+const { mapAtom, writeWithToast } = createApiKeyMapStorage(STORAGE_KEY);
 
-export const localProviderApiKeysStorageAtom = atomWithStorage<LocalProviderApiKeys>(
-  STORAGE_KEY,
-  {},
-  keyringStorage,
-  { getOnInit: true },
-);
+export const localProviderApiKeysStorageAtom = mapAtom;
 
 export const localProviderApiKeysAtom = unwrap(
   localProviderApiKeysStorageAtom,
@@ -37,9 +32,5 @@ export function getLocalProviderApiKeyAtom(providerId: string) {
 
 export const setLocalProviderApiKeyAtom = atom(
   null,
-  async (get, set, providerId: string, apiKey: string) => {
-    const rest = { ...get(localProviderApiKeysAtom) };
-    delete rest[providerId];
-    await set(localProviderApiKeysStorageAtom, apiKey ? { ...rest, [providerId]: apiKey } : rest);
-  },
+  (_get, _set, providerId: string, apiKey: string) => writeWithToast(providerId, apiKey),
 );
