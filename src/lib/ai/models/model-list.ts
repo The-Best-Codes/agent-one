@@ -30,6 +30,7 @@ const modality = z.enum(["text", "image", "audio", "video", "file"]);
 const modelSchema = z.looseObject({
   id: safeString(200),
   name: safeString(500).optional(),
+  release_date: z.coerce.number().positive().optional().catch(undefined),
   features: z
     .looseObject({
       attachment: z.boolean().optional(),

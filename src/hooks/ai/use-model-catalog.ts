@@ -150,7 +150,9 @@ function getProviderModels(modelDirectoryData: ModelListData, providerId: string
     return [];
   }
 
-  return Object.values(provider.models);
+  return Object.values(provider.models).sort(
+    (left, right) => (right.release_date ?? 0) - (left.release_date ?? 0),
+  );
 }
 
 interface ModelLists {
