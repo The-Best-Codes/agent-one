@@ -33,11 +33,16 @@ const pluginSkillSchema = z.object({
   "allowed-tools": z.string().optional(),
 });
 
-export interface Skill {
+interface SkillFiles {
   name: string;
   description: string;
   folder: string;
   file: string;
+}
+
+export interface Skill extends SkillFiles {
+  title: string;
+  source: string;
 }
 
 export function getDefaultProjectSkillsFolders(globalFolders: string[], folder?: string): string[] {
@@ -50,7 +55,7 @@ function getSkillsFolders(project: Project | undefined): string[] {
   return project.skillsFolders ?? getDefaultProjectSkillsFolders(globalFolders, project.folder);
 }
 
-async function readSkill(folder: string, folderName: string): Promise<Skill | undefined> {
+async function readSkill(folder: string, folderName: string): Promise<SkillFiles | undefined> {
   const file = await join(folder, "SKILL.md");
   if (!(await exists(file))) return undefined;
   const vfile = new VFile(await readTextFile(file));
@@ -72,7 +77,7 @@ async function readSkill(folder: string, folderName: string): Promise<Skill | un
   };
 }
 
-async function findSkillsInFolder(entry: string, projectFolder?: string): Promise<Skill[]> {
+async function findSkillsInFolder(entry: string, projectFolder?: string): Promise<SkillFiles[]> {
   const root = await resolvePath(entry, projectFolder);
   if (!(await isAbsolute(root)) || !(await exists(root))) return [];
   const entries = await readDir(root);
@@ -91,7 +96,7 @@ async function findSkillsInFolder(entry: string, projectFolder?: string): Promis
   return skills.filter((skill) => skill !== undefined);
 }
 
-async function readPluginSkill(folder: string, folderName: string): Promise<Skill> {
+async function readPluginSkill(folder: string, folderName: string): Promise<SkillFiles> {
   const file = await join(folder, "SKILL.md");
   const vfile = new VFile(await readTextFile(file));
   matter(vfile);
@@ -102,9 +107,9 @@ async function readPluginSkill(folder: string, folderName: string): Promise<Skil
 
 export async function findPluginSkills(
   pluginRoot: string,
-): Promise<{ skills: Skill[]; invalid: string[] }> {
+): Promise<{ skills: SkillFiles[]; invalid: string[] }> {
   const root = await join(pluginRoot, "skills");
-  const skills: Skill[] = [];
+  const skills: SkillFiles[] = [];
   const invalid: string[] = [];
   const entries = await readDir(root);
   await Promise.all(
@@ -135,33 +140,44 @@ async function loadPluginSkills(): Promise<Skill[]> {
   const found = await Promise.all(
     plugins.map((plugin) =>
       findPluginSkills(plugin.root)
-        .then(({ skills }) => skills.map((skill) => ({ plugin: plugin.name, skill })))
+        .then(({ skills }) =>
+          skills.map((skill) => ({
+            ...skill,
+            name: `${plugin.name}:${skill.name}`,
+            title: skill.name,
+            source: plugin.displayName,
+          })),
+        )
         .catch((error: unknown) => {
           logger.warn(`Failed to look for skills in plugin ${plugin.name}`, error);
           return [];
         }),
     ),
   );
-  const names = new Set<string>();
-  return found.flat().map(({ plugin, skill }) => {
-    const name = names.has(skill.name) ? `${plugin}:${skill.name}` : skill.name;
-    names.add(name);
-    return { ...skill, name };
-  });
+  return found.flat();
 }
 
 export async function loadSkills(project: Project | undefined): Promise<Skill[]> {
   const pluginSkills = loadPluginSkills();
+  const globalFolders = getDefaultStore().get(globalSkillsFoldersAtom);
   const folders = await Promise.all(
     getSkillsFolders(project).map((entry) =>
-      findSkillsInFolder(entry, project?.folder).catch((error: unknown) => {
-        logger.warn(`Failed to look for skills in ${entry}`, error);
-        return [];
-      }),
+      findSkillsInFolder(entry, project?.folder)
+        .then((skills) =>
+          skills.map((skill) => ({
+            ...skill,
+            title: skill.name,
+            source: globalFolders.includes(entry) ? "Global" : "Project",
+          })),
+        )
+        .catch((error: unknown) => {
+          logger.warn(`Failed to look for skills in ${entry}`, error);
+          return [];
+        }),
     ),
   );
   const skills = new Map<string, Skill>();
   for (const skill of await pluginSkills) skills.set(skill.name, skill);
   for (const skill of folders.flat()) skills.set(skill.name, skill);
-  return [...skills.values()].sort((a, b) => collator.compare(a.name, b.name));
+  return [...skills.values()].sort((a, b) => collator.compare(a.title, b.title));
 }

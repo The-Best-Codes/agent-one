@@ -258,7 +258,11 @@ export function keepEditedValues(
   next: Record<string, string>,
 ): Record<string, string> {
   return {
-    ...next,
+    ...Object.fromEntries(
+      Object.entries(next).filter(
+        ([key]) => Object.hasOwn(previous, key) || !Object.hasOwn(original, key),
+      ),
+    ),
     ...Object.fromEntries(
       Object.entries(previous).filter(([key, value]) => value !== original[key]),
     ),

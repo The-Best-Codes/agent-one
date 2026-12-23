@@ -49,8 +49,9 @@ import { clearMcpOAuthCredentials, dismissMcpLoginToasts } from "@/lib/ai/tools/
 import type { ChatToolsContext } from "@/lib/ai/tools/readChat";
 import type { SubAgentExecutionContext } from "@/lib/ai/tools/subAgent";
 import { isComputerUseSupported } from "@/lib/computer-use";
-import { mcpAuthStatesAtom, mcpServerLoadStatesAtom, mcpServersAtom } from "@/lib/jotai/mcp-atoms";
+import { mcpAuthStatesAtom, mcpServerLoadStatesAtom } from "@/lib/jotai/mcp-atoms";
 import type { McpServerToolInfo } from "@/lib/jotai/mcp-atoms";
+import { activeMcpServersAtom } from "@/lib/jotai/plugin-atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 import { getLogger } from "@/lib/logger";
 import {
@@ -113,7 +114,7 @@ function applyApprovalConfigToTools(
 
 export const ToolsProvider: React.FC<ToolsProviderProps> = ({ children }) => {
   const [enabledTools] = useAtom(settingAtoms.ENABLED_TOOLS);
-  const [mcpServers] = useAtom(mcpServersAtom);
+  const [mcpServers] = useAtom(activeMcpServersAtom);
   const [parallelLoadLimit] = useAtom(settingAtoms.MCP_PARALLEL_LOAD_LIMIT);
   const [toolConfigs] = useAtom(settingAtoms.TOOL_CONFIGS);
   const [mcpAuthStates, setMcpAuthStates] = useAtom(mcpAuthStatesAtom);

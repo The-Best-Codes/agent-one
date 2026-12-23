@@ -197,14 +197,19 @@ function getFileOptions(
 
 function getSkillOptions(query: string, skills: Skill[]): MentionCompletion[] {
   return fuzzysort
-    .go(query, skills, { key: "name", limit: MAX_RESULTS, threshold: SKILL_MATCH_THRESHOLD })
+    .go(query, skills, {
+      keys: ["title", "name"],
+      limit: MAX_RESULTS,
+      threshold: SKILL_MATCH_THRESHOLD,
+    })
     .map((result) => ({
-      label: result.obj.name,
+      label: result.obj.title,
+      detail: result.obj.source,
       info: result.obj.description || undefined,
       apply: insertMention,
       mention: { kind: "skill", value: result.obj.name },
       icon: SKILL_ICON_SVG,
-      matchIndexes: result.indexes ?? [],
+      matchIndexes: result[0]?.indexes ?? [],
     }));
 }
 

@@ -16,6 +16,8 @@ import { useExtensionActions } from "./use-extension-actions";
 
 const logger = getLogger(import.meta.url);
 
+const pendingRemovals = new Map<string, Promise<void>>();
+
 export function getPluginContents(skillCount: number, serverCount: number): string {
   return (
     [
@@ -57,15 +59,13 @@ export function usePluginActions() {
       setPlugins((previous) =>
         previous.map((plugin) => (plugin.name === name ? { ...plugin, enabled } : plugin)),
       );
-      setServers((previous) =>
-        previous.map((server) => (server.pluginName === name ? { ...server, enabled } : server)),
-      );
     },
-    [setPlugins, setServers],
+    [setPlugins],
   );
 
   const installPlugin = async (pluginPackage: PluginPackage) => {
     const { name } = pluginPackage.plugin;
+    await pendingRemovals.get(name);
     const enabled = plugins.find((plugin) => plugin.name === name)?.enabled ?? true;
     const oldServers = servers.filter((server) => server.pluginName === name);
     const restartOldServers = () => {
@@ -84,7 +84,7 @@ export function usePluginActions() {
     setServers((previous) => [
       ...installed.servers.map((server) => {
         const existing = previous.find((item) => item.id === server.id);
-        if (!existing) return { ...server, enabled };
+        if (!existing) return server;
         return {
           ...server,
           name: existing.name,
@@ -115,9 +115,12 @@ export function usePluginActions() {
     const ids = servers.filter((server) => server.pluginName === name).map((server) => server.id);
     setPlugins((previous) => previous.filter((plugin) => plugin.name !== name));
     removeServers(ids);
-    void Promise.all(ids.map((id) => stopMcpServer(id)))
-      .then(() => removePluginFiles(name))
-      .catch((error) => logger.warn("Failed to remove plugin files", error));
+    pendingRemovals.set(
+      name,
+      Promise.all(ids.map((id) => stopMcpServer(id)))
+        .then(() => removePluginFiles(name))
+        .catch((error) => logger.warn("Failed to remove plugin files", error)),
+    );
   };
 
   return { plugins, togglePlugin, installPlugin, removePlugin };
