@@ -838,6 +838,7 @@ export function getBrowserTabLoadError(tabId: string) {
 }
 
 export function getSidePanelTabTitle(tab: SidePanelTab) {
+  if (tab.subagentCallId) return `Subagent: ${tab.title}`;
   if (tab.title) return tab.title;
   if (tab.url === BLANK_PAGE_URL) return "New tab";
   try {

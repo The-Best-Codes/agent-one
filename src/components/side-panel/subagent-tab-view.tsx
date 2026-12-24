@@ -16,6 +16,8 @@ import { ChatApprovalHandlerContext } from "@/contexts/chat/chat-context";
 import { useChatLoading, useChatMessages } from "@/contexts/chat/chat-hooks";
 import { useSubagentRun } from "@/hooks/use-subagent-run";
 
+import { SubagentTask } from "./subagent-task";
+
 function findSubagentPart(messages: UIMessage[], callId: string) {
   return messages
     .flatMap((message) => message.parts)
@@ -28,18 +30,19 @@ function findSubagentPart(messages: UIMessage[], callId: string) {
 function SubagentTabContent({ part }: { part: ToolUIPart }) {
   const { task, modelId, message, isRunning, statusText, errorText, handleApproval } =
     useSubagentRun(part);
+  const isFinished = part.state === "output-available" && !part.preliminary && !errorText;
 
   return (
     <div className="min-h-0 flex-1" data-testid="subagent-tab">
       <AutoScrollContainer scrollableClassName="mx-auto flex w-full max-w-3xl flex-col gap-3 p-3">
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-1 text-sm font-bold">
-            {isRunning ? <Spinner /> : <IconHierarchy3 className="size-4 shrink-0" />}
-            {statusText}
-          </div>
-          <div className="text-muted-foreground text-xs wrap-break-word whitespace-pre-wrap">
-            {`Task: ${task}`}
-          </div>
+        <div className="flex flex-col gap-2">
+          {!isFinished && (
+            <div className="flex items-center gap-1 text-sm font-bold">
+              {isRunning ? <Spinner /> : <IconHierarchy3 className="size-4 shrink-0" />}
+              {statusText}
+            </div>
+          )}
+          <SubagentTask task={task} />
           {modelId && <SubagentModel modelId={modelId} />}
         </div>
         {message && (

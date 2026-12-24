@@ -141,23 +141,37 @@ export const MessagePartToolSubAgent = ({ part }: SubAgentToolPartProps) => {
     }
 
     case "output-error":
-      if (part.errorText === TOOL_CANCELLED_BY_USER_SYMBOL) {
-        return (
-          <div className="flex items-center gap-1">
-            <IconCircleX className="text-muted-foreground size-4 shrink-0" />
-            <span className="text-muted-foreground text-sm font-bold">Subagent cancelled</span>
-          </div>
-        );
-      }
-
       return (
-        <ToolErrorAccordion
-          callId={callId}
-          errorText={part.errorText}
-          isOpen={isErrorAccordionOpen}
-          onOpenChange={setIsErrorAccordionOpen}
-          title="Subagent error"
-        />
+        <div className="flex w-full items-start gap-1">
+          <div className="min-w-0">
+            {part.errorText === TOOL_CANCELLED_BY_USER_SYMBOL ? (
+              <div className="flex items-center gap-1">
+                <IconCircleX className="text-muted-foreground size-4 shrink-0" />
+                <span className="text-muted-foreground text-sm font-bold">Subagent cancelled</span>
+              </div>
+            ) : (
+              <ToolErrorAccordion
+                callId={callId}
+                errorText={part.errorText}
+                isOpen={isErrorAccordionOpen}
+                onOpenChange={setIsErrorAccordionOpen}
+                title="Subagent error"
+              />
+            )}
+          </div>
+          {chatId && message && (
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              className="-my-0.5"
+              title="Open transcript in side panel"
+              aria-label="Open transcript in side panel"
+              onClick={() => openSubagentTab(chatId, callId, truncatedTask)}
+            >
+              <IconLayoutSidebarRightExpand />
+            </Button>
+          )}
+        </div>
       );
 
     default:
