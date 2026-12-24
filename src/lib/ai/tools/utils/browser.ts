@@ -13,6 +13,7 @@ import {
   getDefaultBrowserTabId,
   getSidePanelTabTitle,
   isAdBlockingSite,
+  isBrowserTab,
   getBrowserTabLoadError,
   isBrowserTabLoading,
   isBrowserTabSnoozed,
@@ -61,7 +62,7 @@ export function getSidePanelInfo(chatId: string): SidePanelInfo {
   const activeTab = panel.tabs.find((tab) => tab.id === panel.activeTabId);
   return {
     open: panel.open,
-    focusedTabId: panel.open && activeTab && !activeTab.subagentCallId ? activeTab.id : null,
+    focusedTabId: panel.open && activeTab && isBrowserTab(activeTab) ? activeTab.id : null,
     siteMode: getDefaultStore().get(browserSiteModeAtom),
   };
 }
@@ -98,7 +99,7 @@ export function requireChatId(chatId: string | undefined) {
 export function listChatBrowserTabs(chatId: string): BrowserTabInfo[] {
   const panel = getChatSidePanel(chatId);
   return panel.tabs.flatMap((tab, index) =>
-    tab.subagentCallId
+    !isBrowserTab(tab)
       ? []
       : {
           tabId: tab.id,
@@ -121,7 +122,7 @@ export function getBrowserTabInfo(chatId: string, tabId: string) {
 export function resolveBrowserTab(chatId: string, tabId: string | undefined): SidePanelTab {
   const panel = getChatSidePanel(chatId);
   const id = tabId ?? getDefaultBrowserTabId(chatId);
-  const tab = panel.tabs.find((candidate) => candidate.id === id && !candidate.subagentCallId);
+  const tab = panel.tabs.find((candidate) => candidate.id === id && isBrowserTab(candidate));
   if (!tab) {
     throw new Error(
       tabId
