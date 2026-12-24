@@ -99,13 +99,16 @@ export const PermissionModePicker = ({ disabled = false }: { disabled?: boolean 
             disabled={disabled}
             aria-label={`Permission mode: ${selected.label}`}
             className={cn(
-              "text-muted-foreground min-w-0 shrink px-1.5",
+              "text-muted-foreground relative min-w-0 shrink px-1.5",
               toolBehavior === "yolo" && "text-destructive hover:text-destructive",
             )}
           >
             <SelectedIcon data-icon="inline-start" />
             <span className="hidden truncate @md/chat:inline">{selected.label}</span>
             <IconChevronDown data-icon="inline-end" className="opacity-60" />
+            {selected.value !== "auto" && (
+              <span className="bg-primary absolute top-0.5 left-0.5 size-1.5 rounded-full" />
+            )}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-72">
