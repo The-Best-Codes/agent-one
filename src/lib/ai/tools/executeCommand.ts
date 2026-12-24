@@ -30,6 +30,8 @@ export interface ExecuteCommandLiveState {
   status: ExecuteCommandLiveStatus;
   stdout: string;
   stderr: string;
+  terminalText: string;
+  terminalLength: number;
   exitCode: number | null;
   signal: number | null;
   timedOut: boolean;
@@ -159,6 +161,8 @@ export const createExecuteCommandTool = (config: ExecuteCommandToolConfig, cwd?:
         status: "running",
         stdout: "",
         stderr: "",
+        terminalText: "",
+        terminalLength: 0,
         exitCode: null,
         signal: null,
         timedOut: false,
@@ -171,6 +175,7 @@ export const createExecuteCommandTool = (config: ExecuteCommandToolConfig, cwd?:
       let stderr = "";
       let pendingStdout = "";
       let pendingStderr = "";
+      let pendingTerminalText = "";
       let flushTimeoutId: ReturnType<typeof setTimeout> | null = null;
       let timedOut = false;
       let done = false;
@@ -202,10 +207,16 @@ export const createExecuteCommandTool = (config: ExecuteCommandToolConfig, cwd?:
             pendingStderr = "";
           }
 
+          const newText = pendingTerminalText;
+          pendingTerminalText = "";
           updateLiveState(toolCallId, (state) => ({
             ...state,
             stdout,
             stderr,
+            terminalText: (state.terminalText + newText).slice(
+              -Math.max(0, config.maxScrollbackChars),
+            ),
+            terminalLength: state.terminalLength + newText.length,
           }));
           push({ type: "stdout" });
         }
@@ -217,6 +228,7 @@ export const createExecuteCommandTool = (config: ExecuteCommandToolConfig, cwd?:
         } else {
           pendingStderr += data;
         }
+        pendingTerminalText += data;
 
         if (!flushTimeoutId) {
           flushTimeoutId = setTimeout(flush, 100);

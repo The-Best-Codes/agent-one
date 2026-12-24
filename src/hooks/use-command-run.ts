@@ -41,6 +41,27 @@ function mergeOutput(
   };
 }
 
+export interface TerminalOutput {
+  source: "live" | "saved";
+  text: string;
+  totalLength: number;
+}
+
+function getTerminalOutput(
+  output: ExecuteCommandOutput,
+  liveState: ExecuteCommandLiveState | undefined,
+): TerminalOutput {
+  if (liveState) {
+    return {
+      source: "live",
+      text: liveState.terminalText,
+      totalLength: liveState.terminalLength,
+    };
+  }
+  const text = output.stdout + output.stderr;
+  return { source: "saved", text, totalLength: text.length };
+}
+
 function getStatusText(
   part: ToolUIPart,
   output: ExecuteCommandOutput,
@@ -87,6 +108,7 @@ export function useCommandRun(part: ToolUIPart) {
     actionLabel:
       typeof input?.actionLabel === "string" ? input.actionLabel.trim() || undefined : undefined,
     output,
+    terminalOutput: getTerminalOutput(output, liveState),
     liveState,
     isBackgrounded,
     isRunning: isPending || isBackgrounded,

@@ -65,7 +65,7 @@ export function SubagentTabView({ callId }: { callId: string }) {
   const isChatLoading = useChatLoading();
   const part = findSubagentPart(messages, callId);
 
-  if (part) return <SubagentTabContent part={{ ...part }} />;
+  if (part) return <SubagentTabContent part={part} />;
 
   if (isChatLoading) {
     return (

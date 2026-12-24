@@ -13,13 +13,14 @@ import {
 } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
 import { useChatLoading, useChatMessages } from "@/contexts/chat/chat-hooks";
-import { useCommandRun } from "@/hooks/use-command-run";
+import { type TerminalOutput, useCommandRun } from "@/hooks/use-command-run";
 import { getSubagentMessage } from "@/hooks/use-subagent-run";
 import { useTheme } from "@/hooks/use-theme";
 import { getSubAgentLiveState } from "@/lib/ai/tools/subAgent";
 import { createTerminal, getTerminalTheme } from "@/lib/terminal";
 
 const HIDE_CURSOR = "\x1b[?25l";
+const SKIPPED_OUTPUT_TEXT = "\n[some output was skipped]\n";
 
 function findCommandPart(messages: UIMessage[], callId: string): ToolUIPart | undefined {
   return messages
@@ -42,17 +43,18 @@ function findCommandPart(messages: UIMessage[], callId: string): ToolUIPart | un
     .at(-1);
 }
 
-function CommandTerminal({ text }: { text: string }) {
+function CommandTerminal({ command, output }: { command: string; output: TerminalOutput }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<Terminal | null>(null);
-  const writtenTextRef = useRef("");
+  const writtenRef = useRef<{ command: string; source: string; totalLength: number } | null>(null);
   const { resolvedTheme } = useTheme();
+  const { source, text, totalLength } = output;
 
   useEffect(() => {
     if (!hostRef.current) return;
     const terminal = createTerminal(hostRef.current, { readOnly: true });
     terminalRef.current = terminal;
-    writtenTextRef.current = "";
+    writtenRef.current = null;
     return () => terminal.dispose();
   }, []);
 
@@ -63,25 +65,36 @@ function CommandTerminal({ text }: { text: string }) {
   useEffect(() => {
     const terminal = terminalRef.current;
     if (!terminal) return;
-    const writtenText = writtenTextRef.current;
-    writtenTextRef.current = text;
-    if (writtenText && text.startsWith(writtenText)) {
-      terminal.write(text.slice(writtenText.length));
+    const written = writtenRef.current;
+    writtenRef.current = { command, source, totalLength };
+
+    const canAppend =
+      written?.command === command &&
+      written.source === source &&
+      written.totalLength <= totalLength;
+    const newLength = canAppend ? totalLength - written.totalLength : totalLength;
+    const newText =
+      newLength > text.length
+        ? `${SKIPPED_OUTPUT_TEXT}${text}`
+        : text.slice(text.length - newLength);
+
+    if (canAppend) {
+      if (newText) terminal.write(newText);
       return;
     }
     const line = terminal.viewportY;
     const isAtBottom = line >= terminal.historySize;
     terminal.reset();
-    terminal.write(HIDE_CURSOR + text, () => {
+    terminal.write(`${HIDE_CURSOR}$ ${command}\n${newText}`, () => {
       if (!isAtBottom) terminal.scrollToLine(line);
     });
-  }, [text]);
+  }, [command, source, text, totalLength]);
 
   return <div ref={hostRef} className="min-h-0 flex-1" />;
 }
 
 function CommandTabContent({ part }: { part: ToolUIPart }) {
-  const { command, actionLabel, output, liveState, isRunning, statusText, errorText } =
+  const { command, actionLabel, terminalOutput, liveState, isRunning, statusText, errorText } =
     useCommandRun(part);
 
   return (
@@ -98,7 +111,7 @@ function CommandTabContent({ part }: { part: ToolUIPart }) {
           <CommandControls liveState={liveState} />
         </div>
       </div>
-      <CommandTerminal text={`$ ${command}\n${output.stdout}${output.stderr}`} />
+      <CommandTerminal command={command} output={terminalOutput} />
       {errorText && (
         <div className="text-destructive max-h-32 shrink-0 overflow-y-auto p-3 text-xs wrap-anywhere whitespace-pre-wrap">
           {errorText}
@@ -113,7 +126,7 @@ export function CommandTabView({ callId }: { callId: string }) {
   const isChatLoading = useChatLoading();
   const part = findCommandPart(messages, callId);
 
-  if (part) return <CommandTabContent part={{ ...part }} />;
+  if (part) return <CommandTabContent part={part} />;
 
   if (isChatLoading) {
     return (
