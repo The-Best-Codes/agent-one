@@ -23,18 +23,16 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { BLANK_PAGE_URL } from "@/lib/browser";
 import {
-  getChatSidePanel,
   type NewTabAction,
   newTabActionAtom,
   openSidePanelTab,
   openTerminalTab,
 } from "@/lib/side-panel";
-import { focusTerminalSession } from "@/lib/terminal";
 
 export function NewTabButton({ chatId }: { chatId: string }) {
   const [action, setAction] = useAtom(newTabActionAtom);
   const [isOpen, setIsOpen] = useState(false);
-  const opensBrowserAfterMenuClosesRef = useRef(false);
+  const openAfterMenuClosesRef = useRef<(() => void) | null>(null);
   const openBrowser = () => openSidePanelTab(chatId, BLANK_PAGE_URL);
   const openTerminal = () => openTerminalTab(chatId);
 
@@ -69,28 +67,27 @@ export function NewTabButton({ chatId }: { chatId: string }) {
         align="end"
         className="w-48"
         onCloseAutoFocus={(event) => {
-          if (opensBrowserAfterMenuClosesRef.current) {
-            opensBrowserAfterMenuClosesRef.current = false;
-            event.preventDefault();
-            openBrowser();
-            return;
-          }
-          const { tabs, activeTabId } = getChatSidePanel(chatId);
-          if (!activeTabId || !tabs.find((tab) => tab.id === activeTabId)?.isTerminal) return;
+          const openTab = openAfterMenuClosesRef.current;
+          if (!openTab) return;
+          openAfterMenuClosesRef.current = null;
           event.preventDefault();
-          focusTerminalSession(activeTabId);
+          openTab();
         }}
       >
         <DropdownMenuGroup>
           <DropdownMenuItem
             onSelect={() => {
-              opensBrowserAfterMenuClosesRef.current = true;
+              openAfterMenuClosesRef.current = openBrowser;
             }}
           >
             <IconWorld />
             New browser tab
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={openTerminal}>
+          <DropdownMenuItem
+            onSelect={() => {
+              openAfterMenuClosesRef.current = openTerminal;
+            }}
+          >
             <IconTerminal2 />
             New terminal
           </DropdownMenuItem>
