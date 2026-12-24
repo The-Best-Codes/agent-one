@@ -13,7 +13,6 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
@@ -35,8 +34,7 @@ import { focusTerminalSession } from "@/lib/terminal";
 export function NewTabButton({ chatId }: { chatId: string }) {
   const [action, setAction] = useAtom(newTabActionAtom);
   const [isOpen, setIsOpen] = useState(false);
-  // The menu holds focus until it closes, so a browser tab opened sooner can't focus its address bar
-  const opensBrowserOnCloseRef = useRef(false);
+  const opensBrowserAfterMenuClosesRef = useRef(false);
   const openBrowser = () => openSidePanelTab(chatId, BLANK_PAGE_URL);
   const openTerminal = () => openTerminalTab(chatId);
 
@@ -71,8 +69,8 @@ export function NewTabButton({ chatId }: { chatId: string }) {
         align="end"
         className="w-48"
         onCloseAutoFocus={(event) => {
-          if (opensBrowserOnCloseRef.current) {
-            opensBrowserOnCloseRef.current = false;
+          if (opensBrowserAfterMenuClosesRef.current) {
+            opensBrowserAfterMenuClosesRef.current = false;
             event.preventDefault();
             openBrowser();
             return;
@@ -86,7 +84,7 @@ export function NewTabButton({ chatId }: { chatId: string }) {
         <DropdownMenuGroup>
           <DropdownMenuItem
             onSelect={() => {
-              opensBrowserOnCloseRef.current = true;
+              opensBrowserAfterMenuClosesRef.current = true;
             }}
           >
             <IconWorld />
@@ -102,14 +100,13 @@ export function NewTabButton({ chatId }: { chatId: string }) {
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>
               <IconSettings />
-              Behavior
+              Clicking "+" opens
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
               <DropdownMenuRadioGroup
                 value={action}
                 onValueChange={(value) => setAction(value as NewTabAction)}
               >
-                <DropdownMenuLabel>Clicking "+" opens</DropdownMenuLabel>
                 <DropdownMenuRadioItem value="browser">
                   <IconWorld />
                   Browser tab

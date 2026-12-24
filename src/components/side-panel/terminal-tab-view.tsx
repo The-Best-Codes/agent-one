@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef } from "react";
 import { usePersistence } from "@/contexts/persistence/persistence-hooks";
 import { useTheme } from "@/hooks/use-theme";
 import { getProject, projectsLoadedAtom } from "@/lib/projects";
-import { closeSidePanelTab } from "@/lib/side-panel";
+import { closeSidePanelTab, getTerminalTabCwd, setTerminalTabCwd } from "@/lib/side-panel";
 import { attachTerminalSession, setTerminalSessionTheme } from "@/lib/terminal";
 
 export function TerminalTabView({ chatId, tabId }: { chatId: string; tabId: string }) {
@@ -17,7 +17,11 @@ export function TerminalTabView({ chatId, tabId }: { chatId: string; tabId: stri
   useLayoutEffect(() => {
     const host = hostRef.current;
     if (!host || !isReady) return;
-    return attachTerminalSession(tabId, host, folder, () => closeSidePanelTab(chatId, tabId));
+    return attachTerminalSession(tabId, host, {
+      cwd: getTerminalTabCwd(tabId) ?? folder,
+      onCwdChange: (cwd) => setTerminalTabCwd(tabId, cwd),
+      onExit: () => closeSidePanelTab(chatId, tabId),
+    });
   }, [chatId, tabId, folder, isReady]);
 
   useLayoutEffect(() => {

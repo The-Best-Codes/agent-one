@@ -213,9 +213,7 @@ export const createExecuteCommandTool = (config: ExecuteCommandToolConfig, cwd?:
             ...state,
             stdout,
             stderr,
-            terminalText: (state.terminalText + newText).slice(
-              -Math.max(0, config.maxScrollbackChars),
-            ),
+            terminalText: (state.terminalText + newText).slice(-config.maxScrollbackChars),
             terminalLength: state.terminalLength + newText.length,
           }));
           push({ type: "stdout" });

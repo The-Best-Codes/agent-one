@@ -37,6 +37,7 @@ export interface SidePanelTab {
   subagentCallId?: string;
   commandCallId?: string;
   isTerminal?: boolean;
+  terminalCwd?: string;
 }
 
 interface BrowserTabState {
@@ -85,6 +86,7 @@ function normalizeTab(value: unknown): SidePanelTab | null {
     subagentCallId: typeof tab.subagentCallId === "string" ? tab.subagentCallId : undefined,
     commandCallId: typeof tab.commandCallId === "string" ? tab.commandCallId : undefined,
     isTerminal: tab.isTerminal === true ? true : undefined,
+    terminalCwd: typeof tab.terminalCwd === "string" ? tab.terminalCwd : undefined,
   };
 }
 
@@ -245,12 +247,13 @@ export function openCommandTab(chatId: string, callId: string, title: string) {
   openToolCallTab(chatId, "commandCallId", callId, title);
 }
 
-export function openTerminalTab(chatId: string) {
+export function openTerminalTab(chatId: string, cwd?: string) {
   const tab: SidePanelTab = {
     id: createSidePanelTabId(),
     url: BLANK_PAGE_URL,
     title: "Terminal",
     isTerminal: true,
+    terminalCwd: cwd,
   };
   updateChatSidePanel(chatId, (panel) => ({
     ...panel,
@@ -259,6 +262,14 @@ export function openTerminalTab(chatId: string) {
     activeTabId: tab.id,
   }));
   focusTerminalSession(tab.id);
+}
+
+export function getTerminalTabCwd(tabId: string) {
+  return findBrowserTab(tabId)?.tab.terminalCwd;
+}
+
+export function setTerminalTabCwd(tabId: string, cwd: string) {
+  if (getTerminalTabCwd(tabId) !== cwd) updateTab(tabId, { terminalCwd: cwd });
 }
 
 export function activateSidePanelTab(chatId: string, tabId: string) {
@@ -405,7 +416,7 @@ export function reopenClosedSidePanelTab(chatId: string) {
   const { tab, index } = closed;
   if (tab.subagentCallId) openSubagentTab(chatId, tab.subagentCallId, tab.title);
   else if (tab.commandCallId) openCommandTab(chatId, tab.commandCallId, tab.title);
-  else if (tab.isTerminal) openTerminalTab(chatId);
+  else if (tab.isTerminal) openTerminalTab(chatId, tab.terminalCwd);
   else openSidePanelTab(chatId, tab.url);
   const { activeTabId } = getChatSidePanel(chatId);
   if (activeTabId) moveSidePanelTab(chatId, activeTabId, index);

@@ -41,25 +41,13 @@ function mergeOutput(
   };
 }
 
-export interface TerminalOutput {
-  source: "live" | "saved";
-  text: string;
-  totalLength: number;
-}
-
 function getTerminalOutput(
   output: ExecuteCommandOutput,
   liveState: ExecuteCommandLiveState | undefined,
-): TerminalOutput {
-  if (liveState) {
-    return {
-      source: "live",
-      text: liveState.terminalText,
-      totalLength: liveState.terminalLength,
-    };
-  }
+) {
+  if (liveState) return { text: liveState.terminalText, totalLength: liveState.terminalLength };
   const text = output.stdout + output.stderr;
-  return { source: "saved", text, totalLength: text.length };
+  return { text, totalLength: text.length };
 }
 
 function getStatusText(
@@ -68,7 +56,7 @@ function getStatusText(
   isBackgrounded: boolean,
   isPending: boolean,
 ) {
-  if (isBackgrounded) return "Backgrounded";
+  if (isBackgrounded) return "Running in background";
   if (part.state === "output-error") {
     return part.errorText === TOOL_CANCELLED_BY_USER_SYMBOL ? "Cancelled" : "Error";
   }

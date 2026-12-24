@@ -44,7 +44,6 @@ fn shell_command(cwd: Option<String>) -> CommandBuilder {
     };
     command.env("TERM", "xterm-256color");
     command.env("COLORTERM", "truecolor");
-    // Apps opened from Finder don't inherit a locale, which breaks non-ASCII text in shells
     if cfg!(target_os = "macos") && command.get_env("LANG").is_none() {
         command.env("LANG", "en_US.UTF-8");
     }

@@ -9,6 +9,7 @@ import { getLogger } from "@/lib/logger";
 const logger = getLogger(import.meta.url);
 
 const SCROLLBACK_LINES = 10_000;
+const NON_NETWORK_PATH_PATTERN = /^(\/(?![\\/])|[a-z]:[\\/])/i;
 
 export const getTerminalTheme = (resolvedTheme: string) =>
   resolvedTheme === "dark" ? "termy" : "termy-light";
@@ -58,6 +59,21 @@ export function createTerminal(parent: HTMLElement, { readOnly = false } = {}) {
   return terminal;
 }
 
+function parseReportedCwd(reported: string) {
+  try {
+    const path = decodeURIComponent(reported).replace(/^\/(?=[a-z]:)/i, "");
+    return NON_NETWORK_PATH_PATTERN.test(path) ? path : null;
+  } catch {
+    return null;
+  }
+}
+
+interface TerminalSessionOptions {
+  cwd: string | undefined;
+  onCwdChange: (cwd: string) => void;
+  onExit: () => void;
+}
+
 interface TerminalSession {
   terminal: Terminal;
   element: HTMLElement;
@@ -67,7 +83,11 @@ interface TerminalSession {
 const sessions = new Map<string, TerminalSession>();
 let focusRequestId: string | null = null;
 
-function startSession(id: string, host: HTMLElement, cwd: string | undefined, onExit: () => void) {
+function startSession(
+  id: string,
+  host: HTMLElement,
+  { cwd, onCwdChange, onExit }: TerminalSessionOptions,
+) {
   const element = document.createElement("div");
   element.className = "size-full";
   host.append(element);
@@ -87,7 +107,7 @@ function startSession(id: string, host: HTMLElement, cwd: string | undefined, on
       await invoke("terminal_open", { id, cwd, cols, rows, onEvent });
     } catch (error) {
       logger.error("Failed to open terminal:", error);
-      terminal.write(`Couldn't open a terminal: ${String(error)}`);
+      terminal.write("Couldn't open a terminal. Close this tab and try again.");
     }
   });
   const send: TerminalSession["send"] = (command, args) => {
@@ -95,6 +115,10 @@ function startSession(id: string, host: HTMLElement, cwd: string | undefined, on
       .then(() => invoke<void>(command, { id, ...args }))
       .catch((error: unknown) => logger.error(`Failed to run ${command}:`, error));
   };
+  terminal.onCwdChange((reported) => {
+    const newCwd = parseReportedCwd(reported);
+    if (newCwd) onCwdChange(newCwd);
+  });
   terminal.onData((data) => send("terminal_write", { data }));
   terminal.onResize(({ cols, rows }) => send("terminal_resize", { cols, rows }));
 
@@ -106,13 +130,11 @@ function startSession(id: string, host: HTMLElement, cwd: string | undefined, on
 export function attachTerminalSession(
   id: string,
   host: HTMLElement,
-  cwd: string | undefined,
-  onExit: () => void,
+  options: TerminalSessionOptions,
 ) {
-  const { terminal, element } = sessions.get(id) ?? startSession(id, host, cwd, onExit);
+  const { terminal, element } = sessions.get(id) ?? startSession(id, host, options);
   host.append(element);
   terminal.fit();
-  // WebKit clears a detached canvas and Termy only repaints changed rows, so force a full redraw
   terminal.setOptions({ scrollbar: false });
   terminal.setOptions({ scrollbar: true });
   applyFocusRequest(id);
@@ -134,7 +156,6 @@ function applyFocusRequest(id: string) {
   const session = sessions.get(id);
   if (focusRequestId !== id || !session?.element.isConnected || !session.terminal.textarea) return;
   session.terminal.focus();
-  // Deferred because StrictMode detaches and attaches again right after the first attach
   setTimeout(() => {
     if (focusRequestId === id) focusRequestId = null;
   });

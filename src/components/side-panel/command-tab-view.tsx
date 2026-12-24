@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
 import { useChatLoading, useChatMessages } from "@/contexts/chat/chat-hooks";
-import { type TerminalOutput, useCommandRun } from "@/hooks/use-command-run";
+import { useCommandRun } from "@/hooks/use-command-run";
 import { getSubagentMessage } from "@/hooks/use-subagent-run";
 import { useTheme } from "@/hooks/use-theme";
 import { getSubAgentLiveState } from "@/lib/ai/tools/subAgent";
@@ -43,52 +43,42 @@ function findCommandPart(messages: UIMessage[], callId: string): ToolUIPart | un
     .at(-1);
 }
 
-function CommandTerminal({ command, output }: { command: string; output: TerminalOutput }) {
+function CommandTerminal({
+  command,
+  text,
+  totalLength,
+}: {
+  command: string;
+  text: string;
+  totalLength: number;
+}) {
   const hostRef = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<Terminal | null>(null);
-  const writtenRef = useRef<{ command: string; source: string; totalLength: number } | null>(null);
+  const writtenLengthRef = useRef(0);
   const { resolvedTheme } = useTheme();
-  const { source, text, totalLength } = output;
 
   useEffect(() => {
     if (!hostRef.current) return;
     const terminal = createTerminal(hostRef.current, { readOnly: true });
+    terminal.write(`${HIDE_CURSOR}$ ${command}\n`);
     terminalRef.current = terminal;
-    writtenRef.current = null;
+    writtenLengthRef.current = 0;
     return () => terminal.dispose();
-  }, []);
+  }, [command]);
 
   useEffect(() => {
     terminalRef.current?.setOptions({ theme: getTerminalTheme(resolvedTheme) });
   }, [resolvedTheme]);
 
   useEffect(() => {
-    const terminal = terminalRef.current;
-    if (!terminal) return;
-    const written = writtenRef.current;
-    writtenRef.current = { command, source, totalLength };
-
-    const canAppend =
-      written?.command === command &&
-      written.source === source &&
-      written.totalLength <= totalLength;
-    const newLength = canAppend ? totalLength - written.totalLength : totalLength;
-    const newText =
-      newLength > text.length
-        ? `${SKIPPED_OUTPUT_TEXT}${text}`
-        : text.slice(text.length - newLength);
-
-    if (canAppend) {
-      if (newText) terminal.write(newText);
-      return;
-    }
-    const line = terminal.viewportY;
-    const isAtBottom = line >= terminal.historySize;
-    terminal.reset();
-    terminal.write(`${HIDE_CURSOR}$ ${command}\n${newText}`, () => {
-      if (!isAtBottom) terminal.scrollToLine(line);
-    });
-  }, [command, source, text, totalLength]);
+    const newLength = totalLength - writtenLengthRef.current;
+    if (newLength <= 0) return;
+    writtenLengthRef.current = totalLength;
+    const isMissingOutput = newLength > text.length;
+    terminalRef.current?.write(
+      isMissingOutput ? `${SKIPPED_OUTPUT_TEXT}${text}` : text.slice(-newLength),
+    );
+  }, [text, totalLength]);
 
   return <div ref={hostRef} className="min-h-0 flex-1" />;
 }
@@ -99,7 +89,7 @@ function CommandTabContent({ part }: { part: ToolUIPart }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="command-tab">
-      <div className="border-border flex min-h-9.25 shrink-0 items-center gap-1 border-b px-3 py-1.5 text-sm">
+      <div className="border-border flex min-h-9 shrink-0 items-center gap-1 border-b px-3 py-1.5 text-sm">
         {isRunning ? <Spinner /> : <IconTerminal2 className="size-4 shrink-0" />}
         {actionLabel && (
           <span className="min-w-0 truncate font-bold" title={actionLabel}>
@@ -111,7 +101,7 @@ function CommandTabContent({ part }: { part: ToolUIPart }) {
           <CommandControls liveState={liveState} />
         </div>
       </div>
-      <CommandTerminal command={command} output={terminalOutput} />
+      <CommandTerminal key={command} command={command} {...terminalOutput} />
       {errorText && (
         <div className="text-destructive max-h-32 shrink-0 overflow-y-auto p-3 text-xs wrap-anywhere whitespace-pre-wrap">
           {errorText}
