@@ -12,6 +12,8 @@ groq
 GROQ
 shiki
 shikijs
+termy
+termysh
 vaul
 openrouter
 OPENROUTER

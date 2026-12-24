@@ -85,7 +85,6 @@ const vendorManualChunks = {
     "lodash.debounce",
     "dedent",
     "remend",
-    "fancy-ansi",
     "fuzzysort",
     "@number-flow/react",
     "number-flow",

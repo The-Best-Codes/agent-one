@@ -27,6 +27,8 @@ mod computer_use;
 mod encrypted_sync;
 mod keyring;
 mod mcp_auth;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+mod terminal;
 mod tools;
 mod utils;
 
@@ -316,6 +318,11 @@ pub fn run() {
                     browser::browser_clear_data,
                     browser::browser_download_cancel,
                     browser::adblock::browser_adblock_configure,
+                    terminal::terminal_open,
+                    terminal::terminal_write,
+                    terminal::terminal_ack,
+                    terminal::terminal_resize,
+                    terminal::terminal_close,
                     computer_use::computer_use_permissions,
                     computer_use::computer_use_request_permission,
                     computer_use::computer_use_list_apps,

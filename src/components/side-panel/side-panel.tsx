@@ -20,7 +20,6 @@ import {
   IconDevices,
   IconDots,
   IconDownload,
-  IconPlus,
   IconRefresh,
   IconShield,
   IconTrash,
@@ -64,7 +63,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useChatSidePanel } from "@/hooks/use-chat-side-panel";
-import { BLANK_PAGE_URL, browserTabHistory, isWebUrl } from "@/lib/browser";
+import { browserTabHistory, isWebUrl } from "@/lib/browser";
 import { getLogger } from "@/lib/logger";
 import {
   activateSidePanelTab,
@@ -80,7 +79,6 @@ import {
   type BrowserSiteMode,
   browserSiteModeAtom,
   MOBILE_VIEWPORT_MAX_WIDTH,
-  openSidePanelTab,
   reopenClosedSidePanelTab,
   setAdBlockEnabled,
   setBrowserMobileMode,
@@ -89,13 +87,18 @@ import {
   sidePanelWidthAtom,
   type SidePanelTab,
   snoozedBrowserTabsAtom,
+  isBrowserTab,
 } from "@/lib/side-panel";
+import { focusTerminalSession } from "@/lib/terminal";
 import { cn } from "@/lib/utils";
 
 import { BrowserTabView } from "./browser-tab-view";
 import { ClearBrowsingDataDialog } from "./clear-browsing-data-dialog";
+import { CommandTabView } from "./command-tab-view";
+import { NewTabButton } from "./new-tab-button";
 import { SidePanelTabIcon } from "./side-panel-tab-icon";
 import { SubagentTabView } from "./subagent-tab-view";
+import { TerminalTabView } from "./terminal-tab-view";
 
 const logger = getLogger(import.meta.url);
 
@@ -149,6 +152,11 @@ function SidePanelTabButton({
   });
   const isWeb = isWebUrl(tab.url);
 
+  const activate = () => {
+    activateSidePanelTab(chatId, tab.id);
+    if (tab.isTerminal) focusTerminalSession(tab.id);
+  };
+
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
@@ -164,12 +172,15 @@ function SidePanelTabButton({
           data-snoozed={isSnoozed || undefined}
           data-agentone-browser-snapshot-trigger
           style={{ transform: CSS.Translate.toString(transform), transition }}
-          onClick={() => activateSidePanelTab(chatId, tab.id)}
+          onClick={activate}
           onAuxClick={(event) => {
             if (event.button === 1) closeSidePanelTab(chatId, tab.id);
           }}
           onKeyDown={(event) => {
-            if (event.key === "Enter" || event.key === " ") activateSidePanelTab(chatId, tab.id);
+            if (event.target !== event.currentTarget) return;
+            if (event.key !== "Enter" && event.key !== " ") return;
+            event.preventDefault();
+            activate();
           }}
           className={cn(
             "group/tab text-muted-foreground hover:bg-accent/50 hover:text-foreground focus-visible:ring-ring/50 relative flex h-7 max-w-48 min-w-24 flex-1 cursor-default items-center gap-1.5 rounded-md pr-0.5 pl-2 text-xs outline-none select-none focus-visible:ring-[3px]",
@@ -198,7 +209,7 @@ function SidePanelTabButton({
         </div>
       </ContextMenuTrigger>
       <ContextMenuContent className="w-48">
-        {!tab.subagentCallId && (
+        {isBrowserTab(tab) && (
           <>
             <ContextMenuGroup>
               <ContextMenuItem disabled={!isWeb} onSelect={() => reloadTab(tab)}>
@@ -332,19 +343,7 @@ export function SidePanel({ chatId }: { chatId: string }) {
             </div>
           </SortableContext>
         </DndContext>
-        <AdaptiveTooltip>
-          <AdaptiveTooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="New tab"
-              onClick={() => openSidePanelTab(chatId, BLANK_PAGE_URL)}
-            >
-              <IconPlus />
-            </Button>
-          </AdaptiveTooltipTrigger>
-          <AdaptiveTooltipContent side="left">New tab</AdaptiveTooltipContent>
-        </AdaptiveTooltip>
+        <NewTabButton chatId={chatId} />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
@@ -366,7 +365,7 @@ export function SidePanel({ chatId }: { chatId: string }) {
                 Reopen closed tab
               </DropdownMenuItem>
               <DropdownMenuItem
-                disabled={!activeTab || !!activeTab.subagentCallId}
+                disabled={!activeTab || !isBrowserTab(activeTab)}
                 onSelect={() => activeTab && duplicateSidePanelTab(chatId, activeTab.id)}
               >
                 <IconCopyPlus />
@@ -458,6 +457,10 @@ export function SidePanel({ chatId }: { chatId: string }) {
       </div>
       {activeTab?.subagentCallId ? (
         <SubagentTabView key={activeTab.id} callId={activeTab.subagentCallId} />
+      ) : activeTab?.commandCallId ? (
+        <CommandTabView key={activeTab.id} callId={activeTab.commandCallId} />
+      ) : activeTab?.isTerminal ? (
+        <TerminalTabView key={activeTab.id} chatId={chatId} tabId={activeTab.id} />
       ) : (
         activeTab && <BrowserTabView key={activeTab.id} tab={activeTab} />
       )}

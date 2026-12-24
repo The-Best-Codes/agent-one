@@ -24,6 +24,7 @@ import {
   setBrowserTabMobile,
 } from "@/lib/browser";
 import { getLogger } from "@/lib/logger";
+import { closeTerminalSession, focusTerminalSession } from "@/lib/terminal";
 
 const logger = getLogger(import.meta.url);
 
@@ -34,6 +35,9 @@ export interface SidePanelTab {
   favicon?: string;
   openedByAgent?: boolean;
   subagentCallId?: string;
+  commandCallId?: string;
+  isTerminal?: boolean;
+  terminalCwd?: string;
 }
 
 interface BrowserTabState {
@@ -80,7 +84,14 @@ function normalizeTab(value: unknown): SidePanelTab | null {
     favicon: typeof tab.favicon === "string" ? tab.favicon : undefined,
     openedByAgent: tab.openedByAgent === true ? true : undefined,
     subagentCallId: typeof tab.subagentCallId === "string" ? tab.subagentCallId : undefined,
+    commandCallId: typeof tab.commandCallId === "string" ? tab.commandCallId : undefined,
+    isTerminal: tab.isTerminal === true ? true : undefined,
+    terminalCwd: typeof tab.terminalCwd === "string" ? tab.terminalCwd : undefined,
   };
+}
+
+export function isBrowserTab(tab: SidePanelTab) {
+  return !tab.subagentCallId && !tab.commandCallId && !tab.isTerminal;
 }
 
 export function normalizeSidePanel(panel: Partial<ChatSidePanel> | undefined): ChatSidePanel {
@@ -106,7 +117,7 @@ export function getChatSidePanel(chatId: string) {
 const lastBrowserTabIds = new Map<string, string>();
 
 function getActiveBrowserTabId({ tabs, activeTabId }: ChatSidePanel) {
-  return tabs.find((tab) => tab.id === activeTabId && !tab.subagentCallId)?.id;
+  return tabs.find((tab) => tab.id === activeTabId && isBrowserTab(tab))?.id;
 }
 
 export function getDefaultBrowserTabId(chatId: string) {
@@ -203,16 +214,21 @@ export function openSidePanelTab(
   return tab;
 }
 
-export function openSubagentTab(chatId: string, callId: string, title: string) {
-  const closed = closedTabs.get(chatId)?.filter(({ tab }) => tab.subagentCallId !== callId);
+function openToolCallTab(
+  chatId: string,
+  key: "subagentCallId" | "commandCallId",
+  callId: string,
+  title: string,
+) {
+  const closed = closedTabs.get(chatId)?.filter(({ tab }) => tab[key] !== callId);
   if (closed) closedTabs.set(chatId, closed);
   updateChatSidePanel(chatId, (panel) => {
-    const existing = panel.tabs.find((tab) => tab.subagentCallId === callId);
+    const existing = panel.tabs.find((tab) => tab[key] === callId);
     const tab = existing ?? {
       id: createSidePanelTabId(),
       url: BLANK_PAGE_URL,
       title,
-      subagentCallId: callId,
+      [key]: callId,
     };
     return {
       ...panel,
@@ -221,6 +237,39 @@ export function openSubagentTab(chatId: string, callId: string, title: string) {
       activeTabId: tab.id,
     };
   });
+}
+
+export function openSubagentTab(chatId: string, callId: string, title: string) {
+  openToolCallTab(chatId, "subagentCallId", callId, title);
+}
+
+export function openCommandTab(chatId: string, callId: string, title: string) {
+  openToolCallTab(chatId, "commandCallId", callId, title);
+}
+
+export function openTerminalTab(chatId: string, cwd?: string) {
+  const tab: SidePanelTab = {
+    id: createSidePanelTabId(),
+    url: BLANK_PAGE_URL,
+    title: "Terminal",
+    isTerminal: true,
+    terminalCwd: cwd,
+  };
+  updateChatSidePanel(chatId, (panel) => ({
+    ...panel,
+    open: true,
+    tabs: [...panel.tabs, tab],
+    activeTabId: tab.id,
+  }));
+  focusTerminalSession(tab.id);
+}
+
+export function getTerminalTabCwd(tabId: string) {
+  return findBrowserTab(tabId)?.tab.terminalCwd;
+}
+
+export function setTerminalTabCwd(tabId: string, cwd: string) {
+  if (getTerminalTabCwd(tabId) !== cwd) updateTab(tabId, { terminalCwd: cwd });
 }
 
 export function activateSidePanelTab(chatId: string, tabId: string) {
@@ -351,7 +400,7 @@ const MAX_CLOSED_TABS = 25;
 const closedTabs = new Map<string, { tab: SidePanelTab; index: number }[]>();
 
 function rememberClosedTab(chatId: string, tab: SidePanelTab, index: number) {
-  if (tab.url === BLANK_PAGE_URL && !tab.subagentCallId) return;
+  if (tab.url === BLANK_PAGE_URL && isBrowserTab(tab)) return;
   const stack = closedTabs.get(chatId) ?? [];
   stack.push({ tab, index });
   closedTabs.set(chatId, stack.slice(-MAX_CLOSED_TABS));
@@ -366,6 +415,8 @@ export function reopenClosedSidePanelTab(chatId: string) {
   if (!closed) return;
   const { tab, index } = closed;
   if (tab.subagentCallId) openSubagentTab(chatId, tab.subagentCallId, tab.title);
+  else if (tab.commandCallId) openCommandTab(chatId, tab.commandCallId, tab.title);
+  else if (tab.isTerminal) openTerminalTab(chatId, tab.terminalCwd);
   else openSidePanelTab(chatId, tab.url);
   const { activeTabId } = getChatSidePanel(chatId);
   if (activeTabId) moveSidePanelTab(chatId, activeTabId, index);
@@ -373,7 +424,7 @@ export function reopenClosedSidePanelTab(chatId: string) {
 
 export function duplicateSidePanelTab(chatId: string, tabId: string) {
   const tab = getChatSidePanel(chatId).tabs.find((candidate) => candidate.id === tabId);
-  if (tab && !tab.subagentCallId) openSidePanelTab(chatId, tab.url, { afterTabId: tabId });
+  if (tab && isBrowserTab(tab)) openSidePanelTab(chatId, tab.url, { afterTabId: tabId });
 }
 
 export function closeOtherSidePanelTabs(chatId: string, tabId: string) {
@@ -408,6 +459,7 @@ export function closeSidePanelTab(chatId: string, tabId: string) {
     return { ...panel, open: panel.open && tabs.length > 0, tabs, activeTabId };
   });
   destroyWebview(tabId);
+  closeTerminalSession(tabId);
 }
 
 export function setBrowserTabUrl(tabId: string, url: string) {
@@ -418,7 +470,10 @@ export function removeChatSidePanel(chatId: string) {
   closedTabs.delete(chatId);
   lastBrowserTabIds.delete(chatId);
   const panel = getChatSidePanel(chatId);
-  for (const tab of panel.tabs) destroyWebview(tab.id);
+  for (const tab of panel.tabs) {
+    destroyWebview(tab.id);
+    closeTerminalSession(tab.id);
+  }
   store.set(sidePanelsAtom, (prev) => {
     if (!(chatId in prev)) return prev;
     const next = { ...prev };
@@ -640,6 +695,15 @@ function startTabEvents() {
   return eventsReady;
 }
 
+export type NewTabAction = "browser" | "terminal" | "choose";
+
+export const newTabActionAtom = atomWithStorage<NewTabAction>(
+  "agent-one-new-tab-action",
+  "choose",
+  undefined,
+  { getOnInit: true },
+);
+
 export const MOBILE_VIEWPORT_MAX_WIDTH = 640;
 
 export type BrowserSiteMode = "auto" | "mobile" | "desktop";
@@ -839,6 +903,7 @@ export function getBrowserTabLoadError(tabId: string) {
 
 export function getSidePanelTabTitle(tab: SidePanelTab) {
   if (tab.subagentCallId) return `Subagent: ${tab.title}`;
+  if (tab.commandCallId) return `Terminal: ${tab.title}`;
   if (tab.title) return tab.title;
   if (tab.url === BLANK_PAGE_URL) return "New tab";
   try {

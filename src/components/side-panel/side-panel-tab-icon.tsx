@@ -1,4 +1,4 @@
-import { IconHierarchy3, IconWorld, IconZzz } from "@tabler/icons-react";
+import { IconHierarchy3, IconTerminal2, IconWorld, IconZzz } from "@tabler/icons-react";
 import { useAtomValue } from "jotai";
 import { useState } from "react";
 
@@ -25,6 +25,7 @@ export function Favicon({ src, className }: { src: string; className?: string })
 export function SidePanelTabIcon({ tab, isSnoozed }: { tab: SidePanelTab; isSnoozed: boolean }) {
   const isLoading = useAtomValue(browserTabStatesAtom)[tab.id]?.loading === true;
   if (tab.subagentCallId) return <IconHierarchy3 className="size-3 shrink-0" />;
+  if (tab.commandCallId || tab.isTerminal) return <IconTerminal2 className="size-3 shrink-0" />;
   if (isLoading && tab.url !== BLANK_PAGE_URL) return <Spinner size="sm" />;
   if (isSnoozed) return <IconZzz className="size-3 shrink-0" />;
   if (tab.favicon) return <Favicon key={tab.favicon} src={tab.favicon} />;
