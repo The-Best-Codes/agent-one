@@ -13,6 +13,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 
 import { YoloModeDialog } from "@/components/composer/yolo-mode-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -35,12 +36,14 @@ const PERMISSION_MODES: {
   label: string;
   description: string;
   icon: TablerIcon;
+  recommended?: boolean;
 }[] = [
   {
     value: "auto",
     label: "Auto",
     description: "Runs what it judges safe, blocks risky tools, asks when unsure",
     icon: IconShieldCheck,
+    recommended: true,
   },
   {
     value: "default",
@@ -117,8 +120,14 @@ export const PermissionModePicker = ({ disabled = false }: { disabled?: boolean 
             >
               {PERMISSION_MODES.map((mode) => (
                 <DropdownMenuRadioItem key={mode.value} value={mode.value} className="items-start">
+                  <mode.icon className="mt-0.5" />
                   <div className="flex flex-col gap-0.5">
-                    <span>{mode.label}</span>
+                    <div className="flex items-center gap-1.5">
+                      <span>{mode.label}</span>
+                      {mode.recommended && (
+                        <Badge className="text-primary-foreground!">Recommended</Badge>
+                      )}
+                    </div>
                     <span className="text-muted-foreground text-xs">{mode.description}</span>
                   </div>
                 </DropdownMenuRadioItem>
