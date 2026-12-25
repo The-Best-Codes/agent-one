@@ -229,7 +229,7 @@ export function CustomizeAppearanceButton() {
     <AdaptiveTooltip>
       <AdaptiveTooltipTrigger asChild>
         <Button
-          variant="ghost"
+          variant="outline"
           size="icon-sm"
           className="animate-in fade-in-0 animation-duration-300"
           aria-label="Customize appearance"
