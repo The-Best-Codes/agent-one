@@ -4,5 +4,6 @@ export { ChangeChatTitleDialog } from "./change-chat-title-dialog";
 export { DeleteChatDialog } from "./delete-chat-dialog";
 export { DeleteProjectDialog } from "./delete-project-dialog";
 export { ExportChatDialog } from "./export-chat-dialog";
+export { MoveChatsDialog } from "./move-chats-dialog";
 export { ProjectDialog } from "./project-dialog";
 export { SignOutDialog } from "./sign-out-dialog";

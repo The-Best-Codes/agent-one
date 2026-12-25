@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/adaptive-tooltip";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -50,10 +51,22 @@ interface ProjectItemProps {
   onToggle: (projectId: string) => void;
   onNewChat?: () => void;
   selectionMode?: boolean;
+  chatCount: number;
+  selectedCount: number;
+  onSelectionToggle: (projectId: string) => void;
 }
 
 export const ProjectItem = memo(
-  ({ project, collapsed, onToggle, onNewChat, selectionMode }: ProjectItemProps) => {
+  ({
+    project,
+    collapsed,
+    onToggle,
+    onNewChat,
+    selectionMode,
+    chatCount,
+    selectedCount,
+    onSelectionToggle,
+  }: ProjectItemProps) => {
     const { setChatsProject } = usePersistence();
     const [showEditDialog, setShowEditDialog] = useState(false);
     const [showDeleteDialog, setShowDeleteDialog] = useState(false);
@@ -70,8 +83,7 @@ export const ProjectItem = memo(
               asChild
               variant="ghost"
               className={cn(
-                "group/project-item relative w-full justify-start pr-1 pl-2 transition-none",
-                selectionMode ? "mb-0.5" : "mt-0.5",
+                "group/project-item relative mt-0.5 w-full justify-start pr-1 pl-2 transition-none",
                 isDragOver && "bg-muted ring-ring ring-1",
                 isDragging && "opacity-50",
               )}
@@ -138,8 +150,10 @@ export const ProjectItem = memo(
                 <button
                   type="button"
                   className={cn(
-                    "flex h-full min-w-0 flex-1 items-center gap-2 text-left group-hover/project-item:pr-14 group-focus-within/project-item:pr-14 pointer-coarse:pr-14",
-                    isDropdownOpen && "pr-14",
+                    "flex h-full min-w-0 flex-1 items-center gap-2 text-left",
+                    !selectionMode &&
+                      "group-hover/project-item:pr-14 group-focus-within/project-item:pr-14 pointer-coarse:pr-14",
+                    !selectionMode && isDropdownOpen && "pr-14",
                   )}
                   onClick={() => onToggle(project.id)}
                   aria-expanded={!collapsed}
@@ -151,10 +165,29 @@ export const ProjectItem = memo(
                   )}
                   <span className="truncate">{project.name}</span>
                 </button>
+                {selectionMode && (
+                  <>
+                    {collapsed && selectedCount > 0 && (
+                      <span className="text-muted-foreground shrink-0 text-xs font-normal">
+                        {`${selectedCount} selected`}
+                      </span>
+                    )}
+                    <Checkbox
+                      checked={
+                        selectedCount === 0 ? false : selectedCount === chatCount || "indeterminate"
+                      }
+                      disabled={chatCount === 0}
+                      onCheckedChange={() => onSelectionToggle(project.id)}
+                      aria-label={`Select all chats in ${project.name}`}
+                      className="mr-0.5"
+                    />
+                  </>
+                )}
                 <ButtonGroup
                   className={cn(
                     "absolute top-1/2 right-1 -translate-y-1/2 opacity-0 transition-opacity duration-200 will-change-[opacity] group-hover/project-item:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100",
                     isDropdownOpen && "opacity-100",
+                    selectionMode && "hidden",
                   )}
                 >
                   <AdaptiveTooltip>

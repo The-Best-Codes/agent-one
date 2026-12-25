@@ -173,8 +173,8 @@ interface ChatItemProps {
   snippet?: string;
   selectionMode?: boolean;
   isSelected?: boolean;
-  onSelectionToggle?: (id: string) => void;
-  onEnterSelectionMode?: (ids: string[]) => void;
+  onSelectionToggle?: (id: string, selectRange?: boolean) => void;
+  onEnterSelectionMode?: (id: string, selectRange?: boolean) => void;
 }
 
 export const ChatItem = memo(
@@ -240,24 +240,52 @@ export const ChatItem = memo(
       });
     };
 
+    const content = (
+      <div className="flex min-w-0 flex-col">
+        <span className="flex min-w-0 items-center gap-1.5 text-sm font-normal">
+          <ChatStatusIndicator chatId={id} />
+          {branchOf && <BranchIcon branchOf={branchOf} branchParentTitle={branchParentTitle} />}
+          {scheduledAgentTitle && <ScheduledAgentIcon title={scheduledAgentTitle} />}
+          <MarqueeText contentClassName="pe-7">{title}</MarqueeText>
+        </span>
+        {projectName && (
+          <span className="text-muted-foreground mt-0.5 flex min-w-0 items-center gap-1 text-xs font-normal">
+            <IconFolder className="size-3 shrink-0" />
+            <span className="truncate">{projectName}</span>
+          </span>
+        )}
+        {snippet && (
+          <span className="text-muted-foreground [&_mark]:text-foreground mt-0.5 truncate text-xs italic [&_mark]:bg-yellow-500/30">
+            {renderSnippet(snippet)}
+          </span>
+        )}
+      </div>
+    );
+
     if (selectionMode) {
       return (
-        <Button
-          variant={isSelected ? "secondary" : "ghost"}
-          className={cn(
-            "w-full justify-start py-2 pr-1 pl-2 mb-0.5 transition-none focus-visible:ring-inset",
-            isSelected && "border border-border",
-          )}
-          data-marquee-trigger
-          onClick={() => onSelectionToggle?.(id)}
-        >
-          <Checkbox checked={isSelected} className="pointer-events-none" />
-          <span className="flex min-w-0 items-center gap-1.5 text-sm font-normal">
-            {branchOf && <BranchIcon branchOf={branchOf} branchParentTitle={branchParentTitle} />}
-            {scheduledAgentTitle && <ScheduledAgentIcon title={scheduledAgentTitle} />}
-            <MarqueeText>{title}</MarqueeText>
-          </span>
-        </Button>
+        <div className="relative">
+          <Button
+            variant={isSelected ? "secondary" : "ghost"}
+            role="checkbox"
+            aria-checked={isSelected}
+            className={cn(
+              "relative w-full justify-between overflow-hidden pr-8 pl-2 text-left transition-none focus-visible:ring-inset",
+              hasSubtitle ? "h-auto items-start py-1" : "py-2",
+              isSelected && "border border-border",
+            )}
+            data-marquee-trigger
+            onClick={(e) => onSelectionToggle?.(id, e.shiftKey)}
+          >
+            {content}
+          </Button>
+          <Checkbox
+            checked={isSelected}
+            tabIndex={-1}
+            aria-hidden
+            className="pointer-events-none absolute top-1/2 right-1.75 -translate-y-1/2"
+          />
+        </div>
       );
     }
 
@@ -287,8 +315,7 @@ export const ChatItem = memo(
                 if (e.shiftKey) {
                   e.preventDefault();
                   e.stopPropagation();
-                  const ids = activeChatId && activeChatId !== id ? [activeChatId, id] : [id];
-                  onEnterSelectionMode?.(ids);
+                  onEnterSelectionMode?.(id, true);
                   return;
                 }
                 if (isSelectedChat) {
@@ -303,27 +330,7 @@ export const ChatItem = memo(
                 className="relative overflow-hidden"
                 data-icon="inline-start"
               >
-                <div className="flex min-w-0 flex-col">
-                  <span className="flex min-w-0 items-center gap-1.5 text-sm font-normal">
-                    <ChatStatusIndicator chatId={id} />
-                    {branchOf && (
-                      <BranchIcon branchOf={branchOf} branchParentTitle={branchParentTitle} />
-                    )}
-                    {scheduledAgentTitle && <ScheduledAgentIcon title={scheduledAgentTitle} />}
-                    <MarqueeText contentClassName="pe-7">{title}</MarqueeText>
-                  </span>
-                  {projectName && (
-                    <span className="text-muted-foreground mt-0.5 flex min-w-0 items-center gap-1 text-xs font-normal">
-                      <IconFolder className="size-3 shrink-0" />
-                      <span className="truncate">{projectName}</span>
-                    </span>
-                  )}
-                  {snippet && (
-                    <span className="text-muted-foreground [&_mark]:text-foreground mt-0.5 truncate text-xs italic [&_mark]:bg-yellow-500/30">
-                      {renderSnippet(snippet)}
-                    </span>
-                  )}
-                </div>
+                {content}
                 <div
                   className={cn(
                     "absolute top-1/2 -translate-y-1/2 right-0 flex size-8 shrink-0 items-center justify-center opacity-0 transition-opacity duration-200 will-change-[opacity] group-hover/chat-item:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100",
@@ -472,7 +479,7 @@ export const ChatItem = memo(
                             e.stopPropagation();
                           }}
                           onSelect={() => {
-                            onEnterSelectionMode?.([id]);
+                            onEnterSelectionMode?.(id);
                           }}
                         >
                           <IconCheckbox />
@@ -596,7 +603,7 @@ export const ChatItem = memo(
             <ContextMenuGroup>
               <ContextMenuItem
                 onClick={() => {
-                  onEnterSelectionMode?.([id]);
+                  onEnterSelectionMode?.(id);
                 }}
               >
                 <IconCheckbox />

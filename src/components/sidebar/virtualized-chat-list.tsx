@@ -1,11 +1,12 @@
 import {
   IconChevronDown,
-  IconDeselect,
   IconDownload,
+  IconFolder,
+  IconFolderOff,
   IconFolderPlus,
+  IconFolderShare,
   IconInbox,
   IconPlus,
-  IconSelectAll,
   IconTrash,
   IconX,
 } from "@tabler/icons-react";
@@ -13,6 +14,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { useAtom, useAtomValue, useAtomValueRawSync } from "jotai";
 import debounce from "lodash.debounce";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useHotkeys } from "react-hotkeys-hook";
 
 import { SearchInput } from "@/components/common/search-input";
 import {
@@ -21,11 +23,13 @@ import {
   AdaptiveTooltipTrigger,
 } from "@/components/ui/adaptive-tooltip";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuGroup,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
@@ -47,7 +51,7 @@ import type { ChatSearchResult } from "@/lib/storage/chat-storage";
 import { cn } from "@/lib/utils";
 
 import { ChatItem } from "./chat-item";
-import { DeleteChatsDialog, ExportChatsDialog, ProjectDialog } from "./dialogs";
+import { DeleteChatsDialog, ExportChatsDialog, MoveChatsDialog, ProjectDialog } from "./dialogs";
 import { ProjectItem } from "./project-item";
 
 const logger = getLogger(import.meta.url);
@@ -67,7 +71,13 @@ interface ChatListItem {
 
 type ChatListRow =
   | { type: "header"; id: string; label: string; afterProjects?: boolean }
-  | { type: "project"; project: Project; collapsed: boolean }
+  | {
+      type: "project";
+      project: Project;
+      collapsed: boolean;
+      chatCount: number;
+      selectedCount: number;
+    }
   | { type: "show-more"; projectId: string; hiddenCount: number; expanded: boolean }
   | { type: "empty-project"; projectId: string }
   | { type: "chat"; chat: ChatListItem; nested?: boolean; showProject?: boolean };
@@ -163,6 +173,9 @@ export const VirtualizedChatList = ({
   const [selectedChatIds, setSelectedChatIds] = useState<Set<string>>(new Set());
   const [showDeleteChatsDialog, setShowDeleteChatsDialog] = useState(false);
   const [showExportChatsDialog, setShowExportChatsDialog] = useState(false);
+  const [showMoveChatsDialog, setShowMoveChatsDialog] = useState(false);
+  const [moveTarget, setMoveTarget] = useState<Project>();
+  const selectionAnchorRef = useRef<string | undefined>(undefined);
   const parentRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const latestSearchQueryRef = useRef("");
@@ -395,10 +408,18 @@ export const VirtualizedChatList = ({
       for (const project of projects) {
         const projectChats = chatsByProject.get(project.id) ?? [];
         const collapsed = collapsedProjectIds.includes(project.id);
-        rows.push({ type: "project", project, collapsed });
+        const selectedCount = projectChats.filter((chat) => selectedChatIds.has(chat.id)).length;
+        rows.push({
+          type: "project",
+          project,
+          collapsed,
+          chatCount: projectChats.length,
+          selectedCount,
+        });
         if (collapsed) {
+          const showSelected = selectedCount < projectChats.length;
           for (const chat of projectChats) {
-            if (chat.id === activeChatId || selectedChatIds.has(chat.id)) {
+            if (chat.id === activeChatId || (showSelected && selectedChatIds.has(chat.id))) {
               rows.push({ type: "chat", chat, nested: true });
             }
           }
@@ -516,35 +537,62 @@ export const VirtualizedChatList = ({
     }
   }, [activeChatId, listRows, virtualizer, scrollToActiveChat, searchQuery, selectedChatIds]);
 
-  const toggleSelection = useCallback((id: string) => {
+  const setChatsSelected = useCallback((ids: string[], selected: boolean) => {
     setSelectedChatIds((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
+      for (const id of ids) {
+        if (selected) {
+          next.add(id);
+        } else {
+          next.delete(id);
+        }
       }
       return next;
     });
   }, []);
 
-  const toggleSelectAll = useCallback(() => {
-    if (selectedChatIds.size === filteredChats.length) {
-      setSelectedChatIds(new Set());
-    } else {
-      setSelectedChatIds(new Set(filteredChats.map((c) => c.id)));
-    }
-  }, [filteredChats, selectedChatIds.size]);
+  const toggleSelection = useCallback(
+    (id: string, selectRange?: boolean) => {
+      const visibleIds = listRows.flatMap((row) => (row.type === "chat" ? [row.chat.id] : []));
+      const anchorIndex = visibleIds.indexOf((selectRange && selectionAnchorRef.current) || id);
+      const index = visibleIds.indexOf(id);
+      const start = anchorIndex === -1 ? index : Math.min(anchorIndex, index);
+      const end = Math.max(anchorIndex, index);
+      selectionAnchorRef.current = id;
+      setChatsSelected(visibleIds.slice(start, end + 1), !selectedChatIds.has(id));
+    },
+    [listRows, selectedChatIds, setChatsSelected],
+  );
+
+  const toggleProjectSelection = useCallback(
+    (projectId: string) => {
+      const projectChats = chats.filter((chat) => chat.projectId === projectId);
+      setChatsSelected(
+        projectChats.map((chat) => chat.id),
+        projectChats.some((chat) => !selectedChatIds.has(chat.id)),
+      );
+    },
+    [chats, selectedChatIds, setChatsSelected],
+  );
 
   const exitSelectionMode = useCallback(() => {
     setSelectionMode(false);
     setSelectedChatIds(new Set());
   }, []);
 
-  const enterSelectionMode = useCallback((initialIds: string[]) => {
-    setSelectionMode(true);
-    setSelectedChatIds(new Set(initialIds));
-  }, []);
+  const enterSelectionMode = useCallback(
+    (id: string, selectRange?: boolean) => {
+      setSelectionMode(true);
+      selectionAnchorRef.current = activeChatId;
+      toggleSelection(id, selectRange);
+    },
+    [activeChatId, toggleSelection],
+  );
+
+  useHotkeys("esc", exitSelectionMode, {
+    enabled: selectionMode,
+    ignoreEventWhen: (event) => event.defaultPrevented,
+  });
 
   const showNoChatsPlaceholder =
     isMetadataLoaded && chats.length === 0 && (!showProjects || projects.length === 0);
@@ -557,8 +605,30 @@ export const VirtualizedChatList = ({
     !isSearching && chats.length > 0 && filteredChats.length === 0 && searchQuery.trim();
   const allSelected =
     filteredChats.length > 0 && filteredChats.every((chat) => selectedChatIds.has(chat.id));
+  const someSelected = filteredChats.some((chat) => selectedChatIds.has(chat.id));
+  const selectionHasProject = chats.some((chat) => chat.projectId && selectedChatIds.has(chat.id));
+  const openMoveDialog = (project: Project | undefined) => {
+    setMoveTarget(project);
+    setShowMoveChatsDialog(true);
+  };
   const showList =
     isMetadataLoaded && !showNoChatsPlaceholder && !showSearchLoading && !showNoSearchResults;
+
+  const selectAllCheckbox = (
+    <div className="flex size-8 shrink-0 items-center justify-center">
+      <Checkbox
+        checked={allSelected || (someSelected && "indeterminate")}
+        disabled={filteredChats.length === 0}
+        onCheckedChange={() =>
+          setChatsSelected(
+            filteredChats.map((chat) => chat.id),
+            !allSelected,
+          )
+        }
+        aria-label="Select all chats"
+      />
+    </div>
+  );
 
   return (
     <div className={cn("flex h-full flex-col", className)}>
@@ -588,51 +658,75 @@ export const VirtualizedChatList = ({
             </AdaptiveTooltip>
           </div>
         )}
-        {selectionMode ? (
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center gap-1">
-              <Button variant="ghost" size="icon" className="size-7" onClick={exitSelectionMode}>
-                <IconX />
-              </Button>
-              <span className="text-muted-foreground text-sm">
-                {`${selectedChatIds.size} selected`}
-              </span>
-            </div>
-            <div className="flex items-center gap-1">
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-7 flex-1 justify-start"
-                onClick={toggleSelectAll}
-              >
-                {!allSelected ? (
-                  <IconSelectAll data-icon="inline-start" />
-                ) : (
-                  <IconDeselect data-icon="inline-start" />
-                )}
-                {allSelected ? "Deselect All" : "Select All"}
-              </Button>
-              <Button
-                variant="outline"
-                size="icon-sm"
-                className="size-7"
-                disabled={selectedChatIds.size === 0}
-                onClick={() => setShowExportChatsDialog(true)}
-              >
-                <IconDownload data-icon="inline-start" />
-              </Button>
-              <Button
-                variant="destructive"
-                size="icon-sm"
-                className="size-7"
-                disabled={selectedChatIds.size === 0}
-                onClick={() => setShowDeleteChatsDialog(true)}
-              >
-                <IconTrash data-icon="inline-start" />
-              </Button>
-            </div>
+        {selectionMode && (
+          <div className="flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Exit selection mode"
+              onClick={exitSelectionMode}
+            >
+              <IconX />
+            </Button>
+            <span className="text-muted-foreground min-w-0 flex-1 truncate text-sm">
+              {`${selectedChatIds.size} selected`}
+            </span>
+            {(projects.length > 0 || selectionHasProject) && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    aria-label="Move selected chats to project"
+                    disabled={selectedChatIds.size === 0}
+                  >
+                    <IconFolderShare />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-auto min-w-max">
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>Move to Project</DropdownMenuLabel>
+                    {projects.map((project) => (
+                      <DropdownMenuItem key={project.id} onSelect={() => openMoveDialog(project)}>
+                        <IconFolder />
+                        <span className="max-w-60 truncate">{project.name}</span>
+                      </DropdownMenuItem>
+                    ))}
+                    {selectionHasProject && (
+                      <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onSelect={() => openMoveDialog(undefined)}>
+                          <IconFolderOff />
+                          Remove from Project
+                        </DropdownMenuItem>
+                      </>
+                    )}
+                  </DropdownMenuGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Export selected chats"
+              disabled={selectedChatIds.size === 0}
+              onClick={() => setShowExportChatsDialog(true)}
+            >
+              <IconDownload />
+            </Button>
+            <Button
+              variant="destructive"
+              size="icon"
+              aria-label="Delete selected chats"
+              disabled={selectedChatIds.size === 0}
+              onClick={() => setShowDeleteChatsDialog(true)}
+            >
+              <IconTrash />
+            </Button>
+            {!showNewChatButton && selectAllCheckbox}
           </div>
-        ) : (
+        )}
+        {(!selectionMode || showNewChatButton) && (
           <div className="flex flex-row">
             <SearchInput
               ref={searchInputRef}
@@ -679,6 +773,7 @@ export const VirtualizedChatList = ({
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
+            {selectionMode && selectAllCheckbox}
           </div>
         )}
       </div>
@@ -751,6 +846,9 @@ export const VirtualizedChatList = ({
                       collapsed={row.collapsed}
                       onToggle={toggleProject}
                       selectionMode={selectionMode}
+                      chatCount={row.chatCount}
+                      selectedCount={row.selectedCount}
+                      onSelectionToggle={toggleProjectSelection}
                       onNewChat={
                         additionalOnChatClickCallback
                           ? () => additionalOnChatClickCallback(row.project.id)
@@ -814,6 +912,13 @@ export const VirtualizedChatList = ({
         onClose={() => setShowDeleteChatsDialog(false)}
         chatIds={Array.from(selectedChatIds)}
         chatCount={selectedChatIds.size}
+      />
+
+      <MoveChatsDialog
+        isOpen={showMoveChatsDialog}
+        onClose={() => setShowMoveChatsDialog(false)}
+        chatIds={Array.from(selectedChatIds)}
+        project={moveTarget}
       />
 
       <ProjectDialog isOpen={showNewProjectDialog} onClose={() => setShowNewProjectDialog(false)} />
