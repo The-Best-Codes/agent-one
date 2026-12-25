@@ -85,7 +85,7 @@ export const MessagePartCompaction = ({
             />
           </span>
         </AccordionTrigger>
-        <AccordionContent className="prose dark:prose-invert prose-sm prose-neutral prose-quoteless max-h-96 max-w-full overflow-auto rounded-b-md border border-t-0 p-2 text-base">
+        <AccordionContent className="prose dark:prose-invert prose-sm prose-neutral prose-quoteless prose-li:ps-0 max-h-96 max-w-full overflow-auto rounded-b-md border border-t-0 p-2 text-base">
           <MemoizedMarkdown
             id={part.id}
             content={part.data.summary ?? ""}

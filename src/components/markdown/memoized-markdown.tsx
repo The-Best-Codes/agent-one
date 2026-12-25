@@ -10,7 +10,7 @@ import type { UIMessage } from "ai";
 import { useAtomValue } from "jotai";
 import Markdown, { type MarkdownToJSX, RuleType } from "markdown-to-jsx";
 import { marked, type Token, type Tokens } from "marked";
-import { type ComponentProps, memo, useMemo, useRef } from "react";
+import { Children, type ComponentProps, memo, useMemo, useRef } from "react";
 import { Link } from "react-router";
 import remend from "remend";
 
@@ -160,6 +160,16 @@ function createMarkdownOptions(
     overrides: {
       p: AUTO_DIRECTION,
       li: AUTO_DIRECTION,
+      ol(props: ComponentProps<"ol">) {
+        const lastNumber = (props.start ?? 1) + Children.count(props.children) - 1;
+        const digits = String(lastNumber).length;
+        return (
+          <ol
+            {...props}
+            style={digits > 2 ? { paddingInlineStart: `${digits + 1}ch` } : undefined}
+          />
+        );
+      },
       h1: AUTO_DIRECTION,
       h2: AUTO_DIRECTION,
       h3: AUTO_DIRECTION,

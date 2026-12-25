@@ -95,7 +95,7 @@ export const MessagePartReasoning = ({
             "max-h-96 max-w-full overflow-auto p-0 pt-2 text-base",
             shouldRenderMarkdown &&
               !isEmpty &&
-              "prose dark:prose-invert prose-sm prose-neutral prose-quoteless",
+              "prose dark:prose-invert prose-sm prose-neutral prose-quoteless prose-li:ps-0",
           )}
         >
           {isEmpty ? (

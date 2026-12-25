@@ -41,7 +41,8 @@ export const MessagePartText = ({
     <div
       className={cn(
         "max-w-full rounded-md text-base",
-        shouldRenderMarkdown && "prose dark:prose-invert prose-sm prose-neutral prose-quoteless",
+        shouldRenderMarkdown &&
+          "prose dark:prose-invert prose-sm prose-neutral prose-quoteless prose-li:ps-0",
       )}
     >
       {shouldUsePerformantRenderer ? (
