@@ -1,5 +1,6 @@
 "use client";
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
+import { ScrollArea as ScrollAreaPrimitive } from "radix-ui";
 import {
   forwardRef,
   type Key,
@@ -254,12 +255,16 @@ export const AutoScrollContainer = forwardRef<AutoScrollHandle, AutoScrollContai
         )}
         {...props}
       >
-        <div
+        <ScrollAreaPrimitive.Viewport
           ref={parentRef}
-          className="h-full w-full scrollbar-gutter-stable overflow-y-auto @3xl:scrollbar-gutter-both"
+          disableImplicitContentElement
+          className="h-full w-full"
           data-testid="auto-scroll-container-scrollable"
         >
-          <div className={cn("min-h-full", scrollableClassName)}>
+          <ScrollAreaPrimitive.Content
+            className={cn("min-h-full flex-col", scrollableClassName)}
+            style={{ display: "flex", minWidth: 0 }}
+          >
             {isVirtualized ? (
               <div ref={virtualizer.containerRef} style={{ position: "relative", width: "100%" }}>
                 {virtualItems.map((virtualItem) => (
@@ -279,8 +284,8 @@ export const AutoScrollContainer = forwardRef<AutoScrollHandle, AutoScrollContai
               </div>
             ) : null}
             {children}
-          </div>
-        </div>
+          </ScrollAreaPrimitive.Content>
+        </ScrollAreaPrimitive.Viewport>
         {showButton && (
           <ScrollToBottomButton
             onClick={handleScrollButtonClick}

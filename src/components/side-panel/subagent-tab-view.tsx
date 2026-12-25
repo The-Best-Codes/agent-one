@@ -1,7 +1,9 @@
 import { IconHierarchy3 } from "@tabler/icons-react";
 import type { ToolUIPart, UIMessage } from "ai";
+import { ScrollArea as ScrollAreaPrimitive } from "radix-ui";
 
 import { AutoScrollContainer } from "@/components/chat/auto-scroll-container";
+import { ChatScrollbar } from "@/components/chat/chat-scrollbar";
 import { SubagentModel } from "@/components/chat/messages/parts/subagent-model";
 import { SubagentTranscript } from "@/components/chat/messages/parts/subagent-transcript";
 import {
@@ -33,7 +35,7 @@ function SubagentTabContent({ part }: { part: ToolUIPart }) {
   const isFinished = part.state === "output-available" && !part.preliminary && !errorText;
 
   return (
-    <div className="min-h-0 flex-1" data-testid="subagent-tab">
+    <ScrollAreaPrimitive.Root type="auto" className="min-h-0 flex-1" data-testid="subagent-tab">
       <AutoScrollContainer scrollableClassName="mx-auto flex w-full max-w-3xl flex-col gap-3 p-3">
         <div className="flex flex-col gap-2">
           {!isFinished && (
@@ -56,7 +58,8 @@ function SubagentTabContent({ part }: { part: ToolUIPart }) {
           </div>
         )}
       </AutoScrollContainer>
-    </div>
+      <ChatScrollbar />
+    </ScrollAreaPrimitive.Root>
   );
 }
 

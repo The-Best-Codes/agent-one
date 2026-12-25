@@ -1,4 +1,5 @@
 import { useAtomValue, useSetAtom } from "jotai";
+import { ScrollArea as ScrollAreaPrimitive } from "radix-ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Layout, LayoutChangedMeta } from "react-resizable-panels";
 import { useLocation, useParams, useSearchParams } from "react-router";
@@ -8,6 +9,7 @@ import {
   AutoScrollContainer,
   type AutoScrollHandle,
 } from "@/components/chat/auto-scroll-container";
+import { ChatScrollbar } from "@/components/chat/chat-scrollbar";
 import { ChatUsageStatus } from "@/components/chat/chat-usage-status";
 import { EmptyChatGreeting } from "@/components/chat/empty-chat-greeting";
 import { MessageLoadingIndicator } from "@/components/chat/message-loading-indicator";
@@ -159,13 +161,16 @@ const ChatContent = ({ chatId }: { chatId: string | undefined }) => {
           <SidePanelToggle chatId={chatId} />
         </div>
       )}
-      <div className="relative flex h-full w-full flex-1 flex-col items-center">
+      <ScrollAreaPrimitive.Root
+        type="auto"
+        className="relative flex h-full w-full flex-1 flex-col items-center"
+      >
         {isChatLoading && showSpinner ? (
           <div className="flex flex-1 items-center justify-center">
             <Spinner size="2xl" />
           </div>
         ) : (
-          <div className="relative min-h-0 w-full flex-1">
+          <div className="relative min-h-0 w-full flex-1 @lg/chat:static">
             <AutoScrollContainer
               ref={scrollRef}
               className="max-h-full min-h-0 pt-2 pr-0 pb-2"
@@ -194,7 +199,7 @@ const ChatContent = ({ chatId }: { chatId: string | undefined }) => {
               }
               getItemKey={shouldVirtualizeMessages ? (index) => messages[index]!.id : undefined}
               keepMountedIndexes={shouldVirtualizeMessages ? keepMountedIndexes : undefined}
-              scrollableClassName="mx-auto h-full w-full max-w-3xl pr-2"
+              scrollableClassName="mx-auto w-full max-w-3xl pr-2"
               behavior="instant"
               buttonScrollBehavior={status === "streaming" ? "instant" : "smooth"}
             >
@@ -225,6 +230,7 @@ const ChatContent = ({ chatId }: { chatId: string | undefined }) => {
                 getScrollElement={getChatScrollElement}
               />
             ) : null}
+            <ChatScrollbar />
           </div>
         )}
         {!chatId && (
@@ -254,13 +260,14 @@ const ChatContent = ({ chatId }: { chatId: string | undefined }) => {
             }}
           />
         </div>
-      </div>
+      </ScrollAreaPrimitive.Root>
     </div>
   );
 };
 
 const SIDE_PANEL_ID = "side-panel";
 const DEFAULT_SIDE_PANEL_SIZE = 45;
+const RESIZE_TARGET_SIZE = { coarse: 20, fine: 5 };
 
 const ChatPanels = ({ chatId }: { chatId: string | undefined }) => {
   const panel = useChatSidePanel(chatId ?? "");
@@ -282,11 +289,15 @@ const ChatPanels = ({ chatId }: { chatId: string | undefined }) => {
 
   return (
     <SidePanelChatContext.Provider value={chatId ?? null}>
-      <ResizablePanelGroup className="min-w-0 flex-1" onLayoutChanged={handleLayoutChanged}>
+      <ResizablePanelGroup
+        className="min-w-0 flex-1"
+        onLayoutChanged={handleLayoutChanged}
+        resizeTargetMinimumSize={RESIZE_TARGET_SIZE}
+      >
         <ResizablePanel id="chat" minSize="320px">
           <ChatContent chatId={chatId} />
         </ResizablePanel>
-        {isPanelOpen && <ResizableHandle key={`${chatId}-handle`} withHandle />}
+        {isPanelOpen && <ResizableHandle key={`${chatId}-handle`} />}
         {isPanelOpen && (
           <ResizablePanel
             key={chatId}
