@@ -21,7 +21,7 @@ export function SidePanelToggle({ chatId }: { chatId: string }) {
           variant="outline"
           size="icon-sm"
           aria-label="Open side panel"
-          className="bg-background size-6"
+          className="dark:bg-background dark:hover:bg-muted size-6"
           onClick={() => setSidePanelOpen(chatId, true)}
         >
           <IconLayoutSidebarRightExpand />
