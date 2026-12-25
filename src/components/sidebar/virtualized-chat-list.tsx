@@ -175,6 +175,7 @@ export const VirtualizedChatList = ({
   const [showExportChatsDialog, setShowExportChatsDialog] = useState(false);
   const [showMoveChatsDialog, setShowMoveChatsDialog] = useState(false);
   const [moveTarget, setMoveTarget] = useState<Project>();
+  const [moveChatIds, setMoveChatIds] = useState<string[]>([]);
   const selectionAnchorRef = useRef<string | undefined>(undefined);
   const parentRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -537,6 +538,12 @@ export const VirtualizedChatList = ({
     }
   }, [activeChatId, listRows, virtualizer, scrollToActiveChat, searchQuery, selectedChatIds]);
 
+  const selectionStateRef = useRef({ chats, listRows, selectedChatIds });
+
+  useEffect(() => {
+    selectionStateRef.current = { chats, listRows, selectedChatIds };
+  }, [chats, listRows, selectedChatIds]);
+
   const setChatsSelected = useCallback((ids: string[], selected: boolean) => {
     setSelectedChatIds((prev) => {
       const next = new Set(prev);
@@ -553,6 +560,7 @@ export const VirtualizedChatList = ({
 
   const toggleSelection = useCallback(
     (id: string, selectRange?: boolean) => {
+      const { listRows, selectedChatIds } = selectionStateRef.current;
       const visibleIds = listRows.flatMap((row) => (row.type === "chat" ? [row.chat.id] : []));
       const anchorIndex = visibleIds.indexOf((selectRange && selectionAnchorRef.current) || id);
       const index = visibleIds.indexOf(id);
@@ -561,18 +569,19 @@ export const VirtualizedChatList = ({
       selectionAnchorRef.current = id;
       setChatsSelected(visibleIds.slice(start, end + 1), !selectedChatIds.has(id));
     },
-    [listRows, selectedChatIds, setChatsSelected],
+    [setChatsSelected],
   );
 
   const toggleProjectSelection = useCallback(
     (projectId: string) => {
+      const { chats, selectedChatIds } = selectionStateRef.current;
       const projectChats = chats.filter((chat) => chat.projectId === projectId);
       setChatsSelected(
         projectChats.map((chat) => chat.id),
         projectChats.some((chat) => !selectedChatIds.has(chat.id)),
       );
     },
-    [chats, selectedChatIds, setChatsSelected],
+    [setChatsSelected],
   );
 
   const exitSelectionMode = useCallback(() => {
@@ -609,6 +618,11 @@ export const VirtualizedChatList = ({
   const selectionHasProject = chats.some((chat) => chat.projectId && selectedChatIds.has(chat.id));
   const openMoveDialog = (project: Project | undefined) => {
     setMoveTarget(project);
+    setMoveChatIds(
+      chats
+        .filter((chat) => selectedChatIds.has(chat.id) && (project || chat.projectId))
+        .map((chat) => chat.id),
+    );
     setShowMoveChatsDialog(true);
   };
   const showList =
@@ -917,7 +931,7 @@ export const VirtualizedChatList = ({
       <MoveChatsDialog
         isOpen={showMoveChatsDialog}
         onClose={() => setShowMoveChatsDialog(false)}
-        chatIds={Array.from(selectedChatIds)}
+        chatIds={moveChatIds.filter((id) => selectedChatIds.has(id))}
         project={moveTarget}
       />
 
