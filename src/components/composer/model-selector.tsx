@@ -130,6 +130,9 @@ const ModelList: FC<ModelListProps> = ({
   const { user } = useWebAuth();
   const [hideAgentOneModels, setHideAgentOneModels] = useAtom(hideAgentOneModelsAtom);
   const hasNonAgentOneChatModels = useAtomValue(hasNonAgentOneChatModelsAtom);
+  const canToggleAgentOneModels = Boolean(user) && hasNonAgentOneChatModels;
+  const activeFilterCount =
+    capabilityFilters.length + (canToggleAgentOneModels && hideAgentOneModels ? 1 : 0);
   const parentRef = useRef<HTMLDivElement>(null);
   const [stickyState, setStickyState] = useState<{
     provider: string;
@@ -249,13 +252,13 @@ const ModelList: FC<ModelListProps> = ({
                 size="icon-xs"
                 className="relative"
                 aria-label={
-                  capabilityFilters.length > 0
-                    ? `Filter models (${capabilityFilters.length} active)`
+                  activeFilterCount > 0
+                    ? `Filter models (${activeFilterCount} active)`
                     : "Filter models"
                 }
               >
                 <IconFilter />
-                {capabilityFilters.length > 0 && (
+                {activeFilterCount > 0 && (
                   <span className="bg-primary absolute top-0.5 right-0.5 size-1.5 rounded-full" />
                 )}
               </InputGroupButton>
@@ -285,7 +288,7 @@ const ModelList: FC<ModelListProps> = ({
                   );
                 })}
               </DropdownMenuGroup>
-              {user && hasNonAgentOneChatModels && (
+              {canToggleAgentOneModels && (
                 <>
                   <DropdownMenuSeparator />
                   <DropdownMenuGroup>
