@@ -14,6 +14,7 @@ import BoringAvatar from "boring-avatars";
 import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
+import { ShortcutKbd } from "@/components/common/shortcut-kbd";
 import { SettingsLink } from "@/components/settings/settings-link";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -150,6 +151,7 @@ export function AccountMenu() {
               <SettingsLink>
                 <IconSettings />
                 Settings
+                <ShortcutKbd id="openSettings" plain />
               </SettingsLink>
             </DropdownMenuItem>
           </DropdownMenuGroup>

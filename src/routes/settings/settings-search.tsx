@@ -4,6 +4,7 @@ import fuzzysort from "fuzzysort";
 import { useMemo, useState } from "react";
 
 import { SearchInput } from "@/components/common/search-input";
+import { ShortcutKbd } from "@/components/common/shortcut-kbd";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -106,7 +107,8 @@ export function SettingsSearchTrigger({ onClick }: { onClick: () => void }) {
   return (
     <Button variant="outline" onClick={onClick} className="w-full justify-start">
       <IconSearch data-icon="inline-start" />
-      Search settings
+      <span className="truncate">Search settings</span>
+      <ShortcutKbd id="searchSettings" plain />
     </Button>
   );
 }

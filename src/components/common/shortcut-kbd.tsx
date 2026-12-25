@@ -73,10 +73,25 @@ function formatKey(key: string) {
   return normalized.length === 1 ? normalized.toUpperCase() : key[0].toUpperCase() + key.slice(1);
 }
 
-export function ShortcutKeys({ shortcut }: { shortcut: string }) {
+export function ShortcutKeys({ shortcut, plain }: { shortcut: string; plain?: boolean }) {
   const combo = shortcut.split(",")[0]?.trim();
   const keys = combo ? combo.split(/[+-](?=.)/).filter(Boolean) : [];
   if (keys.length === 0) return null;
+
+  if (plain) {
+    return (
+      <KbdGroup className="ml-auto shrink-0 gap-0.5">
+        {keys.map((key, index) => (
+          <Kbd
+            key={`${key}-${index}`}
+            className="h-auto min-w-0 bg-transparent px-0 font-normal [&_svg]:size-3!"
+          >
+            {formatKey(key)}
+          </Kbd>
+        ))}
+      </KbdGroup>
+    );
+  }
 
   return (
     <KbdGroup className="bg-muted in-data-[slot=tooltip-content]:bg-background/15 dark:in-data-[slot=tooltip-content]:bg-background/15 shrink-0 gap-0.5 rounded-md p-0.5 in-data-[slot=tooltip-content]:-my-0.5">
@@ -92,9 +107,9 @@ export function ShortcutKeys({ shortcut }: { shortcut: string }) {
   );
 }
 
-export function ShortcutKbd({ id }: { id: KeyboardShortcutId }) {
+export function ShortcutKbd({ id, plain }: { id: KeyboardShortcutId; plain?: boolean }) {
   const shortcuts = useAtomValue(settingAtoms.KEYBOARD_SHORTCUTS);
   const config = shortcuts[id] ?? DEFAULT_SETTINGS.KEYBOARD_SHORTCUTS[id];
   if (!config.shortcut) return null;
-  return <ShortcutKeys shortcut={config.shortcut} />;
+  return <ShortcutKeys shortcut={config.shortcut} plain={plain} />;
 }
