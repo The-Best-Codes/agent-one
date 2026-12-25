@@ -246,7 +246,7 @@ export const ChatItem = memo(
           <ChatStatusIndicator chatId={id} />
           {branchOf && <BranchIcon branchOf={branchOf} branchParentTitle={branchParentTitle} />}
           {scheduledAgentTitle && <ScheduledAgentIcon title={scheduledAgentTitle} />}
-          <MarqueeText contentClassName="pe-7">{title}</MarqueeText>
+          <MarqueeText contentClassName={selectionMode ? undefined : "pe-7"}>{title}</MarqueeText>
         </span>
         {projectName && (
           <span className="text-muted-foreground mt-0.5 flex min-w-0 items-center gap-1 text-xs font-normal">

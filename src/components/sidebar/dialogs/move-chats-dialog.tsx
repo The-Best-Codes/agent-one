@@ -35,7 +35,7 @@ export const MoveChatsDialog = ({ isOpen, onClose, chatIds, project }: MoveChats
           <DialogDescription>
             {project
               ? `Are you sure you want to move ${count} to "${project.name}"?`
-              : `Are you sure you want to remove ${count} from their project? The chats won't be deleted.`}
+              : `Are you sure you want to remove ${count} from ${chatIds.length === 1 ? "its" : "their"} project? Nothing will be deleted.`}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
