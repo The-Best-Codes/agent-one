@@ -124,9 +124,9 @@ function KeyValueEditor({
   const canSave = hasChanges && !emptyKeys && duplicateKeys.size === 0;
 
   const addEntry = () => {
-    const blankIndex = draft.findIndex(isBlank);
-    if (blankIndex !== -1) {
-      keyInputRefs.current[blankIndex]?.focus();
+    const lastIndex = draft.length - 1;
+    if (lastIndex >= 0 && isBlank(draft[lastIndex])) {
+      keyInputRefs.current[lastIndex]?.focus();
       return;
     }
     setDraft((prev) => [...prev, ["", ""]]);
@@ -182,94 +182,95 @@ function KeyValueEditor({
     <Field>
       <FieldLabel>{copy.label}</FieldLabel>
       <div className="overflow-hidden rounded-lg border">
-        {draft.length > 0 ? (
-          <div className="flex flex-col gap-2 p-2">
-            {draft.map(([key, value], idx) => {
-              const isDupe = duplicateKeys.has(idx);
-              const isEmpty = isMissingKey([key, value]);
-              const isVisible = visibleValues.has(idx);
-              return (
-                <div key={`${id}-${copy.keyPrefix}-${idx}`} className="flex flex-col gap-1">
-                  <div className="flex gap-2">
-                    <Input
-                      ref={(element) => {
-                        keyInputRefs.current[idx] = element;
-                      }}
-                      placeholder={copy.keyName}
-                      aria-label={copy.keyName}
-                      value={key}
-                      onChange={(e) => updateKey(idx, e.target.value)}
-                      aria-invalid={isDupe || isEmpty}
-                      className="flex-1"
-                      autoCapitalize="off"
-                      autoCorrect="off"
-                      spellCheck={false}
-                    />
-                    <Input
-                      placeholder="Value"
-                      aria-label="Value"
-                      type={copy.maskValues ? (isVisible ? "text" : "password") : undefined}
-                      autoComplete={copy.maskValues ? "off" : undefined}
-                      value={value}
-                      onChange={(e) => updateValue(idx, e.target.value)}
-                      className="flex-1"
-                      autoCapitalize="off"
-                      autoCorrect="off"
-                      spellCheck={false}
-                    />
-                    {copy.maskValues && (
+        <div className="min-h-11">
+          {draft.length > 0 ? (
+            <div className="flex flex-col gap-2 p-2">
+              {draft.map(([key, value], idx) => {
+                const isDupe = duplicateKeys.has(idx);
+                const isEmpty = isMissingKey([key, value]);
+                const isVisible = visibleValues.has(idx);
+                return (
+                  <div key={`${id}-${copy.keyPrefix}-${idx}`} className="flex flex-col gap-1">
+                    <div className="flex gap-2">
+                      <Input
+                        ref={(element) => {
+                          keyInputRefs.current[idx] = element;
+                        }}
+                        placeholder={copy.keyName}
+                        aria-label={copy.keyName}
+                        value={key}
+                        onChange={(e) => updateKey(idx, e.target.value)}
+                        aria-invalid={isDupe || isEmpty}
+                        className="flex-1"
+                        autoCapitalize="off"
+                        autoCorrect="off"
+                        spellCheck={false}
+                      />
+                      <Input
+                        placeholder="Value"
+                        aria-label="Value"
+                        type={copy.maskValues ? (isVisible ? "text" : "password") : undefined}
+                        autoComplete={copy.maskValues ? "off" : undefined}
+                        value={value}
+                        onChange={(e) => updateValue(idx, e.target.value)}
+                        className="flex-1"
+                        autoCapitalize="off"
+                        autoCorrect="off"
+                        spellCheck={false}
+                      />
+                      {copy.maskValues && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          onClick={() => toggleVisibility(idx)}
+                          aria-label={isVisible ? "Hide value" : "Show value"}
+                        >
+                          {isVisible ? <IconEyeClosed /> : <IconEye />}
+                        </Button>
+                      )}
                       <Button
                         type="button"
-                        variant="outline"
+                        variant="destructive"
                         size="icon"
-                        onClick={() => toggleVisibility(idx)}
-                        aria-label={isVisible ? "Hide value" : "Show value"}
+                        onClick={() => removeEntry(idx)}
+                        aria-label={`Remove ${copy.keyName.toLowerCase()}`}
                       >
-                        {isVisible ? <IconEyeClosed /> : <IconEye />}
+                        <IconX />
                       </Button>
-                    )}
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      size="icon"
-                      onClick={() => removeEntry(idx)}
-                      aria-label={`Remove ${copy.keyName.toLowerCase()}`}
-                    >
-                      <IconX />
-                    </Button>
+                    </div>
+                    {isDupe ? (
+                      <FieldError>{`Duplicate ${copy.keyName.toLowerCase()}`}</FieldError>
+                    ) : isEmpty ? (
+                      <FieldError>{`${copy.keyName} cannot be empty`}</FieldError>
+                    ) : null}
                   </div>
-                  {isDupe ? (
-                    <FieldError>{`Duplicate ${copy.keyName.toLowerCase()}`}</FieldError>
-                  ) : isEmpty ? (
-                    <FieldError>{`${copy.keyName} cannot be empty`}</FieldError>
-                  ) : null}
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <p className="text-muted-foreground p-3 text-center text-sm">{copy.emptyLabel}</p>
-        )}
-        <div className="bg-muted/50 flex items-center justify-between gap-2 border-t py-1.5 pr-1.5 pl-3">
-          <span className="text-muted-foreground text-xs">Blank rows are ignored.</span>
-          <div className="flex shrink-0 items-center gap-1">
-            {hasChanges && (
-              <>
-                <Button type="button" variant="outline" size="sm" onClick={handleRevert}>
-                  <IconRestore data-icon="inline-start" />
-                  Revert
-                </Button>
-                <Button type="button" size="sm" onClick={handleSave} disabled={!canSave}>
-                  <IconDeviceFloppy data-icon="inline-start" />
-                  Save
-                </Button>
-              </>
-            )}
-            <Button type="button" variant="outline" size="sm" onClick={addEntry}>
-              <IconPlus data-icon="inline-start" />
-              {copy.addLabel}
-            </Button>
-          </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-muted-foreground p-3 text-center text-sm">{copy.emptyLabel}</p>
+          )}
+        </div>
+        <div className="bg-muted/50 flex flex-wrap items-center justify-between gap-1 border-t p-1.5">
+          {hasChanges ? (
+            <div className="flex items-center gap-1">
+              <Button type="button" size="sm" onClick={handleSave} disabled={!canSave}>
+                <IconDeviceFloppy data-icon="inline-start" />
+                Save
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={handleRevert}>
+                <IconRestore data-icon="inline-start" />
+                Revert
+              </Button>
+            </div>
+          ) : (
+            <span className="text-muted-foreground pl-1.5 text-xs">Blank rows are ignored.</span>
+          )}
+          <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={addEntry}>
+            <IconPlus data-icon="inline-start" />
+            {copy.addLabel}
+          </Button>
         </div>
       </div>
     </Field>
