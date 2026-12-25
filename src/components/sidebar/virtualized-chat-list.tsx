@@ -397,8 +397,11 @@ export const VirtualizedChatList = ({
         const collapsed = collapsedProjectIds.includes(project.id);
         rows.push({ type: "project", project, collapsed });
         if (collapsed) {
-          const activeChat = projectChats.find((chat) => chat.id === activeChatId);
-          if (activeChat) rows.push({ type: "chat", chat: activeChat, nested: true });
+          for (const chat of projectChats) {
+            if (chat.id === activeChatId || selectedChatIds.has(chat.id)) {
+              rows.push({ type: "chat", chat, nested: true });
+            }
+          }
           continue;
         }
         if (projectChats.length === 0) {
@@ -463,6 +466,7 @@ export const VirtualizedChatList = ({
     filteredChats,
     projects,
     searchQuery,
+    selectedChatIds,
     showProjects,
     sidebarChatTimeGrouping,
     projectChatPreviewCount,
@@ -485,8 +489,13 @@ export const VirtualizedChatList = ({
   });
 
   const hasScrolledRef = useRef(false);
+  const previousSelectedChatIdsRef = useRef(selectedChatIds);
 
   useEffect(() => {
+    const selectionChanged = previousSelectedChatIdsRef.current !== selectedChatIds;
+    previousSelectedChatIdsRef.current = selectedChatIds;
+    if (selectionChanged) return;
+
     if (scrollToActiveChat && activeChatId && virtualizer && !searchQuery) {
       const activeIndex = listRows.findIndex(
         (row) => row.type === "chat" && row.chat.id === activeChatId,
@@ -505,7 +514,7 @@ export const VirtualizedChatList = ({
         hasScrolledRef.current = true;
       }
     }
-  }, [activeChatId, listRows, virtualizer, scrollToActiveChat, searchQuery]);
+  }, [activeChatId, listRows, virtualizer, scrollToActiveChat, searchQuery, selectedChatIds]);
 
   const toggleSelection = useCallback((id: string) => {
     setSelectedChatIds((prev) => {
