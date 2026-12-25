@@ -195,7 +195,7 @@ function SettingsNavItem({ item, previous, next, active, onClick }: SettingsNavI
       data-active={active}
       aria-current={active ? "true" : undefined}
       onClick={onClick}
-      className="text-muted-foreground hover:text-accent-foreground focus-visible:text-accent-foreground data-[active=true]:text-foreground relative py-1.5 text-start text-sm wrap-anywhere transition-colors outline-none last:pb-0 first-of-type:pt-0"
+      className="text-muted-foreground hover:text-accent-foreground focus-visible:text-accent-foreground data-[active=true]:text-foreground group/nav-item relative scroll-my-8 py-1.5 pe-1 text-start text-sm wrap-anywhere transition-colors outline-none last:pb-0 first-of-type:pt-0"
       style={{ paddingInlineStart: getItemOffset(item.depth) }}
     >
       <svg
@@ -224,7 +224,9 @@ function SettingsNavItem({ item, previous, next, active, onClick }: SettingsNavI
           className="stroke-foreground/10"
         />
       </svg>
-      {item.title}
+      <span className="group-focus-visible/nav-item:ring-ring/50 -ms-1 block w-fit rounded-sm px-1 group-focus-visible/nav-item:ring-3">
+        {item.title}
+      </span>
     </button>
   );
 }
