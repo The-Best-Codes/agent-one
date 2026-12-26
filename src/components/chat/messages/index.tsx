@@ -189,6 +189,7 @@ const MessagePartsInternal = ({
       )}
       messageRole={message.role}
       messageId={message.id}
+      message={message}
       onEdit={
         message.role === "user" && message.parts.some((part) => part.type === "text")
           ? handleEdit

@@ -309,11 +309,11 @@ export const SETTINGS = {
     },
   }),
   SHOW_MESSAGE_ACTION_ROW: select({
-    keywords: ["copy", "edit", "buttons", "toolbar", "hover", "actions", "retry"],
+    keywords: ["copy", "edit", "buttons", "toolbar", "hover", "actions", "retry", "time"],
     ai: "write",
     label: "Message Action Row",
-    description: "Control when message actions (copy, edit, etc.) are visible.",
-    default: "always",
+    description: "Control when message actions (copy, edit, etc.) and the time are visible.",
+    default: "hover",
     options: { hover: "Show on hover", always: "Always show", never: "Never show" },
   }),
   SUBMIT_KEY: select({

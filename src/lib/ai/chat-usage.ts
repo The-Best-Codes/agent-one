@@ -39,6 +39,8 @@ export interface ModelTokenUsage {
 }
 
 export interface ChatMessageMetadata {
+  createdAt?: number;
+  durationMs?: number;
   modelId?: string;
   usage?: MessageTokenUsage;
   totalUsage?: MessageTokenUsage;

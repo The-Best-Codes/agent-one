@@ -7,13 +7,15 @@ import {
   AdaptiveTooltipContent,
   AdaptiveTooltipTrigger,
 } from "@/components/ui/adaptive-tooltip";
+import type { ChatMessageMetadata } from "@/lib/ai/chat-usage";
 import { isTtsProviderConfigured, normalizeTtsSettings } from "@/lib/ai/tts";
 import { apiKeyAtomFamily } from "@/lib/jotai/api-key-atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 import { cn } from "@/lib/utils";
 
-import { BranchButton } from "./branch-button";
 import { EditButton } from "./edit-button";
+import { MessageMenu } from "./message-menu";
+import { MessageTime } from "./message-time";
 import { RetryButton } from "./retry-button";
 import { TtsButton } from "./tts-button";
 
@@ -23,6 +25,7 @@ export const MessageActionRow = ({
   hasContentToSpeak,
   messageRole,
   messageId,
+  message,
   onEdit,
   onBranch,
 }: {
@@ -31,18 +34,21 @@ export const MessageActionRow = ({
   hasContentToSpeak: boolean;
   messageRole: UIMessage["role"];
   messageId: UIMessage["id"];
+  message: UIMessage;
   onEdit?: () => void;
   onBranch?: () => void;
 }) => {
   const [showMessageActionRow] = useAtom(settingAtoms.SHOW_MESSAGE_ACTION_ROW);
+  const createdAt = (message.metadata as ChatMessageMetadata | undefined)?.createdAt;
+  const time = createdAt !== undefined && <MessageTime timestamp={createdAt} />;
 
   return (
     <div
       className={cn(
-        "mt-1 flex gap-1 transition-opacity duration-200",
-        messageRole !== "user" && "ml-2",
+        "text-muted-foreground mt-1 flex items-center transition-opacity duration-200",
+        messageRole !== "user" && "ml-1",
         {
-          "opacity-0 group-hover/message:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100":
+          "opacity-0 group-hover/message:opacity-100 focus-within:opacity-100 has-aria-expanded:opacity-100 pointer-coarse:opacity-100":
             showMessageActionRow === "hover",
           "opacity-100": showMessageActionRow === "always",
           hidden: showMessageActionRow === "never",
@@ -50,16 +56,17 @@ export const MessageActionRow = ({
       )}
     >
       <>
+        {messageRole === "user" && time}
         <AdaptiveTooltip>
           <AdaptiveTooltipTrigger asChild>
-            <div>
+            <div className="flex">
               <CopyButton
                 className="size-6"
                 variants={{
-                  idle: "outline",
-                  copying: "outline",
-                  success: "outline",
-                  error: "outline",
+                  idle: "ghost",
+                  copying: "ghost",
+                  success: "ghost",
+                  error: "ghost",
                 }}
                 text={getContentToCopy}
                 size="icon-sm"
@@ -73,20 +80,10 @@ export const MessageActionRow = ({
           <TtsAction messageId={messageId} getText={getContentToSpeak} />
         ) : null}
 
-        {onBranch && messageRole === "assistant" && (
-          <AdaptiveTooltip>
-            <AdaptiveTooltipTrigger asChild>
-              <div>
-                <BranchButton onBranch={onBranch} className="size-6" />
-              </div>
-            </AdaptiveTooltipTrigger>
-            <AdaptiveTooltipContent side="bottom">Branch conversation</AdaptiveTooltipContent>
-          </AdaptiveTooltip>
-        )}
         {messageRole === "assistant" && (
           <AdaptiveTooltip>
             <AdaptiveTooltipTrigger asChild>
-              <div>
+              <div className="flex">
                 <RetryButton messageId={messageId} className="size-6" />
               </div>
             </AdaptiveTooltipTrigger>
@@ -96,13 +93,17 @@ export const MessageActionRow = ({
         {onEdit && (
           <AdaptiveTooltip>
             <AdaptiveTooltipTrigger asChild>
-              <div>
+              <div className="flex">
                 <EditButton onEdit={onEdit} className="size-6" />
               </div>
             </AdaptiveTooltipTrigger>
             <AdaptiveTooltipContent side="bottom">Edit message</AdaptiveTooltipContent>
           </AdaptiveTooltip>
         )}
+        {onBranch && messageRole === "assistant" && (
+          <MessageMenu message={message} onBranch={onBranch} />
+        )}
+        {messageRole !== "user" && time}
       </>
     </div>
   );
@@ -124,7 +125,7 @@ function TtsAction({ messageId, getText }: { messageId: string; getText: () => s
   return (
     <AdaptiveTooltip>
       <AdaptiveTooltipTrigger asChild>
-        <div>
+        <div className="flex">
           <TtsButton messageId={messageId} getText={getText} className="size-6" />
         </div>
       </AdaptiveTooltipTrigger>
