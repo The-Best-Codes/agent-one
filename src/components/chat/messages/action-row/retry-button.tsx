@@ -3,6 +3,7 @@ import type { ComponentProps } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useChatStatus, useGetChatFunctions } from "@/contexts/chat/chat-hooks";
+import { useModel } from "@/contexts/model/model-hooks";
 
 type RetryButtonProps = {
   messageId: string;
@@ -11,12 +12,12 @@ type RetryButtonProps = {
   "onClick" | "disabled" | "size" | "variant" | "aria-label" | "children"
 >;
 
-// TODO: Disable this button when no models are available (see ../../input/no-model-section.tsx for example)
 export const RetryButton = ({ messageId, className, ...props }: RetryButtonProps) => {
   const getChatFunctions = useGetChatFunctions();
   const { status } = useChatStatus();
+  const { currentModel } = useModel();
 
-  const isDisabled = status === "streaming" || status === "submitted";
+  const isDisabled = !currentModel || status === "streaming" || status === "submitted";
 
   const handleRetry = () => {
     if (!isDisabled) {
