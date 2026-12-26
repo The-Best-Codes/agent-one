@@ -1,4 +1,4 @@
-import { IconAlertTriangle } from "@tabler/icons-react";
+import { IconAlertTriangle, IconInfoCircle } from "@tabler/icons-react";
 import { useSetAtom } from "jotai";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -109,6 +109,15 @@ function InstallPluginBody({
               don't.
             </AlertDescription>
           </Alert>
+          {existing ? (
+            <Alert>
+              <IconInfoCircle />
+              <AlertTitle>{`This replaces ${existing.displayName}`}</AlertTitle>
+              <AlertDescription>
+                Settings and keys you added to its extensions may be shared with the new version.
+              </AlertDescription>
+            </Alert>
+          ) : null}
           {missing.length > 0 ? (
             <Alert variant="destructive">
               <IconAlertTriangle />
