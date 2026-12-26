@@ -372,6 +372,7 @@ export function enforceBrowserTabLimit() {
 function unloadWebview(tabId: string, snooze: boolean) {
   const created = createdWebviews.get(tabId);
   createdWebviews.delete(tabId);
+  webviewMobileModes.delete(tabId);
   syncLiveCount();
   setTabState(tabId, null);
   resolveLoadWaiters(tabId);
@@ -723,15 +724,41 @@ export function setBrowserSiteMode(chatId: string, mode: BrowserSiteMode) {
 }
 
 let mobileMode = false;
+const webviewMobileModes = new Map<string, boolean>();
+const PANEL_WIDTH_WAIT_MS = 250;
+
+function waitForPanelWidth(tabId: string) {
+  const found = findBrowserTab(tabId);
+  if (!found || !getChatSidePanel(found.chatId).open || store.get(sidePanelWidthAtom) > 0) return;
+  return new Promise<void>((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      unsubscribe();
+      resolve();
+    };
+    const unsubscribe = store.sub(sidePanelWidthAtom, done);
+    const timer = setTimeout(done, PANEL_WIDTH_WAIT_MS);
+  });
+}
+
+function createWebview(tab: SidePanelTab, bounds: BrowserTabBounds, visible: boolean) {
+  const siteMode = store.get(browserSiteModeAtom);
+  const width = store.get(sidePanelWidthAtom);
+  const mobile =
+    siteMode === "auto" && width === 0 ? mobileMode : shouldUseMobileSites(siteMode, width);
+  webviewMobileModes.set(tab.id, mobile);
+  return createBrowserTab(tab.id, tab.url, bounds, visible, mobile);
+}
 
 export function setBrowserMobileMode(chatId: string, mobile: boolean) {
-  if (mobile === mobileMode) return;
   mobileMode = mobile;
   const visibleTabIds = new Set(getChatSidePanel(chatId).tabs.map((tab) => tab.id));
   for (const [tabId, created] of createdWebviews) {
     void created
-      .then(() => setBrowserTabMobile(tabId, mobile))
-      .then(() => {
+      .then(async () => {
+        if (webviewMobileModes.get(tabId) === mobile) return;
+        webviewMobileModes.set(tabId, mobile);
+        await setBrowserTabMobile(tabId, mobile);
         const found = findBrowserTab(tabId);
         if (visibleTabIds.has(tabId) && found && isWebUrl(found.tab.url)) {
           return browserTabHistory(tabId, "reload");
@@ -858,8 +885,13 @@ export function ensureBrowserWebview(
     setTabState(tab.id, { ...IDLE_TAB_STATE, loading: true });
     setSnoozed(tab.id, false);
     touchBrowserTab(tab.id);
-    created = Promise.all([startTabEvents(), waitForAdBlock(), closingWebviews.get(tab.id)])
-      .then(() => createBrowserTab(tab.id, tab.url, bounds, visible, mobileMode))
+    created = Promise.all([
+      startTabEvents(),
+      waitForAdBlock(),
+      waitForPanelWidth(tab.id),
+      closingWebviews.get(tab.id),
+    ])
+      .then(() => createWebview(tab, bounds, visible))
       .catch((error: unknown) => {
         if (createdWebviews.get(tab.id) === created) {
           createdWebviews.delete(tab.id);

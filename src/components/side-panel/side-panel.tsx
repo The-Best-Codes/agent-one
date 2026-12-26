@@ -264,21 +264,36 @@ function OverviewTabButton({
   isOnly: boolean;
 }) {
   return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={isActive}
-      aria-label="Overview"
-      title="Overview"
-      onClick={() => showSidePanelOverview(chatId)}
-      className={cn(
-        "text-muted-foreground hover:bg-accent/50 hover:text-foreground focus-visible:ring-ring/50 flex h-7 shrink-0 cursor-default items-center gap-1.5 rounded-md px-2 text-xs outline-none select-none focus-visible:ring-[3px]",
-        isActive && "bg-accent text-foreground hover:bg-accent",
+    <div role="presentation" className="relative flex shrink-0">
+      <button
+        type="button"
+        role="tab"
+        aria-selected={isActive}
+        aria-label="Overview"
+        title="Overview"
+        onClick={() => showSidePanelOverview(chatId)}
+        className={cn(
+          "text-muted-foreground hover:bg-accent/50 hover:text-foreground focus-visible:ring-ring/50 flex h-7 shrink-0 cursor-default items-center gap-1.5 rounded-md px-2 text-xs outline-none select-none focus-visible:ring-[3px]",
+          isActive && "bg-accent text-foreground hover:bg-accent",
+          isOnly && "pr-7",
+        )}
+      >
+        <IconLayoutList className="size-3 shrink-0" />
+        <span className={cn(!isOnly && "hidden @md/side-panel-header:inline")}>Overview</span>
+      </button>
+      {isOnly && (
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          aria-label="Close side panel"
+          title="Close side panel"
+          className="absolute top-0.5 right-0.5"
+          onClick={() => setSidePanelOpen(chatId, false)}
+        >
+          <IconX />
+        </Button>
       )}
-    >
-      <IconLayoutList className="size-3 shrink-0" />
-      <span className={cn(!isOnly && "hidden @md/side-panel-header:inline")}>Overview</span>
-    </button>
+    </div>
   );
 }
 
@@ -291,9 +306,10 @@ function useMobileViewport(chatId: string, panelRef: RefObject<HTMLDivElement | 
   useEffect(() => {
     const element = panelRef.current;
     if (!element) return;
-    const observer = new ResizeObserver(([entry]) => {
-      setIsNarrow(entry.contentRect.width < MOBILE_VIEWPORT_MAX_WIDTH);
-      setPanelWidth(Math.round(element.getBoundingClientRect().width));
+    const observer = new ResizeObserver(() => {
+      const width = Math.round(element.getBoundingClientRect().width);
+      setIsNarrow(width < MOBILE_VIEWPORT_MAX_WIDTH);
+      setPanelWidth(width);
     });
     observer.observe(element);
     return () => {
