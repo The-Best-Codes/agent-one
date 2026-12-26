@@ -142,9 +142,8 @@ export default function ChatStressTestRoute() {
       });
 
       saveChatTitle({ chatId, title: trimmedTitle });
-      saveChat({ chatId, messages }); // this is fire-and-forget, which is why the logic below exists
+      saveChat({ chatId, messages });
 
-      // 5 times, with a 1 second delay, try to load the chat messages. If there are any, proceed, if there aren't after 5 tries, throw an error.
       let loadedMessages: UIMessage[] = [];
       for (let i = 0; i < 5; i++) {
         loadedMessages = await loadChatMessages(chatId);

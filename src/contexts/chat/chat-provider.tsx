@@ -70,7 +70,6 @@ export const MultiChatProvider = ({ children }: { children: ReactNode }) => {
   const setChatStatusIndicators = useSetAtom(chatStatusIndicatorsAtom);
   const { getModelById, getChatModelById, isModelCatalogLoading } = useModelCatalog();
 
-  // TODO: Should this use useParams from react router instead?
   const currentChatId = useMemo(() => {
     if (location.pathname.startsWith("/chat/")) {
       return params.id;
@@ -185,7 +184,6 @@ export const MultiChatProvider = ({ children }: { children: ReactNode }) => {
   );
 
   const rawFocusedModelConfig = getConfigForChat(currentChatId);
-  // Stabilize the config object to prevent context updates when content hasn't changed
   const focusedModelConfig = useMemo(
     () => rawFocusedModelConfig,
     // eslint-disable-next-line react-hooks/exhaustive-deps

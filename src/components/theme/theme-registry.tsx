@@ -49,7 +49,6 @@ export function ThemeRegistry() {
   const textScale = jsonParseCatch(rawTextScale);
 
   useEffect(() => {
-    // Handle theme
     const root = document.documentElement;
     const resolvedTheme = getResolvedTheme(theme, systemDark);
 
@@ -57,7 +56,6 @@ export function ThemeRegistry() {
     root.classList.add(resolvedTheme);
     root.setAttribute("data-theme", resolvedTheme);
 
-    // Handle color theme
     root.classList.remove(...PRIMARY_COLOR_THEMES);
     if (colorTheme && colorTheme !== "default") {
       root.classList.add(colorTheme);
@@ -80,7 +78,6 @@ export function ThemeRegistry() {
     );
     root.setAttribute("data-ui-tint-strength", String(uiTintStrength || 3));
 
-    // Handle roundness
     root.classList.remove(
       "theme-radius-none",
       "theme-radius-sm",
@@ -90,7 +87,6 @@ export function ThemeRegistry() {
     root.classList.add(`theme-radius-${roundness || "md"}`);
     root.setAttribute("data-roundness", roundness || "md");
 
-    // Handle font
     root.classList.remove(...Object.values(FONT_CLASSES), "font-custom");
     root.classList.add(activeCustomFont ? "font-custom" : FONT_CLASSES[font]);
     root.setAttribute("data-font", activeCustomFont ? "custom" : font);

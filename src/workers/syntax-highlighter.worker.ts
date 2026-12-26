@@ -53,7 +53,6 @@ const shikiLangsMap = {
   mermaid: () => import("@shikijs/langs/mermaid"),
 };
 
-// Language aliases
 const langAliases: Record<string, keyof typeof shikiLangsMap> = {
   js: "javascript",
   ts: "typescript",

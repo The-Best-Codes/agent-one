@@ -34,7 +34,7 @@ export const MessagePartText = ({
     if (renderingOption === "neither") return false;
     if (renderingOption === "user") return messageRole === "user";
     if (renderingOption === "assistant") return messageRole === "assistant";
-    return true; // fallback
+    return true;
   })();
 
   return (

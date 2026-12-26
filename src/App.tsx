@@ -39,7 +39,6 @@ function AppLayout() {
       <DeepLinkHandler />
       <NotificationClickHandler />
       <StarReminder />
-      {/* This essentially lets MultiChatProvider wrap all the <Route> components while being a child of <Routes> */}
       <Outlet />
     </MultiChatProvider>
   );

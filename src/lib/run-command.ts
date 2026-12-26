@@ -159,8 +159,6 @@ export function spawnCommand(command: string, options: RunCommandOptions = {}): 
   });
 
   const killTree = async (pid: number) => {
-    // Weird and crazy looking commands to kill a process tree (all children and the parent)
-    // Hopefully this doesn't cause any issues later.
     const isWindows = platform() === "windows";
     const killCmd = isWindows
       ? Command.create("cmd", [

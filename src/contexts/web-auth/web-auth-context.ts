@@ -39,8 +39,7 @@ export function getBillingUsageSummary(
   const credited = meters.reduce((sum, meter) => sum + meter.credited_units, 0);
   const balance = meters.reduce((sum, meter) => sum + meter.balance, 0);
 
-  // Grants are issued via negative event ingestion, which makes net consumed_units lower than actual usage.
-  // Use the larger of credited or balance as the effective pool so grants don't produce negatives.
+  // Grants are negative usage events, so balance can exceed credited; use the larger to avoid negative usage.
   const effectivePool = Math.max(credited, balance);
   const effectiveConsumed = Math.max(effectivePool - balance, 0);
 

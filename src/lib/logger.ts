@@ -57,15 +57,6 @@ const diskReporter: ConsolaReporter = {
   },
 };
 
-/**
- * Creates a Consola logger instance tagged with the filename derived from the given path/URL.
- * This function is optimized for browser environments, using `URL` to parse `import.meta.url`.
- * In a Node.js environment, it returns a generic tag to prevent errors.
- *
- * @param filePath The path or URL to the current file. For browser ESM modules, use `import.meta.url`.
- *                 Example: `const logger = getLogger(import.meta.url);`
- * @returns A ConsolaInstance specifically tagged for the given file, e.g., "[my-module] My log message."
- */
 export function getLogger(filePath: string): ConsolaInstance {
   const filename = getTagFromPathOrUrl(filePath);
   const instance = createConsola({

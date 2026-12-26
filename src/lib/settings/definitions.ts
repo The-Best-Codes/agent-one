@@ -1,6 +1,3 @@
-// The single source of truth for every synced setting: defaults, labels, options, and limits.
-// Storage atoms, resets, the settings page, search, and the AI setting tools are all generated from this file.
-
 import { defaultKeyboardShortcuts, type KeyboardShortcutSettings } from "@/lib/keyboard-shortcuts";
 
 import type {

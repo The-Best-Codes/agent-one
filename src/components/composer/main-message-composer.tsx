@@ -534,7 +534,6 @@ export const MainMessageComposer = ({
     [handleChatDrop],
   );
 
-  // Note: In src-tauri/tauri.conf.json, I set app.windows[0].dragDropEnabled to false to allow processing events in the JS here.
   useEffect(() => {
     const handleWindowDragEnter = (e: DragEvent) => {
       if (!isFileDrag(e.dataTransfer)) return;
@@ -722,7 +721,6 @@ export const MainMessageComposer = ({
             autoFocus
             editable={!disabled}
             theme={resolvedTheme === "dark" ? "dark" : "light"}
-            // Note: Explicitly setting the value like this might prevent edits or input. It seems to be working fine, but if there are issues in the future, inspect this.
             value={editorInitialValue}
             minHeight="40px"
             maxHeight="160px"

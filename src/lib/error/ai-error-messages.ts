@@ -37,12 +37,6 @@ export const aiErrorMessages = new Set<UxErrorConfig>([
   },
 ]);
 
-/**
- * Parses a raw error message and returns a user-friendly message and description if available.
- * If no specific UX error is found, it returns the raw message (or a default) and null description.
- * @param rawErrorMessage The raw error message string from the AI API or system.
- * @returns An object with a user-friendly `message` and an optional `description`.
- */
 export const getAiErrorMessageUx = (
   rawErrorMessage: string | undefined | null,
 ): { message: string | null; description: string | null } => {

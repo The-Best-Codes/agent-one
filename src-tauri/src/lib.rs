@@ -61,8 +61,6 @@ pub fn run() {
                 utils::mcpb::paths_from_args(&args, std::path::Path::new(&cwd)),
             );
 
-            // Check if this was triggered by a deep link on Linux/Windows
-            // Deep links are passed as argv when using the single-instance plugin with deep-link feature
             if args.len() > 1 {
                 let deep_link = &args[1];
                 if deep_link.starts_with("agent-one://") {
@@ -223,8 +221,6 @@ pub fn run() {
 
             #[cfg(any(target_os = "linux", windows))]
             {
-                // On Linux and Windows, register at runtime for development
-                // can't do this on macOS: https://v2.tauri.app/plugin/deep-linking/
                 if let Err(e) = app.deep_link().register_all() {
                     eprintln!("Failed to register deep link schemes: {}", e);
                 }

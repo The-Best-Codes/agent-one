@@ -1,3 +1,7 @@
+import { getLogger } from "@/lib/logger";
+
+const logger = getLogger(import.meta.url);
+
 const STORAGE_KEY = "agent-one-chat-input-drafts";
 const MAX_STORAGE_BYTES = 500 * 1024;
 const MAX_DRAFT_LENGTH = 20_000;
@@ -29,8 +33,8 @@ const getDrafts = (): ComposerDrafts => {
 const saveDrafts = (drafts: ComposerDrafts) => {
   try {
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(drafts));
-  } catch {
-    // no-op
+  } catch (error) {
+    logger.verbose("Failed to save composer drafts:", error);
   }
 };
 

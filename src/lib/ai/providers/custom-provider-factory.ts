@@ -65,7 +65,6 @@ export async function fetchProviderModels(
     throw new Error("Invalid models response format: expected an object");
   }
 
-  // Ollama returns `data: null` when no models are installed
   if (json.data === null) {
     return { ...json, data: [] } as OpenAIModelsResponse;
   }

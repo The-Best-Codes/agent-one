@@ -15,7 +15,6 @@ import {
   ChatStatusContext,
 } from "./chat-context";
 
-// Hook types
 export type ChatMessagesContextType = UIMessage[];
 export type ChatStatusContextType = Pick<UseChatHelpers<UIMessage>, "status" | "error">;
 export type ChatMetadataContextType = ChatMetadata;

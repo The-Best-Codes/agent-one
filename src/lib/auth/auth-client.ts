@@ -10,11 +10,11 @@ const SERVER_URL = "https://www.agent-one.dev";
 const CLIENT_ID = "agent-one-desktop";
 
 function buildUserAgent(): string {
-  let label = "Unknown";
+  let label: string;
   try {
     label = platform() ?? "Unknown";
   } catch {
-    // no-op
+    label = "Unknown";
   }
   return `AgentOne/${packageJson.version} (${label})`;
 }

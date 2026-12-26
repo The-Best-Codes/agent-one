@@ -94,7 +94,7 @@ const MessagePartsInternal = ({
         } else if (part.type === "dynamic-tool") {
           return `[Dynamic Tool: ${getToolDisplayName(part.toolName, part.title)}]`;
         } else if (part.type === "step-start") {
-          return null; // Nothing for now
+          return null;
         }
         return "";
       })

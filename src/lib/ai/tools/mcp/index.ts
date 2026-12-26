@@ -330,8 +330,8 @@ class TauriHttpMCPTransport implements MCPTransport {
               const message = JSON.parse(line) as JSONRPCMessage;
               logger.verbose(`HTTP MCP Received JSONL message:`, message);
               this.onmessage?.(message);
-            } catch {
-              // Not JSON, might be a comment or other format
+            } catch (error) {
+              logger.verbose("HTTP MCP Ignored invalid JSONL line:", error);
             }
           }
         }
@@ -342,8 +342,8 @@ class TauriHttpMCPTransport implements MCPTransport {
           const message = JSON.parse(buffer) as JSONRPCMessage;
           logger.verbose(`HTTP MCP Received final message:`, message);
           this.onmessage?.(message);
-        } catch {
-          // Ignore final buffer that cannot be parsed
+        } catch (error) {
+          logger.verbose("HTTP MCP Ignored invalid final buffer:", error);
         }
       }
     } finally {

@@ -10,7 +10,6 @@ import type {
   ChatStatusContextType,
 } from "./chat-hooks";
 
-// Contexts
 export const ChatMessagesContext = createContext<ChatMessagesContextType | undefined>(undefined);
 export const ChatStatusContext = createContext<ChatStatusContextType | undefined>(undefined);
 export const ChatMetadataContext = createContext<ChatMetadataContextType | undefined>(undefined);

@@ -605,7 +605,6 @@ mod platform {
         else {
             return;
         };
-        // Hidden webviews don't render, so the capture would never complete.
         let controller = platform.controller();
         if is_host_hidden(&controller) {
             let _ = unsafe { controller.SetIsVisible(true) };
@@ -658,7 +657,6 @@ mod platform {
 
     fn error_kind(status: COREWEBVIEW2_WEB_ERROR_STATUS, http_status: i32) -> &'static str {
         match status {
-            // Refused connections are reported as unknown errors without a response.
             COREWEBVIEW2_WEB_ERROR_STATUS_UNKNOWN if http_status == 0 => "connection",
             COREWEBVIEW2_WEB_ERROR_STATUS_DISCONNECTED => "offline",
             COREWEBVIEW2_WEB_ERROR_STATUS_HOST_NAME_NOT_RESOLVED => "dns",
@@ -768,7 +766,6 @@ mod platform {
         }
     }
 
-    /// WebView2 replaces the first navigation with `about:blank` when the tab's profile is new.
     pub fn ensure_first_load(platform: &PlatformWebview, url: String) {
         const BLANK: &str = "about:blank";
         let Some(core) = core(platform).filter(|_| url != BLANK) else {

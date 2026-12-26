@@ -630,8 +630,6 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
       chatId: string;
     } & ChatRequestOptions,
   ): Promise<ReadableStream<UIMessageChunk> | null> {
-    // Leaving this unimplemented for now,
-    // as our implementation is frontend-only.
     logger.warn(
       "resumeStream is not implemented in frontend-only applications. Please don't use it.",
     );

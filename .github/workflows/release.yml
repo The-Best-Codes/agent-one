@@ -116,10 +116,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: "macos-latest" # for Arm based macs (M1 and above)
+          - platform: "macos-latest"
             args: "--target aarch64-apple-darwin"
             cache-key: "macos-arm64"
-          - platform: "macos-latest" # for Intel based macs
+          - platform: "macos-latest"
             args: "--target x86_64-apple-darwin"
             cache-key: "macos-x64"
           - platform: "ubuntu-24.04"
@@ -142,7 +142,6 @@ jobs:
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
           toolchain: stable
-          # Those targets are only used on macos runners so it's in an `if` to slightly speed up windows and linux builds.
           targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
       - name: Cache Rust dependencies

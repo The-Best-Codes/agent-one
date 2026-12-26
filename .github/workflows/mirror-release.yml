@@ -104,7 +104,6 @@ jobs:
           TITLE=$(jq -r '.name // empty' /tmp/release-meta.json)
           IS_PRERELEASE=$(jq -r '.isPrerelease' /tmp/release-meta.json)
 
-          # Store body in a file to handle multi-line content
           jq -r '.body // empty' /tmp/release-meta.json > /tmp/release-notes.md
 
           echo "title=${TITLE}" >> "$GITHUB_OUTPUT"
@@ -124,7 +123,6 @@ jobs:
             CHANNEL_FLAG="--prerelease"
           fi
 
-          # Check if the release already exists on the target
           if gh release view "$TAG" --repo "$TARGET_REPO" --json tagName > /dev/null 2>&1; then
             echo "Target release $TAG exists, updating..."
             gh release edit "$TAG" \

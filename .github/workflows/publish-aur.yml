@@ -41,12 +41,10 @@ jobs:
         run: |
           TAG="${{ steps.tag.outputs.tag }}"
 
-          # Get the list of assets for this release
           ASSETS=$(gh release view "$TAG" --repo ${{ github.repository }} --json assets --jq '.assets[].name')
           echo "Assets in release $TAG:"
           echo "$ASSETS"
 
-          # Find the amd64 .deb asset
           DEB_ASSET=$(echo "$ASSETS" | grep '_amd64\.deb$' | grep -v '\.sig$' | head -n1)
           if [ -z "$DEB_ASSET" ]; then
             echo "ERROR: No amd64 .deb asset found in release $TAG. Aborting."
@@ -55,7 +53,6 @@ jobs:
           echo "Found deb: $DEB_ASSET"
           echo "deb_name=$DEB_ASSET" >> "$GITHUB_OUTPUT"
 
-          # Extract version from tag (strips leading 'agent-one-v')
           VERSION="${TAG#agent-one-v}"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
@@ -96,7 +93,6 @@ jobs:
 
       - name: Generate .SRCINFO via Arch Linux container
         run: |
-          # makepkg must run as a non-root user; we create one inside the container
           docker run --rm \
             -v /tmp/aur:/pkg \
             -w /pkg \

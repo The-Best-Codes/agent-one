@@ -28,9 +28,6 @@ function hasSelectedText(target: EventTarget | null): boolean {
   return false;
 }
 
-/**
- * Disables the browser context menu except for editable controls and selected text.
- */
 function DisableBrowserContextMenu() {
   React.useEffect(() => {
     const handleContextMenu = (event: MouseEvent) => {
