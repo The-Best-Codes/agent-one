@@ -152,7 +152,7 @@ export const ProjectItem = memo(
                   className={cn(
                     "flex h-full min-w-0 flex-1 items-center gap-2 text-left",
                     !selectionMode &&
-                      "group-hover/project-item:pr-14 group-focus-within/project-item:pr-14 pointer-coarse:pr-14",
+                      "group-hover/project-item:pr-14 group-has-focus-visible/project-item:pr-14 pointer-coarse:pr-14",
                     !selectionMode && isDropdownOpen && "pr-14",
                   )}
                   onClick={() => onToggle(project.id)}
@@ -185,7 +185,7 @@ export const ProjectItem = memo(
                 )}
                 <ButtonGroup
                   className={cn(
-                    "absolute top-1/2 right-1 -translate-y-1/2 opacity-0 transition-opacity duration-200 will-change-[opacity] group-hover/project-item:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100",
+                    "absolute top-1/2 right-1 -translate-y-1/2 opacity-0 transition-opacity duration-200 will-change-[opacity] group-hover/project-item:opacity-100 has-focus-visible:opacity-100 pointer-coarse:opacity-100",
                     isDropdownOpen && "opacity-100",
                     selectionMode && "hidden",
                   )}
