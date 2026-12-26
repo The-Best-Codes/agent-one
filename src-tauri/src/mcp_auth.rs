@@ -68,6 +68,7 @@ async fn initialize_and_start_auth(
 
     if let OAuthState::Unauthorized(manager) = &mut state {
         manager.set_credential_store(cred_store);
+        manager.set_allow_missing_response_issuer(true);
     }
 
     let request = AuthorizationRequest::new(redirect_uri).with_client_name("AgentOne");

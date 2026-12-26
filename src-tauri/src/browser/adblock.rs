@@ -348,6 +348,11 @@ pub fn should_block(url: &str, source_url: &str, request_type: &str) -> bool {
     if allowed {
         return false;
     }
+    let source_url = if source_host.is_some() {
+        source_url
+    } else {
+        ""
+    };
     adblock::request::Request::new(url, source_url, request_type, "GET")
         .is_ok_and(|request| engine.check_network_request(&request).should_block())
 }
