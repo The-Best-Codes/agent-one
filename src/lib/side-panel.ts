@@ -101,7 +101,7 @@ export function normalizeSidePanel(panel: Partial<ChatSidePanel> | undefined): C
     : [];
   const activeTabId = tabs.some((tab) => tab.id === panel.activeTabId)
     ? (panel.activeTabId ?? null)
-    : (tabs[0]?.id ?? null);
+    : null;
   return {
     open: panel.open === true,
     size: typeof panel.size === "number" ? panel.size : null,
@@ -166,17 +166,7 @@ function createSidePanelTabId() {
 }
 
 export function setSidePanelOpen(chatId: string, open: boolean) {
-  updateChatSidePanel(chatId, (panel) => {
-    if (open && panel.tabs.length === 0) {
-      const tab: SidePanelTab = {
-        id: createSidePanelTabId(),
-        url: BLANK_PAGE_URL,
-        title: "",
-      };
-      return { ...panel, open, tabs: [tab], activeTabId: tab.id };
-    }
-    return { ...panel, open };
-  });
+  updateChatSidePanel(chatId, (panel) => ({ ...panel, open }));
 }
 
 export function setSidePanelSize(chatId: string, size: number) {
@@ -208,9 +198,10 @@ export function openSidePanelTab(
       ...panel,
       open: openPanel || panel.open,
       tabs,
-      activeTabId: activate || !panel.activeTabId ? tab.id : panel.activeTabId,
+      activeTabId: activate ? tab.id : panel.activeTabId,
     };
   });
+  if (!getDefaultBrowserTabId(chatId)) lastBrowserTabIds.set(chatId, tab.id);
   return tab;
 }
 
@@ -276,6 +267,11 @@ export function activateSidePanelTab(chatId: string, tabId: string) {
   updateChatSidePanel(chatId, (panel) =>
     panel.tabs.some((tab) => tab.id === tabId) ? { ...panel, activeTabId: tabId } : panel,
   );
+  if (findBrowserTab(tabId)?.tab.isTerminal) focusTerminalSession(tabId);
+}
+
+export function showSidePanelOverview(chatId: string) {
+  updateChatSidePanel(chatId, (panel) => ({ ...panel, activeTabId: null }));
 }
 
 export function moveSidePanelTab(chatId: string, tabId: string, index: number) {
@@ -456,8 +452,9 @@ export function closeSidePanelTab(chatId: string, tabId: string) {
       panel.activeTabId === tabId
         ? (tabs[index]?.id ?? tabs[index - 1]?.id ?? null)
         : panel.activeTabId;
-    return { ...panel, open: panel.open && tabs.length > 0, tabs, activeTabId };
+    return { ...panel, tabs, activeTabId };
   });
+  if (lastBrowserTabIds.get(chatId) === tabId) lastBrowserTabIds.delete(chatId);
   destroyWebview(tabId);
   closeTerminalSession(tabId);
 }

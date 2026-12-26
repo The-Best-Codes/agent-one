@@ -20,6 +20,7 @@ import {
   IconDevices,
   IconDots,
   IconDownload,
+  IconLayoutList,
   IconRefresh,
   IconShield,
   IconTrash,
@@ -84,18 +85,19 @@ import {
   setBrowserMobileMode,
   setBrowserSiteMode,
   setSidePanelOpen,
+  showSidePanelOverview,
   sidePanelWidthAtom,
   type SidePanelTab,
   snoozedBrowserTabsAtom,
   isBrowserTab,
 } from "@/lib/side-panel";
-import { focusTerminalSession } from "@/lib/terminal";
 import { cn } from "@/lib/utils";
 
 import { BrowserTabView } from "./browser-tab-view";
 import { ClearBrowsingDataDialog } from "./clear-browsing-data-dialog";
 import { CommandTabView } from "./command-tab-view";
 import { NewTabButton } from "./new-tab-button";
+import { OverviewTabView } from "./overview-tab-view";
 import { SidePanelTabIcon } from "./side-panel-tab-icon";
 import { SubagentTabView } from "./subagent-tab-view";
 import { TerminalTabView } from "./terminal-tab-view";
@@ -152,10 +154,7 @@ function SidePanelTabButton({
   });
   const isWeb = isWebUrl(tab.url);
 
-  const activate = () => {
-    activateSidePanelTab(chatId, tab.id);
-    if (tab.isTerminal) focusTerminalSession(tab.id);
-  };
+  const activate = () => activateSidePanelTab(chatId, tab.id);
 
   return (
     <ContextMenu>
@@ -255,6 +254,34 @@ function SidePanelTabButton({
   );
 }
 
+function OverviewTabButton({
+  chatId,
+  isActive,
+  isOnly,
+}: {
+  chatId: string;
+  isActive: boolean;
+  isOnly: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={isActive}
+      aria-label="Overview"
+      title="Overview"
+      onClick={() => showSidePanelOverview(chatId)}
+      className={cn(
+        "text-muted-foreground hover:bg-accent/50 hover:text-foreground focus-visible:ring-ring/50 flex h-7 shrink-0 cursor-default items-center gap-1.5 rounded-md px-2 text-xs outline-none select-none focus-visible:ring-[3px]",
+        isActive && "bg-accent text-foreground hover:bg-accent",
+      )}
+    >
+      <IconLayoutList className="size-3 shrink-0" />
+      <span className={cn(!isOnly && "hidden @md/side-panel-header:inline")}>Overview</span>
+    </button>
+  );
+}
+
 function useMobileViewport(chatId: string, panelRef: RefObject<HTMLDivElement | null>) {
   const siteMode = useAtomValue(browserSiteModeAtom);
   const isResizing = useIsResizing();
@@ -311,38 +338,44 @@ export function SidePanel({ chatId }: { chatId: string }) {
       className="bg-background flex h-full min-w-0 flex-col"
       data-testid="side-panel"
     >
-      <div className="flex items-center gap-1 border-b p-1">
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          modifiers={[restrictToHorizontalAxis, restrictToFirstScrollableAncestor]}
-          onDragEnd={handleDragEnd}
-        >
-          <SortableContext items={panel.tabs} strategy={horizontalListSortingStrategy}>
-            <div
-              ref={tabListRef}
-              role="tablist"
-              aria-label="Side panel tabs"
-              className="scroll-fade-x no-scrollbar flex min-w-0 flex-1 gap-1 overflow-x-auto"
-              onWheel={(event) => {
-                if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
-                  event.currentTarget.scrollLeft += event.deltaY;
-                }
-              }}
-            >
-              {panel.tabs.map((tab, index) => (
-                <SidePanelTabButton
-                  key={tab.id}
-                  chatId={chatId}
-                  tab={tab}
-                  isActive={tab.id === panel.activeTabId}
-                  isLast={index === panel.tabs.length - 1}
-                  isOnly={panel.tabs.length === 1}
-                />
-              ))}
-            </div>
-          </SortableContext>
-        </DndContext>
+      <div className="@container/side-panel-header flex items-center gap-1 border-b p-1">
+        <div role="tablist" aria-label="Side panel tabs" className="flex min-w-0 flex-1 gap-1">
+          <OverviewTabButton
+            chatId={chatId}
+            isActive={!activeTab}
+            isOnly={panel.tabs.length === 0}
+          />
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            modifiers={[restrictToHorizontalAxis, restrictToFirstScrollableAncestor]}
+            onDragEnd={handleDragEnd}
+          >
+            <SortableContext items={panel.tabs} strategy={horizontalListSortingStrategy}>
+              <div
+                ref={tabListRef}
+                role="presentation"
+                className="scroll-fade-x no-scrollbar flex min-w-0 flex-1 gap-1 overflow-x-auto"
+                onWheel={(event) => {
+                  if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
+                    event.currentTarget.scrollLeft += event.deltaY;
+                  }
+                }}
+              >
+                {panel.tabs.map((tab, index) => (
+                  <SidePanelTabButton
+                    key={tab.id}
+                    chatId={chatId}
+                    tab={tab}
+                    isActive={tab.id === panel.activeTabId}
+                    isLast={index === panel.tabs.length - 1}
+                    isOnly={panel.tabs.length === 1}
+                  />
+                ))}
+              </div>
+            </SortableContext>
+          </DndContext>
+        </div>
         <NewTabButton chatId={chatId} />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -461,8 +494,10 @@ export function SidePanel({ chatId }: { chatId: string }) {
         <CommandTabView key={activeTab.id} callId={activeTab.commandCallId} />
       ) : activeTab?.isTerminal ? (
         <TerminalTabView key={activeTab.id} chatId={chatId} tabId={activeTab.id} />
+      ) : activeTab ? (
+        <BrowserTabView key={activeTab.id} tab={activeTab} />
       ) : (
-        activeTab && <BrowserTabView key={activeTab.id} tab={activeTab} />
+        <OverviewTabView chatId={chatId} tabs={panel.tabs} />
       )}
       <ClearBrowsingDataDialog open={isClearDataOpen} onOpenChange={setIsClearDataOpen} />
     </div>

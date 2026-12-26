@@ -22,12 +22,21 @@ export function Favicon({ src, className }: { src: string; className?: string })
   );
 }
 
-export function SidePanelTabIcon({ tab, isSnoozed }: { tab: SidePanelTab; isSnoozed: boolean }) {
+export function SidePanelTabIcon({
+  tab,
+  isSnoozed,
+  className,
+}: {
+  tab: SidePanelTab;
+  isSnoozed: boolean;
+  className?: string;
+}) {
   const isLoading = useAtomValue(browserTabStatesAtom)[tab.id]?.loading === true;
-  if (tab.subagentCallId) return <IconHierarchy3 className="size-3 shrink-0" />;
-  if (tab.commandCallId || tab.isTerminal) return <IconTerminal2 className="size-3 shrink-0" />;
-  if (isLoading && tab.url !== BLANK_PAGE_URL) return <Spinner size="sm" />;
-  if (isSnoozed) return <IconZzz className="size-3 shrink-0" />;
-  if (tab.favicon) return <Favicon key={tab.favicon} src={tab.favicon} />;
-  return <IconWorld className="size-3 shrink-0" />;
+  if (tab.subagentCallId) return <IconHierarchy3 className={cn("size-3 shrink-0", className)} />;
+  if (tab.commandCallId || tab.isTerminal)
+    return <IconTerminal2 className={cn("size-3 shrink-0", className)} />;
+  if (isLoading && tab.url !== BLANK_PAGE_URL) return <Spinner size="sm" className={className} />;
+  if (isSnoozed) return <IconZzz className={cn("size-3 shrink-0", className)} />;
+  if (tab.favicon) return <Favicon key={tab.favicon} src={tab.favicon} className={className} />;
+  return <IconWorld className={cn("size-3 shrink-0", className)} />;
 }
