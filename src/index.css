@@ -928,6 +928,8 @@
   --tw-prose-quote-borders: currentColor;
   --tw-prose-captions: currentColor;
   --tw-prose-code: currentColor;
+  --tw-prose-pre-code: var(--color-foreground);
+  --tw-prose-pre-bg: var(--color-background);
 }
 
 @utility scrollbar-size-xs {
