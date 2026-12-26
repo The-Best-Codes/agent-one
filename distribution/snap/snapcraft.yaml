@@ -1,6 +1,6 @@
 name: agent-one
 base: core24
-version: "1.4.0"
+version: "1.4.1"
 summary: Free AI agent and deep researcher
 description: |
   AgentOne is a powerful AI agent that gives you freedom to choose your

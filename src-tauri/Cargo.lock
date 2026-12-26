@@ -64,7 +64,7 @@ dependencies = [
 
 [[package]]
 name = "agent-one"
-version = "1.4.0"
+version = "1.4.1"
 dependencies = [
  "adblock",
  "apple-native-keyring-store",
