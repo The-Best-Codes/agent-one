@@ -305,6 +305,13 @@ export const SETTINGS = {
       never: "Never",
     },
   }),
+  TINT_MESSAGE_BUBBLES: toggle({
+    keywords: ["colour", "color", "primary", "accent", "user", "chat", "background"],
+    ai: "write",
+    label: "Tint Message Bubbles",
+    description: "Use your primary color for the messages you send.",
+    default: true,
+  }),
   SHOW_MESSAGE_ACTION_ROW: select({
     keywords: ["copy", "edit", "buttons", "toolbar", "hover", "actions", "retry", "time"],
     ai: "write",

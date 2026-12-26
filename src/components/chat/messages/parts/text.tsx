@@ -24,6 +24,7 @@ export const MessagePartText = ({
   const isStreaming = !!isBusy && (status === "streaming" || status === "submitted");
   const maxMessageLength = useAtomValue(settingAtoms.MAX_MESSAGE_LENGTH);
   const markdownRendering = useAtomValue(settingAtoms.MARKDOWN_RENDERING);
+  const isTinted = useAtomValue(settingAtoms.TINT_MESSAGE_BUBBLES) && messageRole === "user";
   const shouldUsePerformantRenderer = text.length > maxMessageLength;
 
   if (!text || text.trim() === "") return null;
@@ -41,8 +42,9 @@ export const MessagePartText = ({
     <div
       className={cn(
         "max-w-full rounded-md text-base",
-        shouldRenderMarkdown &&
-          "prose dark:prose-invert prose-sm prose-neutral prose-quoteless prose-li:ps-0",
+        shouldRenderMarkdown && "prose prose-sm prose-quoteless prose-li:ps-0",
+        shouldRenderMarkdown && (isTinted ? "prose-current" : "dark:prose-invert prose-neutral"),
+        shouldUsePerformantRenderer && isTinted && "bg-background text-foreground p-2",
       )}
     >
       {shouldUsePerformantRenderer ? (

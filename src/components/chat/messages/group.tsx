@@ -1,5 +1,7 @@
 import type { UIMessage } from "ai";
+import { useAtomValue } from "jotai";
 
+import { settingAtoms } from "@/lib/jotai/settings-atoms";
 import { cn } from "@/lib/utils";
 
 import { MessageActionRow } from "./action-row";
@@ -25,8 +27,12 @@ export const MessageGroup = ({
   onEdit?: () => void;
   onBranch?: () => void;
 }) => {
+  const tintMessageBubbles = useAtomValue(settingAtoms.TINT_MESSAGE_BUBBLES);
+  const isTinted = messageRole === "user" && tintMessageBubbles;
+
   return (
     <div
+      data-tinted={isTinted || undefined}
       className={cn(
         "group/message flex w-full max-w-full flex-col wrap-anywhere",
         messageRole === "user" ? "items-end" : "items-start",
@@ -38,6 +44,8 @@ export const MessageGroup = ({
           messageRole === "user"
             ? "bg-secondary text-secondary-foreground max-w-3/4 px-3 py-2"
             : "p-2 pr-0 pb-0 w-full",
+          isTinted &&
+            "bg-primary text-primary-foreground selection:bg-ring/60 selection:text-current [--link:currentColor]",
         )}
       >
         {children}

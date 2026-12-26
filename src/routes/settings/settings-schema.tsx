@@ -280,6 +280,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
       {
         title: "Chat",
         items: [
+          { id: "tint-message-bubbles", key: "TINT_MESSAGE_BUBBLES" },
           { id: "message-action-row", key: "SHOW_MESSAGE_ACTION_ROW" },
           { id: "show-message-preview-rail", key: "SHOW_MESSAGE_PREVIEW_RAIL" },
           { id: "show-scroll-to-bottom-button", key: "SHOW_CHAT_TO_BOTTOM_BUTTON" },

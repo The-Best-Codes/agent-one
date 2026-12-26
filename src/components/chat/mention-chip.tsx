@@ -22,9 +22,16 @@ export const MentionChip = ({ mention }: { mention: ChatMention }) => {
       title={title}
       data-mention={mention.kind}
       onClick={path ? () => setPreview(path) : undefined}
-      className={cn(MENTION_CHIP_CLASS, path && "hover:bg-primary/25 cursor-pointer")}
+      className={cn(
+        MENTION_CHIP_CLASS,
+        "group-data-tinted/message:bg-current/15 group-data-tinted/message:text-current",
+        path && "hover:bg-primary/25 group-data-tinted/message:hover:bg-current/25 cursor-pointer",
+      )}
     >
-      <span className={MENTION_ICON_CLASS} dangerouslySetInnerHTML={{ __html: iconSvg }} />
+      <span
+        className={cn(MENTION_ICON_CLASS, "group-data-tinted/message:text-current")}
+        dangerouslySetInnerHTML={{ __html: iconSvg }}
+      />
       <span className="truncate">{label}</span>
     </Chip>
   );

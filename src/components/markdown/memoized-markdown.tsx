@@ -209,7 +209,7 @@ function createMarkdownOptions(
         return (
           <Table
             {...props}
-            containerClassName="my-4 rounded-md border border-border first:mt-0 last:mb-0"
+            containerClassName="my-4 rounded-md border border-border first:mt-0 last:mb-0 group-data-tinted/message:bg-background group-data-tinted/message:text-foreground"
             className="not-prose"
           />
         );

@@ -65,7 +65,7 @@ export const MessagePartFile = ({ file }: { file: FileUIPart }) => {
   };
 
   return (
-    <div className="bg-background flex max-w-48 items-center gap-2 rounded-md border p-2">
+    <div className="bg-background group-data-tinted/message:text-foreground flex max-w-48 items-center gap-2 rounded-md border p-2">
       <div className="bg-background flex size-12 items-center justify-center rounded-md border">
         {getFileIcon()}
       </div>

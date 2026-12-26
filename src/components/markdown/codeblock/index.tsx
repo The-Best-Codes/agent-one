@@ -49,6 +49,7 @@ const BestHighlighter = ({
 
 export const CodeBlock = ({ content, lang, complete = true, messageRole }: CodeBlockProps) => {
   const maxCodeblockChars = useAtomValue(settingAtoms.MAX_CODEBLOCK_CHARS);
+  const isTinted = useAtomValue(settingAtoms.TINT_MESSAGE_BUBBLES) && messageRole === "user";
   const {
     isPreviewMode,
     togglePreview,
@@ -58,13 +59,17 @@ export const CodeBlock = ({ content, lang, complete = true, messageRole }: CodeB
 
   return (
     <div
-      className="not-prose mb-2 min-w-0 rounded-md text-sm last:mb-0.5"
+      className={cn(
+        "not-prose mb-2 min-w-0 rounded-md text-sm last:mb-0.5",
+        isTinted && "text-foreground",
+      )}
       style={{ clipPath: "inset(0 round 0.25rem)" }}
     >
       <div
         className={cn(
           "sticky top-0 z-10",
           messageRole === "user" ? "bg-secondary" : "bg-background",
+          isTinted && "bg-primary",
         )}
       >
         <div className="bg-muted flex items-center justify-between rounded-t-md border p-0 text-xs">
