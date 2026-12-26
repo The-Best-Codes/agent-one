@@ -229,81 +229,64 @@ export function calculateMessageCostFromMetadata(
   return calculateCostUsdFromUsage(metadata.totalUsage, pricing);
 }
 
-export function calculateChatUsageFromMessages(messages: UIMessage[]): ChatUsageSummary {
-  let inputTokens = 0;
-  let outputTokens = 0;
-  let totalTokens = 0;
-  let cacheReadTokens = 0;
-  let cacheWriteTokens = 0;
-  let reasoningTokens = 0;
-  let totalCostUsd = 0;
-  let hasUnknownCost = false;
+function addUsageToSummary(
+  summary: ChatUsageSummary,
+  modelId: string | undefined,
+  tokenUsage: MessageTokenUsage | undefined,
+  costUsage: MessageTokenUsage | undefined,
+) {
+  const tokens = summarizeUsage(tokenUsage);
+  summary.inputTokens += tokens.inputTokens;
+  summary.outputTokens += tokens.outputTokens;
+  summary.totalTokens += tokens.totalTokens;
+  summary.cacheReadTokens += tokens.cacheReadTokens;
+  summary.cacheWriteTokens += tokens.cacheWriteTokens;
+  summary.reasoningTokens += tokens.reasoningTokens;
 
-  const addUsage = ({ modelId, usage }: ModelTokenUsage) => {
-    const summary = summarizeUsage(usage);
-    inputTokens += summary.inputTokens;
-    outputTokens += summary.outputTokens;
-    totalTokens += summary.totalTokens;
-    cacheReadTokens += summary.cacheReadTokens;
-    cacheWriteTokens += summary.cacheWriteTokens;
-    reasoningTokens += summary.reasoningTokens;
+  const cost = calculateMessageCostFromMetadata({ modelId, totalUsage: costUsage });
+  if (cost !== null) {
+    summary.totalCostUsd += cost;
+  } else if (tokens.totalTokens > 0) {
+    summary.hasUnknownCost = true;
+  }
+}
 
-    const cost = calculateMessageCostFromMetadata({ modelId, totalUsage: usage });
-    if (cost === null) {
-      if (summary.totalTokens > 0) {
-        hasUnknownCost = true;
-      }
-    } else {
-      totalCostUsd += cost;
-    }
-  };
+function addMessageToSummary(
+  summary: ChatUsageSummary,
+  message: UIMessage,
+  tokenUsageKey: "usage" | "totalUsage",
+) {
+  if (message.role !== "assistant") return;
 
-  for (const message of messages) {
-    if (message.role !== "assistant") {
-      continue;
-    }
+  for (const part of message.parts) {
+    if (!isCompactionPart(part) || !part.data.usage) continue;
 
-    for (const part of message.parts) {
-      if (!isCompactionPart(part) || !part.data.usage) continue;
-
-      addUsage({ modelId: part.data.modelId, usage: part.data.usage });
-    }
-
-    const metadata = message.metadata;
-    if (!metadata || typeof metadata !== "object") {
-      continue;
-    }
-
-    const usageMetadata = metadata as ChatMessageMetadata;
-    usageMetadata.additionalUsage?.forEach(addUsage);
-
-    const usageSummary = summarizeUsage(usageMetadata.usage);
-
-    inputTokens += usageSummary.inputTokens;
-    outputTokens += usageSummary.outputTokens;
-    totalTokens += usageSummary.totalTokens;
-    cacheReadTokens += usageSummary.cacheReadTokens;
-    cacheWriteTokens += usageSummary.cacheWriteTokens;
-    reasoningTokens += usageSummary.reasoningTokens;
-
-    const messageCost = calculateMessageCostFromMetadata(usageMetadata);
-    if (messageCost === null) {
-      if (usageSummary.totalTokens > 0) {
-        hasUnknownCost = true;
-      }
-    } else {
-      totalCostUsd += messageCost;
-    }
+    addUsageToSummary(summary, part.data.modelId, part.data.usage, part.data.usage);
   }
 
-  return {
-    inputTokens,
-    outputTokens,
-    totalTokens,
-    cacheReadTokens,
-    cacheWriteTokens,
-    reasoningTokens,
-    totalCostUsd,
-    hasUnknownCost,
-  };
+  const metadata = message.metadata as ChatMessageMetadata | undefined;
+  if (!metadata || typeof metadata !== "object") return;
+
+  metadata.additionalUsage?.forEach(({ modelId, usage }) =>
+    addUsageToSummary(summary, modelId, usage, usage),
+  );
+  addUsageToSummary(summary, metadata.modelId, metadata[tokenUsageKey], metadata.totalUsage);
+}
+
+function createEmptySummary(): ChatUsageSummary {
+  return { ...createEmptyUsage(), totalCostUsd: 0, hasUnknownCost: false };
+}
+
+export function calculateMessageUsage(message: UIMessage): ChatUsageSummary {
+  const summary = createEmptySummary();
+  addMessageToSummary(summary, message, "totalUsage");
+  return summary;
+}
+
+export function calculateChatUsageFromMessages(messages: UIMessage[]): ChatUsageSummary {
+  const summary = createEmptySummary();
+  for (const message of messages) {
+    addMessageToSummary(summary, message, "usage");
+  }
+  return summary;
 }

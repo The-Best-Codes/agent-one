@@ -48,7 +48,7 @@ export const MessageActionRow = ({
         "text-muted-foreground mt-1 flex items-center transition-opacity duration-200",
         messageRole !== "user" && "ml-1",
         {
-          "opacity-0 group-hover/message:opacity-100 focus-within:opacity-100 has-aria-expanded:opacity-100 pointer-coarse:opacity-100":
+          "opacity-0 group-hover/message:opacity-100 has-focus-visible:opacity-100 has-aria-expanded:opacity-100 pointer-coarse:opacity-100":
             showMessageActionRow === "hover",
           "opacity-100": showMessageActionRow === "always",
           hidden: showMessageActionRow === "never",
