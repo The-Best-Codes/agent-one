@@ -31,7 +31,7 @@ export const RetryButton = ({ messageId, className, ...props }: RetryButtonProps
       disabled={isDisabled}
       className={className}
       size="icon-sm"
-      variant="outline"
+      variant="ghost"
       aria-label="Regenerate response"
       {...props}
     >

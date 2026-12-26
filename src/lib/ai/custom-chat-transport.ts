@@ -66,6 +66,14 @@ import { getAgentsFilesPromptSection, type Project } from "@/lib/projects";
 
 const logger = getLogger(import.meta.url);
 
+const FIRST_CONTENT_PART_TYPES = new Set<string>([
+  "text-start",
+  "reasoning-start",
+  "tool-input-start",
+  "tool-call",
+  "file",
+]);
+
 export class CustomChatTransport implements ChatTransport<UIMessage> {
   private model: LanguageModel | null;
   private autoModeModel: { model: LanguageModel; modelId: string } | null = null;
@@ -211,6 +219,7 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
       messageId: string | undefined;
     } & ChatRequestOptions,
   ): Promise<ReadableStream<UIMessageChunk>> {
+    const startedAt = performance.now();
     const baseModel = this.model;
     const modelId = this.modelId;
     const providerName = this.providerName;
@@ -256,6 +265,8 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
       continuedMessage?.role === "assistant"
         ? (continuedMessage.metadata as ChatMessageMetadata | undefined)
         : undefined;
+    const previousDurationMs =
+      continuedMessage?.role === "assistant" ? continuedMetadata?.durationMs : 0;
     let additionalUsage = continuedMetadata?.additionalUsage ?? [];
     let hasUnsentUsage = false;
     const onUsage = (usedModelId: string | undefined, usage: LanguageModelUsage) => {
@@ -550,12 +561,18 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
     let totalUsage =
       (continuesWithSameModel ? continuedMetadata?.totalUsage : undefined) ??
       createEmptyMessageTokenUsage();
+    let needsCreatedAt = continuedMessage?.role !== "assistant";
     let previousModelUsage = continuesWithSameModel ? undefined : continuedMetadata?.totalUsage;
 
     return toUIMessageStream({
       stream: result.stream,
       tools,
       messageMetadata: ({ part }) => {
+        if (needsCreatedAt && FIRST_CONTENT_PART_TYPES.has(part.type)) {
+          needsCreatedAt = false;
+          return { createdAt: Date.now() } satisfies ChatMessageMetadata;
+        }
+
         if (part.type !== "finish-step") {
           if (!hasUnsentUsage) return undefined;
           hasUnsentUsage = false;
@@ -576,6 +593,10 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
         totalUsage = addMessageTokenUsage(totalUsage, part.usage);
 
         const metadata: ChatMessageMetadata = {
+          durationMs:
+            previousDurationMs === undefined
+              ? undefined
+              : Math.round(previousDurationMs + performance.now() - startedAt),
           modelId: modelId ?? undefined,
           usage: part.usage,
           totalUsage,

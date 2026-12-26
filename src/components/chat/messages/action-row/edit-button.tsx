@@ -21,7 +21,7 @@ export const EditButton = ({ onEdit, className, ...props }: EditButtonProps) => 
       disabled={isStreaming}
       className={className}
       size="icon-sm"
-      variant="outline"
+      variant="ghost"
       aria-label="Edit message"
       {...props}
     >

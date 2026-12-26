@@ -199,7 +199,7 @@ export function TtsButton({
       disabled={isDisabled}
       className={cn("size-8", className)}
       size="icon-sm"
-      variant={icon === "playing" ? "destructive" : "outline"}
+      variant={icon === "playing" ? "destructive" : "ghost"}
       aria-label={icon === "playing" ? "Stop reading aloud" : "Read aloud"}
     >
       {icon === "loading" ? (

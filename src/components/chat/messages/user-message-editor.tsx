@@ -85,7 +85,7 @@ export function UserMessageEditor({
   };
 
   return (
-    <div className="border-input focus-within:border-ring focus-within:ring-ring/50 bg-background mt-2 ml-2 flex w-full max-w-3/4 flex-col gap-2 self-end rounded-md border p-2 focus-within:ring-[3px]">
+    <div className="border-input focus-within:border-ring focus-within:ring-ring/50 bg-background mt-2 ml-2 flex w-full max-w-3/4 flex-col gap-2 self-end rounded-xl border p-2 focus-within:ring-[3px]">
       <CodeMirror
         value={text}
         autoFocus

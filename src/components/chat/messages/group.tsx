@@ -11,6 +11,7 @@ export const MessageGroup = ({
   getContentToSpeak,
   hasContentToSpeak,
   messageId,
+  message,
   onEdit,
   onBranch,
 }: {
@@ -20,21 +21,22 @@ export const MessageGroup = ({
   getContentToSpeak: () => string;
   hasContentToSpeak: boolean;
   messageId: UIMessage["id"];
+  message: UIMessage;
   onEdit?: () => void;
   onBranch?: () => void;
 }) => {
   return (
     <div
       className={cn(
-        "group/message flex flex-col wrap-anywhere",
-        messageRole === "user" ? "max-w-3/4 items-end" : "max-w-full w-full items-start",
+        "group/message flex w-full max-w-full flex-col wrap-anywhere",
+        messageRole === "user" ? "items-end" : "items-start",
       )}
     >
       <div
         className={cn(
-          "flex max-w-full flex-col gap-2 rounded-md",
+          "flex flex-col gap-2 rounded-xl",
           messageRole === "user"
-            ? "bg-secondary text-secondary-foreground p-2"
+            ? "bg-secondary text-secondary-foreground max-w-3/4 px-3 py-2"
             : "p-2 pr-0 pb-0 w-full",
         )}
       >
@@ -46,6 +48,7 @@ export const MessageGroup = ({
         hasContentToSpeak={hasContentToSpeak}
         messageRole={messageRole}
         messageId={messageId}
+        message={message}
         onEdit={onEdit}
         onBranch={onBranch}
       />

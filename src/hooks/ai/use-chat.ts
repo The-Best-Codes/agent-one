@@ -7,6 +7,7 @@ import { useApiKeys } from "@/contexts/api-keys/api-keys-hooks";
 import { usePersistence } from "@/contexts/persistence/persistence-hooks";
 import { useTools } from "@/contexts/tools/tools-hooks";
 import { type ModelConfig, useModelCatalog } from "@/hooks/ai/use-model-catalog";
+import type { ChatMessageMetadata } from "@/lib/ai/chat-usage";
 import { CustomChatTransport } from "@/lib/ai/custom-chat-transport";
 import type { AnalyzeFileModel } from "@/lib/ai/tools/analyzeFile";
 import { FILE_KINDS, type FileKind } from "@/lib/attachments";
@@ -193,7 +194,16 @@ export function useChat(
   const sendMessage = useCallback<typeof sendMessageSdk>(
     async (message, sendOptions) => {
       syncTransport();
-      const result = sendMessageSdk(message, sendOptions);
+      const result = sendMessageSdk(
+        message && {
+          ...message,
+          metadata: {
+            ...(message.metadata as ChatMessageMetadata | undefined),
+            createdAt: Date.now(),
+          } satisfies ChatMessageMetadata,
+        },
+        sendOptions,
+      );
       if (message !== undefined) {
         onUserMessageSent?.();
       }

@@ -7,6 +7,16 @@ const percentFormat = new Intl.NumberFormat(undefined, {
   maximumFractionDigits: 0,
 });
 const millisecondFormat = new Intl.NumberFormat(undefined, { style: "unit", unit: "millisecond" });
+const fullDateTimeFormat = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "long",
+  timeStyle: "short",
+});
+const costFormat = new Intl.NumberFormat(undefined, { style: "currency", currency: "USD" });
+const smallCostFormat = new Intl.NumberFormat(undefined, {
+  style: "currency",
+  currency: "USD",
+  maximumSignificantDigits: 2,
+});
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
 const BYTE_UNITS = ["byte", "kilobyte", "megabyte", "gigabyte", "terabyte", "petabyte"] as const;
@@ -43,8 +53,22 @@ export function formatPercent(fraction: number): string {
   return percentFormat.format(fraction);
 }
 
+export function formatCost(usd: number): string {
+  return (usd > 0 && usd < 0.01 ? smallCostFormat : costFormat).format(usd);
+}
+
 export function formatMilliseconds(milliseconds: number): string {
   return millisecondFormat.format(milliseconds);
+}
+
+export function formatDuration(milliseconds: number): string {
+  const totalSeconds = Math.max(1, Math.round(milliseconds / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  if (hours > 0) return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
+  if (minutes > 0) return seconds > 0 ? `${minutes}m ${seconds}s` : `${minutes}m`;
+  return `${seconds}s`;
 }
 
 export function formatBytes(bytes: number): string {
@@ -62,6 +86,10 @@ export function formatRelativeTime(timestamp: number, now: number): string {
   const unit = RELATIVE_TIME_UNITS.find(([, size]) => Math.abs(seconds) >= size);
   if (!unit) return "just now";
   return relativeTimeFormat.format(Math.trunc(seconds / unit[1]), unit[0]);
+}
+
+export function formatFullDateTime(timestamp: number): string {
+  return fullDateTimeFormat.format(timestamp);
 }
 
 type PluralForms = { one: string; other: string };

@@ -311,6 +311,16 @@ const availableModelListsAtom = atom((get): ModelLists => {
   };
 });
 
+export const modelNamesAtom = atom(
+  (get) =>
+    new Map(
+      get(availableModelListsAtom).models.map((model) => [
+        model.id,
+        model.providerId === "agent-one" ? model.provider : model.name,
+      ]),
+    ),
+);
+
 const providerAvailableChatModelsAtom = atom((get) => {
   const availableChatModels = get(availableModelListsAtom).chatModels;
   const providerIsAvailable = get(providerIsAvailableAtom);
