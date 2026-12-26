@@ -3,6 +3,8 @@ name: PR Tests
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -10,6 +12,7 @@ permissions:
 jobs:
   typecheck:
     name: Typecheck
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -39,6 +42,7 @@ jobs:
 
   lint:
     name: Lint
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -68,6 +72,7 @@ jobs:
 
   format:
     name: Format
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -95,10 +100,12 @@ jobs:
       - name: Format
         run: bun run fmt:check
 
-  rust-clippy:
-    name: Rust Clippy
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
+  rust-changes:
+    name: Rust Changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.changes.outputs.run }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -107,32 +114,53 @@ jobs:
 
       - name: Check for Tauri changes
         id: changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          BASE_SHA="${{ github.event.pull_request.base.sha }}"
-          HEAD_SHA="${{ github.event.pull_request.head.sha }}"
-          if git diff --name-only "$BASE_SHA" "$HEAD_SHA" | grep -q '^src-tauri/'; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
+          if git diff --quiet "$BASE_SHA...$HEAD_SHA" -- src-tauri/ .github/workflows/pr-tests.yml; then
             echo "run=false" >> "$GITHUB_OUTPUT"
-            echo "Skipping: no changes in src-tauri/"
+            echo "Skipping: no Rust changes"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
           fi
 
+  rust-clippy:
+    name: Rust Clippy (${{ matrix.name }})
+    needs: rust-changes
+    if: needs.rust-changes.outputs.run == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux
+            platform: ubuntu-24.04
+          - name: macOS
+            platform: macos-latest
+          - name: Windows
+            platform: windows-latest
+    runs-on: ${{ matrix.platform }}
+    timeout-minutes: 30
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
       - name: Refresh APT package index
-        if: steps.changes.outputs.run == 'true'
+        if: runner.os == 'Linux'
         run: |
           sudo rm -rf /var/lib/apt/lists/*
           sudo apt-get update
 
       - name: Cache and install Tauri system dependencies
+        if: runner.os == 'Linux'
         uses: awalsh128/cache-apt-pkgs-action@e2386ded6683564b40299d8b8e2ecd74275cd899 # v2.1.0
         continue-on-error: true
         with:
           packages: libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev patchelf
           version: 1.2
-        if: steps.changes.outputs.run == 'true'
 
       - name: Verify or repair Tauri system dependencies
-        if: steps.changes.outputs.run == 'true'
+        if: runner.os == 'Linux'
         run: |
           if pkg-config --exists gdk-3.0 webkit2gtk-4.1; then
             exit 0
@@ -163,14 +191,13 @@ jobs:
         with:
           toolchain: stable
           components: clippy
-        if: steps.changes.outputs.run == 'true'
 
       - name: Cache Rust dependencies
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: "src-tauri -> target"
-        if: steps.changes.outputs.run == 'true'
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Run Clippy
-        run: cd src-tauri && cargo clippy
-        if: steps.changes.outputs.run == 'true'
+        working-directory: src-tauri
+        run: cargo clippy --locked -- -D warnings
