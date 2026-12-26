@@ -133,6 +133,7 @@ git commit -s -m "chore: bump version (1.4.0-1)" --trailer "Release: prerelease"
 - `bunx actions-up` to update actions in workflows (test manually in a PR)
 - `bunx --bun shadcn@latest diff` to check for updates to UI components
 
-## PR Tests
+## CI
 
-- Rust checks will only run if `src-tauri/` has changed.
+- Rust checks will only run if `src-tauri/` or `.github/workflows/ci.yml` has changed. They run on PRs and on pushes to `main`.
+- The other checks only run on PRs.

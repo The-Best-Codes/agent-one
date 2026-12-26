@@ -1,4 +1,4 @@
-name: PR Tests
+name: CI
 
 on:
   pull_request:
@@ -118,7 +118,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          if git diff --quiet "$BASE_SHA...$HEAD_SHA" -- src-tauri/ .github/workflows/pr-tests.yml; then
+          if git diff --quiet "$BASE_SHA...$HEAD_SHA" -- src-tauri/ .github/workflows/ci.yml; then
             echo "run=false" >> "$GITHUB_OUTPUT"
             echo "Skipping: no Rust changes"
           else
