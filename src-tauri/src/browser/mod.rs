@@ -395,6 +395,10 @@ fn new_window_handler<R: Runtime>(
         if !is_allowed_url(&app, &url) {
             return NewWindowResponse::Deny;
         }
+        #[cfg(windows)]
+        if adblock::should_block_popup(&url, &features) {
+            return NewWindowResponse::Deny;
+        }
         // Pages open a blank window to load something into it later, so they need the real window.
         if features.size().is_some() || url.scheme() == "about" {
             return open_popup(&app, &tab_id, &url, features);

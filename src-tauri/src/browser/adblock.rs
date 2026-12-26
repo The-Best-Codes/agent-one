@@ -4,6 +4,8 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, RwLock};
 use std::time::{Duration, SystemTime};
+#[cfg(windows)]
+use tauri::webview::NewWindowFeatures;
 use tauri::{AppHandle, Manager, Runtime, Url, Webview};
 use tauri_plugin_log::log;
 use tokio::sync::Mutex as AsyncMutex;
@@ -355,6 +357,12 @@ pub fn should_block(url: &str, source_url: &str, request_type: &str) -> bool {
     };
     adblock::request::Request::new(url, source_url, request_type, "GET")
         .is_ok_and(|request| engine.check_network_request(&request).should_block())
+}
+
+#[cfg(windows)]
+pub fn should_block_popup(url: &Url, features: &NewWindowFeatures) -> bool {
+    platform::opener_url(features)
+        .is_some_and(|source_url| should_block(url.as_str(), &source_url, "popup"))
 }
 
 #[tauri::command]
@@ -810,7 +818,7 @@ mod platform {
 mod platform {
     use std::cell::RefCell;
     use std::rc::Rc;
-    use tauri::webview::PlatformWebview;
+    use tauri::webview::{NewWindowFeatures, PlatformWebview};
     use webview2_com::Microsoft::Web::WebView2::Win32::{
         COREWEBVIEW2_WEB_RESOURCE_CONTEXT, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL,
         COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FETCH,
@@ -847,6 +855,10 @@ mod platform {
         let mut value = PWSTR::null();
         read(&mut value).ok()?;
         Some(take_pwstr(value))
+    }
+
+    pub fn opener_url(features: &NewWindowFeatures) -> Option<String> {
+        read_string(|value| unsafe { features.opener().webview.Source(value) })
     }
 
     pub fn attach(platform: &PlatformWebview) {
