@@ -61,11 +61,15 @@ function getStatusText(
   return "Preparing subagent";
 }
 
-function getErrorText(part: ToolUIPart, output: SubAgentOutput | undefined) {
+function getErrorText(
+  part: ToolUIPart,
+  output: SubAgentOutput | undefined,
+  liveState: SubAgentLiveState | null,
+) {
   if (part.state === "output-error") {
     return part.errorText === TOOL_CANCELLED_BY_USER_SYMBOL ? undefined : part.errorText;
   }
-  return output?.kind === "complete" ? output.error : undefined;
+  return output?.kind === "complete" ? output.error : liveState?.error;
 }
 
 function finishMessage(message: UIMessage, errorText: string): UIMessage {
@@ -89,7 +93,7 @@ export function getSubagentMessage(part: ToolUIPart, liveState: SubAgentLiveStat
   const message = liveState?.message ?? output?.message;
   const hasEnded = !liveState || liveState.status === "completed";
   return message && hasEnded
-    ? finishMessage(message, getErrorText(part, output) ?? TOOL_CANCELLED_BY_USER_SYMBOL)
+    ? finishMessage(message, getErrorText(part, output, liveState) ?? TOOL_CANCELLED_BY_USER_SYMBOL)
     : message;
 }
 
@@ -108,7 +112,7 @@ export function useSubagentRun(part: ToolUIPart) {
 
   const input = part.input as SubAgentInput | undefined;
   const output = part.output as SubAgentOutput | undefined;
-  const errorText = getErrorText(part, output);
+  const errorText = getErrorText(part, output, liveState);
   const isChatBusy = chatStatus === "streaming" || chatStatus === "submitted";
   const isActive = liveState !== null && liveState.status !== "completed";
   const statusText = getStatusText(part, output, liveState, errorText);

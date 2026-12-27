@@ -79,6 +79,7 @@ export interface SubAgentLiveState {
   stopRequested?: boolean;
   message: UIMessage | null;
   pendingApprovalIds: string[];
+  error?: string;
 }
 
 type NestedStreamingOutput = {
@@ -706,17 +707,17 @@ export const createSubAgentTool = (context: SubAgentExecutionContext) => {
           subAgentStopMap.delete(toolCallId);
           subAgentWakeMap.delete(toolCallId);
           const message = getSubAgentLiveState(toolCallId)?.message;
-          patchLiveState(toolCallId, {
-            status: "completed",
-            message: result?.output?.message ?? message ?? null,
-            pendingApprovalIds: [],
-          });
-
           const output: SubAgentOutput = result?.output ?? {
             kind: "complete",
             message: message ?? { id: generateId(), role: "assistant", parts: [] },
             error: result?.error === undefined ? undefined : getErrorMessage(result.error),
           };
+          patchLiveState(toolCallId, {
+            status: "completed",
+            message: result?.output?.message ?? message ?? null,
+            pendingApprovalIds: [],
+            error: output.kind === "complete" ? output.error : undefined,
+          });
           finishBackgroundTask(toolCallId, {
             output,
             text: getModelOutputText(output),
