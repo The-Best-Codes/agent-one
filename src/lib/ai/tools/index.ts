@@ -1,3 +1,4 @@
+export { createBackgroundTasksTool } from "./backgroundTasks";
 export { createCreateFileTool } from "./createFile";
 export { createDateTimeTool } from "./dateTime";
 export { createDeleteFileTool } from "./deleteFile";

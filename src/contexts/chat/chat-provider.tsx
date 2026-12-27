@@ -11,6 +11,11 @@ import { type ChatMetadata } from "@/contexts/persistence/persistence-provider";
 import { useChat } from "@/hooks/ai/use-chat";
 import { useModelCatalog } from "@/hooks/ai/use-model-catalog";
 import { type ModelConfig, type ModelData } from "@/hooks/ai/use-model-catalog";
+import {
+  backgroundTasksAtom,
+  getChatBackgroundTasks,
+  stopBackgroundTasks,
+} from "@/lib/ai/background-tasks";
 import { chatIdsAtom, chatStatusIndicatorsAtom } from "@/lib/jotai/atoms";
 import { getLogger } from "@/lib/logger";
 import { projectsAtom, projectsLoadedAtom } from "@/lib/projects";
@@ -67,6 +72,7 @@ export const MultiChatProvider = ({ children }: { children: ReactNode }) => {
   const chatIds = useAtomValueRawSync(chatIdsAtom);
   const projects = useAtomValue(projectsAtom);
   const projectsLoaded = useAtomValue(projectsLoadedAtom);
+  const backgroundTasks = useAtomValue(backgroundTasksAtom);
   const setChatStatusIndicators = useSetAtom(chatStatusIndicatorsAtom);
   const { getModelById, getChatModelById, isModelCatalogLoading } = useModelCatalog();
 
@@ -321,6 +327,9 @@ export const MultiChatProvider = ({ children }: { children: ReactNode }) => {
     for (const id of pendingProgrammaticMessagesRef.current.keys()) {
       newActiveIds.add(id);
     }
+    for (const { chatId } of backgroundTasks.values()) {
+      if (loadedMessagesRef.current.has(chatId)) newActiveIds.add(chatId);
+    }
 
     chatInstancesRef.current.forEach((instance, id) => {
       const isBusy =
@@ -344,7 +353,7 @@ export const MultiChatProvider = ({ children }: { children: ReactNode }) => {
       });
       return newActiveIds;
     });
-  }, [currentChatId, lastStatusChange, evictInactiveMessages]);
+  }, [currentChatId, lastStatusChange, evictInactiveMessages, backgroundTasks]);
 
   const defaultChat = useChat(
     defaultModelForNewChats?.getLanguageModel() ?? null,
@@ -565,6 +574,10 @@ export const MultiChatProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     if (!isMetadataLoaded) return;
 
+    for (const { chatId } of backgroundTasks.values()) {
+      if (!chatIds.includes(chatId)) stopBackgroundTasks(getChatBackgroundTasks(chatId));
+    }
+
     chatInstancesRef.current.forEach((instance, id) => {
       if (!chatIds.includes(id)) {
         const { status, stop } = instance;
@@ -579,7 +592,7 @@ export const MultiChatProvider = ({ children }: { children: ReactNode }) => {
       logger.verbose(`Invalid chat ID detected: ${currentChatId}. Redirecting to /chat`);
       void navigate("/chat", { replace: true });
     }
-  }, [currentChatId, chatIds, navigate, isMetadataLoaded]);
+  }, [currentChatId, chatIds, navigate, isMetadataLoaded, backgroundTasks]);
 
   const functionsValue = useMemo(
     () => ({

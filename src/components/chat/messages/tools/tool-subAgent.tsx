@@ -2,6 +2,7 @@ import { IconCircleCheck, IconCircleX, IconHierarchy3, IconX } from "@tabler/ico
 import type { ToolUIPart } from "ai";
 import { useState } from "react";
 
+import { RunControls } from "@/components/chat/messages/parts/run-controls";
 import { SubagentModel } from "@/components/chat/messages/parts/subagent-model";
 import { SubagentTranscript } from "@/components/chat/messages/parts/subagent-transcript";
 import { Button } from "@/components/ui/button";
@@ -25,8 +26,16 @@ export const MessagePartToolSubAgent = ({ part }: SubAgentToolPartProps) => {
   const callId = part.toolCallId;
   const chatId = useSidePanelChatId();
   const approvalHandler = useChatApprovalHandler();
-  const { task, modelId, message, pendingApprovalIds, isRunning, statusText, handleApproval } =
-    useSubagentRun(part);
+  const {
+    task,
+    modelId,
+    message,
+    pendingApprovalIds,
+    isRunning,
+    statusText,
+    controls,
+    handleApproval,
+  } = useSubagentRun(part);
   const [isErrorAccordionOpen, setIsErrorAccordionOpen] = useState<boolean | undefined>();
 
   const truncatedTask = truncateText(task, 96, "...");
@@ -100,15 +109,18 @@ export const MessagePartToolSubAgent = ({ part }: SubAgentToolPartProps) => {
       }
       return (
         <div className="flex w-full max-w-3xl flex-col gap-2">
-          <ToolSidePanelButton
-            icon={IconHierarchy3}
-            isRunning={isRunning}
-            title="Open transcript in side panel"
-            disabled={!chatId}
-            onClick={() => chatId && openSubagentTab(chatId, callId, truncatedTask)}
-          >
-            {statusText}: <code className="text-xs">{truncatedTask}</code>
-          </ToolSidePanelButton>
+          <div className="flex w-full items-center gap-1">
+            <ToolSidePanelButton
+              icon={IconHierarchy3}
+              isRunning={isRunning}
+              title="Open transcript in side panel"
+              disabled={!chatId}
+              onClick={() => chatId && openSubagentTab(chatId, callId, truncatedTask)}
+            >
+              {statusText}: <code className="text-xs">{truncatedTask}</code>
+            </ToolSidePanelButton>
+            {controls && <RunControls {...controls} />}
+          </div>
           {message && pendingApprovalParts.length > 0 && (
             <ChatApprovalHandlerContext.Provider value={handleApproval}>
               <SubagentTranscript

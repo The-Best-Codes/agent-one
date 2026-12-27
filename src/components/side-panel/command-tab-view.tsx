@@ -3,7 +3,7 @@ import type { Terminal } from "@termysh/web";
 import type { ToolUIPart, UIMessage } from "ai";
 import { useEffect, useRef } from "react";
 
-import { CommandControls } from "@/components/chat/messages/parts/command-controls";
+import { RunControls } from "@/components/chat/messages/parts/run-controls";
 import {
   Empty,
   EmptyDescription,
@@ -84,7 +84,7 @@ function CommandTerminal({
 }
 
 function CommandTabContent({ part }: { part: ToolUIPart }) {
-  const { command, actionLabel, terminalOutput, liveState, isRunning, statusText, errorText } =
+  const { command, actionLabel, terminalOutput, controls, isRunning, statusText, errorText } =
     useCommandRun(part);
 
   return (
@@ -97,9 +97,7 @@ function CommandTabContent({ part }: { part: ToolUIPart }) {
           </span>
         )}
         <span className="text-muted-foreground shrink-0">{statusText}</span>
-        <div className="ml-auto">
-          <CommandControls liveState={liveState} />
-        </div>
+        <div className="ml-auto">{controls && <RunControls {...controls} />}</div>
       </div>
       <CommandTerminal key={command} command={command} {...terminalOutput} />
       {errorText && (

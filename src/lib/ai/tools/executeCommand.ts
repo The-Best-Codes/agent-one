@@ -2,6 +2,12 @@ import { homeDir } from "@tauri-apps/api/path";
 import { tool } from "ai";
 import { z } from "zod";
 
+import {
+  type BackgroundRunInfo,
+  finishBackgroundTask,
+  getBackgroundModelOutput,
+  startBackgroundTask,
+} from "@/lib/ai/background-tasks";
 import { createAbortError, raceWithAbort } from "@/lib/ai/tools/utils/abort";
 import { assertProjectFolderExists } from "@/lib/ai/tools/utils/path";
 import { getLogger } from "@/lib/logger";
@@ -19,9 +25,10 @@ export interface ExecuteCommandOutput {
   skipped?: boolean;
   stopped?: boolean;
   error?: string;
+  background?: BackgroundRunInfo;
 }
 
-export type ExecuteCommandLiveStatus = "running" | "skipped-running" | "stopping" | "completed";
+export type ExecuteCommandLiveStatus = "running" | "stopping" | "completed";
 
 export interface ExecuteCommandLiveState {
   toolCallId: string;
@@ -35,7 +42,8 @@ export interface ExecuteCommandLiveState {
   exitCode: number | null;
   signal: number | null;
   timedOut: boolean;
-  skipRequested: boolean;
+  isBackground: boolean;
+  canMoveToBackground: boolean;
   stopRequested: boolean;
 }
 
@@ -68,7 +76,7 @@ const pruneLiveState = (toolCallId: string) => {
   const state = getLiveState(toolCallId);
   if (
     state?.status === "completed" &&
-    !state.skipRequested &&
+    !state.isBackground &&
     !state.stopRequested &&
     !executeCommandListenersMap.has(toolCallId)
   ) {
@@ -94,17 +102,12 @@ export const subscribeExecuteCommandLiveState = (toolCallId: string, listener: (
   };
 };
 
-export const skipExecuteCommand = (toolCallId: string) => {
-  updateLiveState(toolCallId, (state) => {
-    if (state.status !== "running") {
-      return state;
-    }
-    return {
-      ...state,
-      status: "skipped-running",
-      skipRequested: true,
-    };
-  });
+export const moveCommandToBackground = (toolCallId: string) => {
+  updateLiveState(toolCallId, (state) =>
+    state.status === "running" && state.canMoveToBackground
+      ? { ...state, isBackground: true, canMoveToBackground: false }
+      : state,
+  );
   executeCommandWakeMap.get(toolCallId)?.();
 };
 
@@ -127,29 +130,66 @@ export const stopExecuteCommand = (toolCallId: string) => {
   executeCommandWakeMap.get(toolCallId)?.();
 };
 
-export const createExecuteCommandTool = (config: ExecuteCommandToolConfig, cwd?: string) =>
-  tool({
+const getResultText = (output: ExecuteCommandOutput) =>
+  JSON.stringify({ ...output, background: undefined });
+
+export const createExecuteCommandTool = (
+  config: ExecuteCommandToolConfig,
+  cwd?: string,
+  backgroundChatId?: string,
+) => {
+  const canRunInBackground = backgroundChatId !== undefined;
+
+  const inputSchema = z.object({
+    actionLabel: z
+      .string()
+      .describe(
+        'A few words telling the user what this command does, starting with a verb, e.g. "Install project dependencies". Shown to the user in place of the command.',
+      ),
+    command: z.string().describe("The command to execute (passed to the system shell)"),
+    timeoutMs: z
+      .number()
+      .optional()
+      .describe(
+        `Optional timeout in milliseconds. Defaults to ${config.defaultTimeoutMs}${canRunInBackground ? ", or no timeout for background commands" : ""}.`,
+      ),
+    runInBackground: z
+      .boolean()
+      .optional()
+      .describe(
+        "Run the command in the background and continue right away. Use this for commands that keep running, like dev servers and watchers, or slow ones you don't need to wait for. Don't add & to the command.",
+      ),
+    notifyWhenDone: z
+      .boolean()
+      .optional()
+      .describe(
+        "Whether you get an automatic message with the output when a background command finishes, so you can follow up. Defaults to true.",
+      ),
+  });
+
+  return tool({
     description:
       "Execute a terminal command and return its output. Works on Windows, macOS, and Linux. Use this for running shell commands, scripts, build tools, git operations, and any other command-line tasks.",
-    inputSchema: z.object({
-      actionLabel: z
-        .string()
-        .describe(
-          'A few words telling the user what this command does, starting with a verb, e.g. "Install project dependencies". Shown to the user in place of the command.',
-        ),
-      command: z.string().describe("The command to execute (passed to the system shell)"),
-      timeoutMs: z
-        .number()
-        .optional()
-        .default(config.defaultTimeoutMs)
-        .describe("Optional timeout in milliseconds"),
-    }),
+    inputSchema: canRunInBackground
+      ? inputSchema
+      : (inputSchema.omit({
+          runInBackground: true,
+          notifyWhenDone: true,
+        }) as unknown as typeof inputSchema),
+    toModelOutput: ({ output, toolCallId }) => {
+      const text = getBackgroundModelOutput(output, toolCallId);
+      return text === undefined
+        ? { type: "json", value: JSON.parse(getResultText(output as ExecuteCommandOutput)) }
+        : { type: "text", value: text };
+    },
     execute: async function* (input, { abortSignal, toolCallId }) {
       logger.verbose("Executing executeCommand tool with input:", input);
 
       abortSignal?.throwIfAborted();
 
-      const timeoutMs = input.timeoutMs ?? config.defaultTimeoutMs;
+      const startInBackground = canRunInBackground && input.runInBackground === true;
+      const timeoutMs =
+        input.timeoutMs ?? (startInBackground ? undefined : config.defaultTimeoutMs);
       await raceWithAbort(assertProjectFolderExists(cwd), abortSignal);
       const workingDir = cwd ?? (await raceWithAbort(homeDir(), abortSignal));
 
@@ -166,7 +206,8 @@ export const createExecuteCommandTool = (config: ExecuteCommandToolConfig, cwd?:
         exitCode: null,
         signal: null,
         timedOut: false,
-        skipRequested: false,
+        isBackground: startInBackground,
+        canMoveToBackground: canRunInBackground && !startInBackground,
         stopRequested: false,
       });
       emitLiveState(toolCallId);
@@ -216,7 +257,8 @@ export const createExecuteCommandTool = (config: ExecuteCommandToolConfig, cwd?:
             terminalText: (state.terminalText + newText).slice(-2 * config.maxScrollbackChars),
             terminalLength: state.terminalLength + newText.length,
           }));
-          push({ type: "stdout" });
+          hasNewOutput = true;
+          wake();
         }
       };
 
@@ -233,38 +275,22 @@ export const createExecuteCommandTool = (config: ExecuteCommandToolConfig, cwd?:
         }
       };
 
-      type QueueItem = { type: "stdout" } | { type: "done" };
-
-      const queue: QueueItem[] = [];
+      let hasNewOutput = false;
       let resolveWait: (() => void) | null = null;
 
-      const push = (item: QueueItem) => {
-        queue.push(item);
+      const wake = () => {
         resolveWait?.();
         resolveWait = null;
       };
 
       const controller = new AbortController();
-
-      const combinedSignal = (() => {
-        if (!abortSignal) return controller.signal;
-        if (abortSignal.aborted) {
-          controller.abort();
-          return controller.signal;
-        }
-        const onAbort = () => controller.abort();
-        abortSignal.addEventListener("abort", onAbort, { once: true });
-        controller.signal.addEventListener(
-          "abort",
-          () => abortSignal.removeEventListener("abort", onAbort),
-          { once: true },
-        );
-        return controller.signal;
-      })();
+      const onAbort = () => controller.abort();
+      if (abortSignal?.aborted) onAbort();
+      abortSignal?.addEventListener("abort", onAbort, { once: true });
 
       const { handle, result } = spawnCommand(input.command, {
         cwd: workingDir,
-        signal: combinedSignal,
+        signal: controller.signal,
         windowsShell: "powershell",
         onStdout: (data) => {
           queueUpdate("stdout", data);
@@ -276,7 +302,7 @@ export const createExecuteCommandTool = (config: ExecuteCommandToolConfig, cwd?:
 
       executeCommandKillMap.set(toolCallId, () => handle.kill());
 
-      const timeoutId = setTimeout(() => {
+      const onTimeout = () => {
         timedOut = true;
         updateLiveState(toolCallId, (state) => ({
           ...state,
@@ -284,7 +310,18 @@ export const createExecuteCommandTool = (config: ExecuteCommandToolConfig, cwd?:
           status: state.status === "completed" ? state.status : "stopping",
         }));
         void handle.kill();
-      }, timeoutMs);
+      };
+      const timeoutId = timeoutMs === undefined ? undefined : setTimeout(onTimeout, timeoutMs);
+
+      const getOutput = (): ExecuteCommandOutput => ({
+        stdout,
+        stderr,
+        exitCode,
+        signal,
+        timedOut,
+        ...(getLiveState(toolCallId)?.stopRequested && { stopped: true }),
+        ...(error && { error }),
+      });
 
       result
         .then((r) => {
@@ -307,103 +344,84 @@ export const createExecuteCommandTool = (config: ExecuteCommandToolConfig, cwd?:
             signal,
             timedOut,
           }));
+          const output = getOutput();
+          finishBackgroundTask(toolCallId, {
+            output,
+            text: getResultText(output),
+            wasStopped: output.stopped === true,
+          });
           pruneLiveState(toolCallId);
           clearTimeout(timeoutId);
+          abortSignal?.removeEventListener("abort", onAbort);
           executeCommandKillMap.delete(toolCallId);
           executeCommandWakeMap.delete(toolCallId);
-          push({ type: "done" });
+          wake();
         });
 
-      const waitForNext = () =>
-        new Promise<void>((resolve) => {
-          resolveWait = resolve;
-        });
+      executeCommandWakeMap.set(toolCallId, wake);
 
-      executeCommandWakeMap.set(toolCallId, () => {
-        resolveWait?.();
-        resolveWait = null;
-      });
-
-      try {
-        while (!done || queue.length > 0) {
-          if (combinedSignal.aborted) {
-            throw createAbortError();
-          }
-
-          const liveState = getLiveState(toolCallId);
-          if (liveState?.stopRequested || liveState?.skipRequested) {
-            break;
-          }
-
-          if (queue.length === 0) {
-            await raceWithAbort(waitForNext(), abortSignal);
-          }
-
-          while (queue.length > 0) {
-            if (combinedSignal.aborted) {
-              throw createAbortError();
-            }
-
-            const currentLiveState = getLiveState(toolCallId);
-            if (currentLiveState?.stopRequested || currentLiveState?.skipRequested) {
-              break;
-            }
-
-            const item = queue.shift()!;
-            if (item.type === "done") {
-              done = true;
-              continue;
-            }
-
-            yield {
-              stdout,
-              stderr,
-              exitCode: null,
-              signal: null,
-              timedOut: false,
-            } as ExecuteCommandOutput;
-          }
-
-          const updatedLiveState = getLiveState(toolCallId);
-          if (updatedLiveState?.stopRequested || updatedLiveState?.skipRequested) {
-            break;
-          }
+      while (!done) {
+        if (controller.signal.aborted) {
+          throw createAbortError();
         }
 
-        const finalLiveState = getLiveState(toolCallId);
-        if (finalLiveState?.stopRequested || finalLiveState?.skipRequested) {
-          yield {
-            stdout,
-            stderr,
-            exitCode: null,
-            signal: null,
-            timedOut,
-            skipped: finalLiveState.skipRequested,
-            stopped: finalLiveState.stopRequested,
-          } as ExecuteCommandOutput;
+        const liveState = getLiveState(toolCallId);
+        if (liveState?.stopRequested) {
+          yield getOutput();
           return;
         }
 
-        await result.catch(() => {});
-
-        logger.verbose("Command executed:", {
-          exitCode,
-          stdoutLen: stdout.length,
-          stderrLen: stderr.length,
-        });
-
-        yield {
-          stdout,
-          stderr,
-          exitCode,
-          signal,
-          timedOut,
-          ...(error && { error }),
-        } as ExecuteCommandOutput;
-      } finally {
-        if (flushTimeoutId) {
-          clearTimeout(flushTimeoutId);
+        if (liveState?.isBackground && backgroundChatId) {
+          const movedByUser = !startInBackground;
+          const willNotify = movedByUser || input.notifyWhenDone !== false;
+          abortSignal?.removeEventListener("abort", onAbort);
+          if (movedByUser) clearTimeout(timeoutId);
+          startBackgroundTask({
+            chatId: backgroundChatId,
+            id: toolCallId,
+            kind: "command",
+            title: input.actionLabel?.trim() || input.command,
+            startedAt,
+            willNotify,
+            read: () => getResultText(getOutput()),
+            stop: () => stopExecuteCommand(toolCallId),
+            onRemove: () => {
+              updateLiveState(toolCallId, (state) => ({ ...state, isBackground: false }));
+              pruneLiveState(toolCallId);
+            },
+          });
+          yield {
+            ...getOutput(),
+            background: { willNotify, ...(movedByUser && { movedByUser }) },
+          };
+          return;
         }
+
+        if (hasNewOutput) {
+          hasNewOutput = false;
+          yield getOutput();
+          continue;
+        }
+
+        await raceWithAbort(
+          new Promise<void>((resolve) => {
+            resolveWait = resolve;
+          }),
+          abortSignal,
+        );
       }
+
+      if (controller.signal.aborted) {
+        throw createAbortError();
+      }
+
+      logger.verbose("Command executed:", {
+        exitCode,
+        stdoutLen: stdout.length,
+        stderrLen: stderr.length,
+      });
+
+      yield getOutput();
     },
   });
+};

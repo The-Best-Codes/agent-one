@@ -4,7 +4,9 @@ import { useCallback, useSyncExternalStore } from "react";
 import { type ChatApprovalHandler, useChatStatus } from "@/contexts/chat/chat-hooks";
 import {
   getSubAgentLiveState,
+  moveSubAgentToBackground,
   respondToSubAgentApproval,
+  stopSubAgent,
   subscribeSubAgentLiveState,
   type SubAgentInput,
   type SubAgentLiveState,
@@ -15,6 +17,7 @@ import { selectPlural } from "@/lib/intl";
 
 function getStatusText(
   part: ToolUIPart,
+  output: SubAgentOutput | undefined,
   liveState: SubAgentLiveState | null,
   errorText: string | undefined,
 ) {
@@ -32,6 +35,16 @@ function getStatusText(
   }
   if (part.state === "approval-responded" && part.approval?.approved === false) {
     return "Subagent denied";
+  }
+  if (liveState?.isBackground && liveState.status === "running") {
+    return "Subagent running in background";
+  }
+  if (output?.kind === "background" && !liveState) return "Subagent interrupted";
+  if (
+    (output?.kind === "complete" && output.stopped) ||
+    (liveState?.stopRequested && liveState.status === "completed")
+  ) {
+    return "Subagent stopped";
   }
   if (part.state === "output-available" && !part.preliminary) {
     return errorText ? "Subagent error" : "Subagent finished";
@@ -95,6 +108,7 @@ export function useSubagentRun(part: ToolUIPart) {
   const output = part.output as SubAgentOutput | undefined;
   const errorText = getErrorText(part, output);
   const isChatBusy = chatStatus === "streaming" || chatStatus === "submitted";
+  const isActive = liveState !== null && liveState.status !== "completed";
   const isPreliminary = part.state === "output-available" && part.preliminary === true;
 
   return {
@@ -102,8 +116,21 @@ export function useSubagentRun(part: ToolUIPart) {
     modelId: input?.model,
     message: getSubagentMessage(part, liveState),
     pendingApprovalIds: liveState?.pendingApprovalIds ?? [],
-    isRunning: isChatBusy && (isPreliminary || liveState?.status === "running"),
-    statusText: getStatusText(part, liveState, errorText),
+    isRunning:
+      (isChatBusy && (isPreliminary || liveState?.status === "running")) ||
+      (liveState?.isBackground === true && liveState.status === "running"),
+    statusText: getStatusText(part, output, liveState, errorText),
+    controls: isActive
+      ? {
+          kind: "subagent" as const,
+          startedAt: liveState.startedAt,
+          onStop: () => stopSubAgent(callId),
+          onMoveToBackground:
+            liveState.isBackground || liveState.stopRequested
+              ? undefined
+              : () => moveSubAgentToBackground(callId),
+        }
+      : undefined,
     errorText,
     handleApproval,
   };

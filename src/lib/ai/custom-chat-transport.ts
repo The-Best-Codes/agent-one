@@ -30,6 +30,12 @@ import {
   type ToolSearchMode,
 } from "@/hooks/ai/use-model-catalog";
 import {
+  addLateUsage,
+  createChatSteering,
+  markSentBackgroundResults,
+  stopOrphanedBackgroundTasks,
+} from "@/lib/ai/background-tasks";
+import {
   addMessageTokenUsage,
   addModelTokenUsage,
   createEmptyMessageTokenUsage,
@@ -219,6 +225,8 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
       messageId: string | undefined;
     } & ChatRequestOptions,
   ): Promise<ReadableStream<UIMessageChunk>> {
+    stopOrphanedBackgroundTasks(options.chatId, options.messages);
+
     const startedAt = performance.now();
     const baseModel = this.model;
     const modelId = this.modelId;
@@ -269,7 +277,12 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
       continuedMessage?.role === "assistant" ? continuedMetadata?.durationMs : 0;
     let additionalUsage = continuedMetadata?.additionalUsage ?? [];
     let hasUnsentUsage = false;
+    let isTurnOver = false;
     const onUsage = (usedModelId: string | undefined, usage: LanguageModelUsage) => {
+      if (isTurnOver || options.abortSignal?.aborted) {
+        addLateUsage(options.chatId, usedModelId, usage);
+        return;
+      }
       additionalUsage = addModelTokenUsage(additionalUsage, usedModelId, usage);
       hasUnsentUsage = true;
     };
@@ -322,7 +335,7 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
           toolBehavior,
           toolSearch,
           disabledExtensions,
-          chatContext,
+          chatContext: { ...chatContext, isSubAgent: true },
           analyzeFile,
         }),
       createToolApproval:
@@ -332,7 +345,7 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
       onUsage,
     };
     const { compaction: existingCompaction, messages: uncompactedMessages } =
-      getMessagesAfterCompaction(options.messages);
+      getMessagesAfterCompaction(markSentBackgroundResults(options.messages));
     const { tools, getActiveTools, resetLoadedTools } = prepareToolCatalog(
       toolBehavior === "disable"
         ? {}
@@ -499,7 +512,14 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
       stopWhen: stopWhenCondition,
       toolCallConcurrency: getToolCallConcurrency(modelConfig),
       instructions,
-      prepareStep: async ({ steps, stepNumber, messages: stepMessages, responseMessages }) => {
+      experimental_steering: createChatSteering(options.chatId),
+      prepareStep: async ({
+        steps,
+        stepNumber,
+        messages: stepMessages,
+        responseMessages,
+        experimental_steeringMessages: steeringMessages = [],
+      }) => {
         const lastStep = steps.at(-1);
         const usageTokens = lastStep ? getUsageContextTokens(lastStep.usage) : initialContextTokens;
         const contextTokens =
@@ -508,7 +528,8 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
             lastStep
               ? lastStep.toolResults.map((toolResult) => toolResult.output)
               : responseMessages,
-          );
+          ) +
+          (steeringMessages.length > 0 ? estimateTokens(steeringMessages) : 0);
 
         const needsCompaction = shouldCompact({
           contextTokens,
@@ -538,7 +559,9 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
         );
 
         const { compactionId, summary } = await compact(
-          stepMessages,
+          steeringMessages.length > 0
+            ? stepMessages.slice(0, -steeringMessages.length)
+            : stepMessages,
           (chunk) => chunkInjector.write(chunk),
           { fallbackOnError: true, trigger: "auto" },
         );
@@ -547,7 +570,10 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
         lastCompactionStepNumber = stepNumber;
         resetLoadedTools();
 
-        return { messages: withCompactionSummary(summary, []), activeTools: getActiveTools() };
+        return {
+          messages: [...withCompactionSummary(summary, []), ...steeringMessages],
+          activeTools: getActiveTools(),
+        };
       },
       onError: (error) => {
         logger.error("Error occurred in CustomChatTransport streamText:", error);
@@ -619,6 +645,9 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
                 ? { ...chunk, errorText: withProviderPrefix(chunk.errorText) }
                 : chunk,
             ),
+          flush: () => {
+            isTurnOver = true;
+          },
         }),
       )
       .pipeThrough(chunkInjector.transform);

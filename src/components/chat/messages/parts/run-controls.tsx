@@ -7,20 +7,23 @@ import {
   AdaptiveTooltipTrigger,
 } from "@/components/ui/adaptive-tooltip";
 import { Button } from "@/components/ui/button";
-import {
-  type ExecuteCommandLiveState,
-  skipExecuteCommand,
-  stopExecuteCommand,
-} from "@/lib/ai/tools/executeCommand";
 
 const SHOW_CONTROLS_DELAY_MS = 1000;
 
-export function CommandControls({ liveState }: { liveState: ExecuteCommandLiveState | undefined }) {
+export function RunControls({
+  kind,
+  startedAt,
+  onStop,
+  onMoveToBackground,
+}: {
+  kind: "command" | "subagent";
+  startedAt: number;
+  onStop: () => void;
+  onMoveToBackground?: () => void;
+}) {
   const [isLongRunning, setIsLongRunning] = useState(false);
-  const startedAt = liveState?.startedAt;
 
   useEffect(() => {
-    if (startedAt === undefined) return;
     const timeout = window.setTimeout(
       () => setIsLongRunning(true),
       Math.max(0, SHOW_CONTROLS_DELAY_MS - (Date.now() - startedAt)),
@@ -28,7 +31,7 @@ export function CommandControls({ liveState }: { liveState: ExecuteCommandLiveSt
     return () => window.clearTimeout(timeout);
   }, [startedAt]);
 
-  if (!liveState || liveState.status === "completed" || !isLongRunning) return null;
+  if (!isLongRunning) return null;
 
   return (
     <div className="flex shrink-0 items-center gap-0.5">
@@ -38,29 +41,29 @@ export function CommandControls({ liveState }: { liveState: ExecuteCommandLiveSt
             size="icon-xs"
             variant="destructive"
             className="size-5 shrink-0"
-            aria-label="Stop command"
-            onClick={() => stopExecuteCommand(liveState.toolCallId)}
+            aria-label={`Stop ${kind}`}
+            onClick={onStop}
           >
             <IconPlayerStop />
           </Button>
         </AdaptiveTooltipTrigger>
-        <AdaptiveTooltipContent side="top">Stop command</AdaptiveTooltipContent>
+        <AdaptiveTooltipContent side="top">Stop {kind}</AdaptiveTooltipContent>
       </AdaptiveTooltip>
-      {liveState.status === "running" && (
+      {onMoveToBackground && (
         <AdaptiveTooltip>
           <AdaptiveTooltipTrigger asChild>
             <Button
               size="icon-xs"
               variant="secondary"
               className="size-5 shrink-0"
-              aria-label="Skip command"
-              onClick={() => skipExecuteCommand(liveState.toolCallId)}
+              aria-label={`Run ${kind} in background`}
+              onClick={onMoveToBackground}
             >
               <IconPlayerSkipForward />
             </Button>
           </AdaptiveTooltipTrigger>
           <AdaptiveTooltipContent side="top">
-            Skip command (leave it running in the background)
+            Run in background (AgentOne continues without waiting)
           </AdaptiveTooltipContent>
         </AdaptiveTooltip>
       )}

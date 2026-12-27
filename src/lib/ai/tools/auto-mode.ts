@@ -9,6 +9,7 @@ import {
   wrapLanguageModel,
 } from "ai";
 
+import { getBackgroundNotice } from "@/lib/ai/background-tasks";
 import { isCompactionSummaryPart } from "@/lib/ai/compaction";
 import { getAgentOneRequestHeaders } from "@/lib/ai/providers/agent-one-headers";
 import { toolApproval } from "@/lib/ai/tools/approval";
@@ -98,7 +99,7 @@ function describeUserContent(content: ModelMessage["content"]): string {
     .map((part) => {
       switch (part.type) {
         case "text":
-          return isCompactionSummaryPart(part) ? "" : part.text;
+          return isCompactionSummaryPart(part) || getBackgroundNotice(part) ? "" : part.text;
         case "file":
           return `[attached file${"filename" in part && part.filename ? `: ${part.filename}` : ""}]`;
         case "image":

@@ -8,6 +8,7 @@ import { chatStorage } from "@/lib/storage/chat-storage";
 
 export interface ChatToolsContext {
   currentChatId?: string;
+  isSubAgent?: boolean;
   project?: Project;
   memory?: string[];
 }

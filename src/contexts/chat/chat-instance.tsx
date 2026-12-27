@@ -13,6 +13,11 @@ import { memo, useCallback, useEffect, useMemo, useRef } from "react";
 import { usePersistence } from "@/contexts/persistence/persistence-hooks";
 import { useChat } from "@/hooks/ai/use-chat";
 import { type ModelConfig, useModelCatalog } from "@/hooks/ai/use-model-catalog";
+import {
+  applyBackgroundResults,
+  backgroundTasksAtom,
+  removeBackgroundTasks,
+} from "@/lib/ai/background-tasks";
 import { isCompactionPart } from "@/lib/ai/compaction";
 import { getLastTextPart, truncateMessagePreview } from "@/lib/ai/message-preview";
 import {
@@ -93,6 +98,8 @@ export const ChatInstance = memo(
       usePersistence();
     const store = useStore();
     const chatIds = useAtomValueRawSync(chatIdsAtom);
+    const backgroundTasks = useAtomValue(backgroundTasksAtom);
+    const isResumingRef = useRef(false);
     const suppressAutoSubmitAfterAbortRef = useRef(false);
     const wasBusyRef = useRef(false);
     const mayHaveUnfinishedPartsRef = useRef(false);
@@ -126,7 +133,7 @@ export const ChatInstance = memo(
       id: chatId,
       messages: initialMessages,
     });
-    const { setMessages } = chat;
+    const { setMessages, resumeStream } = chat;
 
     useEffect(() => {
       const pendingApproval = chat.messages
@@ -284,6 +291,38 @@ export const ChatInstance = memo(
       store,
       titleGenerationSettings,
     ]);
+
+    useEffect(() => {
+      if (chat.status === "streaming" || chat.status === "submitted") {
+        isResumingRef.current = false;
+        return;
+      }
+      if (isResumingRef.current) return;
+
+      const finishedTasks = [...backgroundTasks.values()].filter(
+        (task) => task.chatId === chatId && task.result && task.notice !== "sending",
+      );
+      if (finishedTasks.length === 0) return;
+
+      const shouldFollowUp =
+        chat.status === "ready" && finishedTasks.some((task) => task.notice === "waiting");
+
+      if (shouldFollowUp) {
+        isResumingRef.current = true;
+        void resumeStream();
+        return;
+      }
+
+      setMessages((messages) => {
+        const updatedMessages = applyBackgroundResults(chatId, messages, finishedTasks);
+        if (store.get(chatIdsAtom).includes(chatId)) {
+          lastSavedMessagesRef.current = updatedMessages;
+          saveChat({ chatId, messages: updatedMessages });
+        }
+        return updatedMessages;
+      });
+      removeBackgroundTasks(finishedTasks.map((task) => task.id));
+    }, [backgroundTasks, chat.status, chatId, resumeStream, saveChat, setMessages, store]);
 
     useEffect(() => {
       onStatusChange(chatId, chat.status, !!chat.error);
