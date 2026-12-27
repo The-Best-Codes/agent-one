@@ -250,7 +250,7 @@ export function OverviewTabView({ chatId, tabs }: { chatId: string; tabs: SidePa
         {runningRuns.length > 0 && (
           <OverviewSection title="Running">
             {runningRuns.map((run) => (
-              <OverviewRunItem key={run.callId} chatId={chatId} run={run} />
+              <OverviewRunItem key={run.key} chatId={chatId} run={run} />
             ))}
           </OverviewSection>
         )}
@@ -263,7 +263,7 @@ export function OverviewTabView({ chatId, tabs }: { chatId: string; tabs: SidePa
               <AccordionContent className="pt-1 pb-0">
                 <ItemGroup aria-label="Finished">
                   {finishedRuns.map((run) => (
-                    <OverviewRunItem key={run.callId} chatId={chatId} run={run} />
+                    <OverviewRunItem key={run.key} chatId={chatId} run={run} />
                   ))}
                 </ItemGroup>
               </AccordionContent>

@@ -10,6 +10,7 @@ import {
 } from "@/lib/ai/background-tasks";
 
 export interface ChatRun {
+  key: string;
   callId: string;
   kind: BackgroundTaskKind;
   title: string;
@@ -27,7 +28,7 @@ function getChatRun(
   part: UIMessage["parts"][number],
   task: BackgroundTask | undefined,
   isChatBusy: boolean,
-): ChatRun | undefined {
+): Omit<ChatRun, "key"> | undefined {
   const kind = RUN_KINDS[part.type];
   if (!kind) return undefined;
 
@@ -65,9 +66,10 @@ export function useChatRuns(chatId: string): ChatRun[] {
 
   return useMemo(() => {
     return messages.flatMap((message) =>
-      message.parts.flatMap((part) => {
+      message.parts.flatMap((part, index) => {
         const task = "toolCallId" in part ? backgroundTasks.get(part.toolCallId) : undefined;
-        return getChatRun(part, task?.chatId === chatId ? task : undefined, isChatBusy) ?? [];
+        const run = getChatRun(part, task?.chatId === chatId ? task : undefined, isChatBusy);
+        return run ? { ...run, key: `${message.id}:${index}` } : [];
       }),
     );
   }, [messages, backgroundTasks, isChatBusy, chatId]);
