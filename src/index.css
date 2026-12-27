@@ -901,12 +901,6 @@
   }
 }
 
-@keyframes spinner-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 @utility inline-link {
   @apply underline underline-offset-4;
 

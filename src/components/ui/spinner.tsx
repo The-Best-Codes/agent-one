@@ -12,6 +12,13 @@ const sizes = {
   "4xl": { box: 56, bars: 18, w: 14, h: 3.5, ms: 1300 },
 } as const;
 
+const tickKeyframes = (bars: number) =>
+  Array.from({ length: bars }, (_, i) => {
+    const start = (i * 100) / bars;
+    const end = ((i + 1) * 100) / bars - 0.01;
+    return `${start}%, ${end}% { transform: rotate(${(i * 360) / bars}deg); }`;
+  }).join(" ");
+
 type SpinnerProps = React.ComponentProps<"span"> & {
   size?: keyof typeof sizes;
 };
@@ -31,11 +38,14 @@ function Spinner({ size = "md", className, style, ...props }: SpinnerProps) {
       style={{
         width: box,
         height: box,
-        animation: `spinner-spin ${ms}ms steps(${bars}) infinite`,
+        animation: `spinner-spin-${bars} ${ms}ms linear infinite`,
         ...style,
       }}
       {...props}
     >
+      <style href={`spinner-spin-${bars}`} precedence="default">
+        {`@keyframes spinner-spin-${bars} { ${tickKeyframes(bars)} 100% { transform: rotate(360deg); } }`}
+      </style>
       {Array.from({ length: bars }, (_, i) => (
         <span
           key={i}
