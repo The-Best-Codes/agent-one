@@ -150,6 +150,10 @@ async function sendNotice(task: BackgroundTask, steering: Experimental_Steering)
   });
 }
 
+export function clearChatSteering(chatId: string) {
+  steeringByChat.delete(chatId);
+}
+
 export function createChatSteering(chatId: string) {
   const steering = experimental_createSteering();
   steeringByChat.set(chatId, steering);

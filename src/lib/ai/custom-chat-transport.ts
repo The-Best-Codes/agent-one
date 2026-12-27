@@ -31,6 +31,7 @@ import {
 } from "@/hooks/ai/use-model-catalog";
 import {
   addLateUsage,
+  clearChatSteering,
   createChatSteering,
   markSentBackgroundResults,
   stopOrphanedBackgroundTasks,
@@ -226,6 +227,7 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
       messageId: string | undefined;
     } & ChatRequestOptions,
   ): Promise<ReadableStream<UIMessageChunk>> {
+    clearChatSteering(options.chatId);
     stopOrphanedBackgroundTasks(options.chatId, options.messages);
 
     const startedAt = performance.now();

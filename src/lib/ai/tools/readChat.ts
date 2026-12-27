@@ -18,7 +18,11 @@ function reduceTranscript(messages: UIMessage[], includeToolCalls: boolean) {
     messages.map((message) => ({
       ...message,
       parts: message.parts
-        .filter((part) => part.type !== "reasoning" && (includeToolCalls || !isToolUIPart(part)))
+        .filter(
+          (part) =>
+            part.type !== "reasoning" &&
+            (includeToolCalls || !(isToolUIPart(part) || part.type === "steering-message")),
+        )
         .map((part) => {
           if (part.type !== "file" || !part.url.startsWith("data:")) return part;
           const base64Length = part.url.length - part.url.indexOf(",") - 1;
