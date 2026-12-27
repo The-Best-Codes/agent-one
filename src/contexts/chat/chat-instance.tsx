@@ -308,6 +308,7 @@ export const ChatInstance = memo(
         isResumingRef.current = false;
         return;
       }
+      if (chat.status === "error") isResumingRef.current = false;
       if (isResumingRef.current) return;
 
       const finishedTasks = [...backgroundTasks.values()].filter(
