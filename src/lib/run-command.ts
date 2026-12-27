@@ -171,7 +171,7 @@ export function spawnCommand(command: string, options: RunCommandOptions = {}): 
         ])
       : Command.create("sh", [
           "-c",
-          `list_tree() { for c in $(pgrep -P "$1" 2>/dev/null); do echo "$c"; list_tree "$c"; done; }; pids=$(list_tree ${pid}); kill -TERM -- -${pid} $pids 2>/dev/null; sleep 0.2; kill -KILL -- -${pid} $pids 2>/dev/null`,
+          `list_tree() { for c in $(pgrep -P "$1" 2>/dev/null); do echo "$c"; list_tree "$c"; done; }; pids=$(list_tree ${pid}); kill -TERM -${pid} $pids 2>/dev/null; sleep 0.2; kill -KILL -${pid} $pids 2>/dev/null`,
         ]);
     await killCmd.execute().catch((err) => {
       logger.error("Failed to kill process tree:", err);
