@@ -45,7 +45,10 @@ function SubagentTabContent({ part }: { part: ToolUIPart }) {
 
   return (
     <ScrollAreaPrimitive.Root type="auto" className="min-h-0 flex-1" data-testid="subagent-tab">
-      <AutoScrollContainer scrollableClassName="mx-auto flex w-full max-w-3xl flex-col gap-3 p-3">
+      <AutoScrollContainer
+        scrollableClassName="mx-auto flex w-full max-w-3xl flex-col gap-3 p-3"
+        buttonScrollBehavior={isRunning ? "instant" : "smooth"}
+      >
         <div className="flex flex-col gap-2">
           {!isFinished && (
             <div className="flex items-center gap-1 text-sm font-bold">
