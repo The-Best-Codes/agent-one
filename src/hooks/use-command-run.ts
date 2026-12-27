@@ -2,18 +2,15 @@ import type { ToolUIPart } from "ai";
 import { useCallback, useSyncExternalStore } from "react";
 
 import {
+  type ExecuteCommandInput,
   type ExecuteCommandLiveState,
   type ExecuteCommandOutput,
   getExecuteCommandLiveState,
+  moveCommandToBackground,
+  stopExecuteCommand,
   subscribeExecuteCommandLiveState,
 } from "@/lib/ai/tools/executeCommand";
 import { TOOL_CANCELLED_BY_USER_SYMBOL } from "@/lib/constants";
-
-interface ExecuteCommandInput {
-  actionLabel?: string;
-  command: string;
-  timeoutMs?: number;
-}
 
 const EMPTY_OUTPUT: ExecuteCommandOutput = {
   stdout: "",
@@ -34,10 +31,10 @@ function mergeOutput(
     exitCode: output.exitCode ?? liveState.exitCode,
     signal: output.signal ?? liveState.signal,
     timedOut: output.timedOut || liveState.timedOut,
-    skipped: output.skipped ?? liveState.skipRequested,
-    stopped:
-      output.stopped ?? (liveState.stopRequested && !liveState.skipRequested ? true : undefined),
-    error: output.error,
+    skipped: output.skipped,
+    stopped: output.stopped ?? (liveState.stopRequested ? true : undefined),
+    background: output.background,
+    error: output.error ?? liveState.error,
   };
 }
 
@@ -55,12 +52,14 @@ function getStatusText(
   output: ExecuteCommandOutput,
   isBackgrounded: boolean,
   isPending: boolean,
+  isInterrupted: boolean,
 ) {
   if (isBackgrounded) return "Running in background";
   if (part.state === "output-error") {
     return part.errorText === TOOL_CANCELLED_BY_USER_SYMBOL ? "Cancelled" : "Error";
   }
   if (isPending) return "Running";
+  if (isInterrupted) return "Interrupted";
   if (output.timedOut) return "Timed out";
   if (output.stopped) return "Stopped";
   if (output.skipped) return "Skipped";
@@ -81,11 +80,14 @@ export function useCommandRun(part: ToolUIPart) {
     (part.output as ExecuteCommandOutput | undefined) ?? EMPTY_OUTPUT,
     liveState,
   );
-  const isBackgrounded = liveState?.status === "skipped-running";
+  const isActive = liveState !== undefined && liveState.status !== "completed";
+  const isBackgrounded = isActive && liveState.isBackground;
+  const isInterrupted = !!output.background && !output.background.endedAt && !liveState;
   const isPending =
-    part.state === "input-available" ||
-    part.state === "approval-responded" ||
-    (part.state === "output-available" && part.preliminary === true);
+    liveState?.status !== "completed" &&
+    (part.state === "input-available" ||
+      part.state === "approval-responded" ||
+      (part.state === "output-available" && part.preliminary === true));
   const errorText =
     part.state === "output-error" && part.errorText !== TOOL_CANCELLED_BY_USER_SYMBOL
       ? part.errorText
@@ -97,10 +99,20 @@ export function useCommandRun(part: ToolUIPart) {
       typeof input?.actionLabel === "string" ? input.actionLabel.trim() || undefined : undefined,
     output,
     terminalOutput: getTerminalOutput(output, liveState),
-    liveState,
     isBackgrounded,
     isRunning: isPending || isBackgrounded,
-    statusText: getStatusText(part, output, isBackgrounded, isPending),
+    statusText: getStatusText(part, output, isBackgrounded, isPending, isInterrupted),
+    controls: isActive
+      ? {
+          kind: "command" as const,
+          startedAt: liveState.startedAt,
+          onStop: () => void stopExecuteCommand(callId),
+          onMoveToBackground:
+            liveState.status === "running" && liveState.canMoveToBackground
+              ? () => moveCommandToBackground(callId)
+              : undefined,
+        }
+      : undefined,
     errorText,
   };
 }

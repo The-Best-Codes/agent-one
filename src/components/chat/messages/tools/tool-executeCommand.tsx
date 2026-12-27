@@ -2,7 +2,7 @@ import { IconCircleCheck, IconCircleX, IconTerminal2, IconX } from "@tabler/icon
 import type { ToolUIPart } from "ai";
 import { useState } from "react";
 
-import { CommandControls } from "@/components/chat/messages/parts/command-controls";
+import { RunControls } from "@/components/chat/messages/parts/run-controls";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useChatApprovalHandler } from "@/contexts/chat/chat-hooks";
@@ -23,7 +23,7 @@ export const MessagePartToolExecuteCommand = ({ part }: ExecuteCommandToolPartPr
   const callId = part.toolCallId;
   const chatId = useSidePanelChatId();
   const approvalHandler = useChatApprovalHandler();
-  const { command, actionLabel, output, liveState, isBackgrounded, isRunning, statusText } =
+  const { command, actionLabel, output, controls, isBackgrounded, isRunning, statusText } =
     useCommandRun(part);
   const [isErrorAccordionOpen, setIsErrorAccordionOpen] = useState<boolean | undefined>();
 
@@ -110,13 +110,12 @@ export const MessagePartToolExecuteCommand = ({ part }: ExecuteCommandToolPartPr
           >
             {actionLabel ?? (
               <>
-                {isBackgrounded ? "Skipped" : isRunning ? "Running" : "Ran"}{" "}
-                <code className="text-xs">{truncatedCommand}</code>
+                {isRunning ? "Running" : "Ran"} <code className="text-xs">{truncatedCommand}</code>
               </>
             )}
-            {showStatus && ` (${statusText.toLowerCase()})`}
+            {showStatus && ` (${isBackgrounded ? "in background" : statusText.toLowerCase()})`}
           </ToolSidePanelButton>
-          <CommandControls liveState={liveState} />
+          {controls && <RunControls {...controls} />}
         </div>
       );
     }

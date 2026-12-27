@@ -4,6 +4,7 @@ import { ScrollArea as ScrollAreaPrimitive } from "radix-ui";
 
 import { AutoScrollContainer } from "@/components/chat/auto-scroll-container";
 import { ChatScrollbar } from "@/components/chat/chat-scrollbar";
+import { RunControls } from "@/components/chat/messages/parts/run-controls";
 import { SubagentModel } from "@/components/chat/messages/parts/subagent-model";
 import { SubagentTranscript } from "@/components/chat/messages/parts/subagent-transcript";
 import {
@@ -30,9 +31,17 @@ function findSubagentPart(messages: UIMessage[], callId: string) {
 }
 
 function SubagentTabContent({ part }: { part: ToolUIPart }) {
-  const { task, modelId, message, isRunning, statusText, errorText, handleApproval } =
-    useSubagentRun(part);
-  const isFinished = part.state === "output-available" && !part.preliminary && !errorText;
+  const {
+    task,
+    modelId,
+    message,
+    isRunning,
+    isFinished,
+    statusText,
+    errorText,
+    controls,
+    handleApproval,
+  } = useSubagentRun(part);
 
   return (
     <ScrollAreaPrimitive.Root type="auto" className="min-h-0 flex-1" data-testid="subagent-tab">
@@ -42,6 +51,11 @@ function SubagentTabContent({ part }: { part: ToolUIPart }) {
             <div className="flex items-center gap-1 text-sm font-bold">
               {isRunning ? <Spinner /> : <IconHierarchy3 className="size-4 shrink-0" />}
               {statusText}
+              {controls && (
+                <div className="ml-auto">
+                  <RunControls {...controls} />
+                </div>
+              )}
             </div>
           )}
           <SubagentTask task={task} />

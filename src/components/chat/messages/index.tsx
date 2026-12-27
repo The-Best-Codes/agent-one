@@ -18,6 +18,7 @@ import { MessagePartDynamicTool } from "./parts/dynamic-tool";
 import { MessagePartFallback } from "./parts/fallback";
 import { MessagePartFile } from "./parts/file";
 import { MessagePartReasoning } from "./parts/reasoning";
+import { MessagePartSteering } from "./parts/steering";
 import { MessagePartStepStart } from "./parts/step-start";
 import { MessagePartText } from "./parts/text";
 import { MessageToolHandler } from "./tool-handler";
@@ -143,6 +144,8 @@ const MessagePartsInternal = ({
             />
           );
 
+        case "steering-message":
+          return <MessagePartSteering key={key} part={part} />;
         case "step-start":
           return <MessagePartStepStart key={key} />;
         case "file":

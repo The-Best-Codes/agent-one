@@ -9,6 +9,7 @@ import {
   createDateTimeTool,
   createDeleteFileTool,
   createEditFileTool,
+  createBackgroundTasksTool,
   createExecuteCommandTool,
   createGetUrlContentTool,
   createBrowserActTool,
@@ -542,6 +543,7 @@ export const ToolsProvider: React.FC<ToolsProviderProps> = ({ children }) => {
         filteredStaticTools.executeCommand = createExecuteCommandTool(
           mergedToolConfigs.executeCommand,
           projectFolder,
+          chatContext.isSubAgent ? undefined : chatContext.currentChatId,
         );
       }
       if (mergedEnabledTools.subAgent && options?.subAgentContext) {
@@ -614,6 +616,17 @@ export const ToolsProvider: React.FC<ToolsProviderProps> = ({ children }) => {
         filteredStaticTools.listSkills = withApproval(
           createListSkillsTool(chatContext.project),
           mergedToolConfigs.viewFile.requiresApproval,
+        );
+      }
+
+      if (
+        chatContext.currentChatId &&
+        !chatContext.isSubAgent &&
+        (filteredStaticTools.executeCommand || filteredStaticTools.subAgent)
+      ) {
+        filteredStaticTools.backgroundTasks = withApproval(
+          createBackgroundTasksTool(chatContext.currentChatId),
+          false,
         );
       }
 

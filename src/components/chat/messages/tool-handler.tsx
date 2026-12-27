@@ -8,6 +8,7 @@ import { getLogger } from "@/lib/logger";
 import { AutoModeVerdict } from "./parts/auto-mode-verdict";
 import { MessagePartFallback } from "./parts/fallback";
 import { MessagePartToolAnalyzeFile } from "./tools/tool-analyzeFile";
+import { MessagePartToolBackgroundTasks } from "./tools/tool-backgroundTasks";
 import { MessagePartToolBrowserAct, MessagePartToolBrowserObserve } from "./tools/tool-browser";
 import { MessagePartToolCall } from "./tools/tool-call";
 import { MessagePartToolComputerUseAct } from "./tools/tool-computerUseAct";
@@ -101,6 +102,8 @@ function ToolPart({ part }: MessageToolHandlerProps) {
       return <MessagePartToolBrowserAct part={part} />;
     case "tool-getAccountDetails":
       return <MessagePartToolGetAccountDetails part={part} />;
+    case "tool-backgroundTasks":
+      return <MessagePartToolBackgroundTasks part={part} />;
     case "tool-listSkills":
       return <MessagePartToolListSkills part={part} />;
     default:
