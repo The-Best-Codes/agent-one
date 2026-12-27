@@ -15,6 +15,8 @@ import {
 import { TOOL_CANCELLED_BY_USER_SYMBOL } from "@/lib/constants";
 import { selectPlural } from "@/lib/intl";
 
+const FINISHED_TEXT = "Subagent finished";
+
 function getStatusText(
   part: ToolUIPart,
   output: SubAgentOutput | undefined,
@@ -47,7 +49,7 @@ function getStatusText(
     return "Subagent stopped";
   }
   if (part.state === "output-available" && !part.preliminary) {
-    return errorText ? "Subagent error" : "Subagent finished";
+    return errorText ? "Subagent error" : FINISHED_TEXT;
   }
   if (
     part.state === "output-available" ||
@@ -109,6 +111,7 @@ export function useSubagentRun(part: ToolUIPart) {
   const errorText = getErrorText(part, output);
   const isChatBusy = chatStatus === "streaming" || chatStatus === "submitted";
   const isActive = liveState !== null && liveState.status !== "completed";
+  const statusText = getStatusText(part, output, liveState, errorText);
   const isPreliminary = part.state === "output-available" && part.preliminary === true;
 
   return {
@@ -119,12 +122,13 @@ export function useSubagentRun(part: ToolUIPart) {
     isRunning:
       (isChatBusy && (isPreliminary || liveState?.status === "running")) ||
       (liveState?.isBackground === true && liveState.status === "running"),
-    statusText: getStatusText(part, output, liveState, errorText),
+    isFinished: statusText === FINISHED_TEXT,
+    statusText,
     controls: isActive
       ? {
           kind: "subagent" as const,
           startedAt: liveState.startedAt,
-          onStop: () => stopSubAgent(callId),
+          onStop: () => void stopSubAgent(callId),
           onMoveToBackground:
             liveState.isBackground || liveState.stopRequested
               ? undefined

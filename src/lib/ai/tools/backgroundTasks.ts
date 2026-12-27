@@ -21,20 +21,20 @@ export const createBackgroundTasksTool = (chatId: string) =>
       action: z.enum(["list", "read", "stop"]),
       taskId: z.string().optional().describe("The task ID. Required for read and stop."),
     }),
-    execute: ({ action, taskId }) => {
+    execute: async ({ action, taskId }) => {
       const tasks = getChatBackgroundTasks(chatId);
       if (action === "list") return { tasks: tasks.map(describeTask) };
 
       const task = tasks.find(({ id }) => id === taskId);
       if (!task) {
         throw new Error(
-          `No background task with ID "${taskId ?? ""}" is running. It may have already finished.`,
+          `No background task with ID "${taskId ?? ""}" is running. If it already finished, its result is in this chat.`,
         );
       }
 
       if (action === "stop") {
         const wasRunning = !task.result;
-        if (wasRunning) task.stop();
+        if (wasRunning) await task.stop();
         return { ...describeTask(task), status: wasRunning ? "stopped" : "finished" };
       }
 

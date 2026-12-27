@@ -14,6 +14,7 @@ import {
   type UIMessage,
   wrapLanguageModel,
 } from "ai";
+import { atom, getDefaultStore } from "jotai";
 import { z } from "zod";
 
 import {
@@ -35,6 +36,7 @@ import { getAgentOneRequestHeaders } from "@/lib/ai/providers/agent-one-headers"
 import { prepareToolCatalog } from "@/lib/ai/tool-catalog";
 import { toolApproval } from "@/lib/ai/tools/approval";
 import type { AutoModeToolApproval } from "@/lib/ai/tools/auto-mode";
+import { withUniqueToolCallIds } from "@/lib/ai/unique-tool-call-ids";
 import { getLogger } from "@/lib/logger";
 
 const logger = getLogger(import.meta.url);
@@ -112,8 +114,12 @@ const subAgentEmitThrottleMap = new Map<
   string,
   { lastEmitAt: number; timeoutId: ReturnType<typeof setTimeout> | null }
 >();
-const subAgentStopMap = new Map<string, () => void>();
+const subAgentStopMap = new Map<string, () => Promise<void>>();
 const subAgentWakeMap = new Map<string, () => void>();
+export const pendingSubAgentApprovalsAtom = atom<ReadonlyMap<string, string | undefined>>(
+  new Map(),
+);
+
 const subAgentApprovalWaiters = new Map<
   string,
   {
@@ -217,13 +223,13 @@ export function moveSubAgentToBackground(toolCallId: string) {
   subAgentWakeMap.get(toolCallId)?.();
 }
 
-export function stopSubAgent(toolCallId: string) {
+export async function stopSubAgent(toolCallId: string) {
   updateLiveState(toolCallId, (state) =>
     state.status === "completed"
       ? state
       : { ...state, stopRequested: true, pendingApprovalIds: [], status: "running" },
   );
-  subAgentStopMap.get(toolCallId)?.();
+  await subAgentStopMap.get(toolCallId)?.();
 }
 
 export function subscribeSubAgentLiveState(toolCallId: string, listener: () => void) {
@@ -245,8 +251,17 @@ export function subscribeSubAgentLiveState(toolCallId: string, listener: () => v
   };
 }
 
+function updatePendingApprovals(update: (approvals: Map<string, string | undefined>) => void) {
+  getDefaultStore().set(pendingSubAgentApprovalsAtom, (approvals) => {
+    const next = new Map(approvals);
+    update(next);
+    return next;
+  });
+}
+
 function waitForApprovalResponse(
   approvalId: string,
+  chatId: string | undefined,
   abortSignal?: AbortSignal,
 ): Promise<ApprovalResponse> {
   if (subAgentApprovalWaiters.has(approvalId)) {
@@ -257,15 +272,18 @@ function waitForApprovalResponse(
     const waiter = {
       resolve: (response: ApprovalResponse) => {
         subAgentApprovalWaiters.delete(approvalId);
+        updatePendingApprovals((approvals) => approvals.delete(approvalId));
         resolve(response);
       },
       reject: (error: Error) => {
         subAgentApprovalWaiters.delete(approvalId);
+        updatePendingApprovals((approvals) => approvals.delete(approvalId));
         reject(error);
       },
     };
 
     subAgentApprovalWaiters.set(approvalId, waiter);
+    updatePendingApprovals((approvals) => approvals.set(approvalId, chatId));
 
     if (!abortSignal) {
       return;
@@ -453,13 +471,14 @@ async function* streamSubAgentRun({
   let finalMessage: UIMessage | undefined;
   const subAgentToolApproval = context.createToolApproval?.(abortSignal) ?? toolApproval;
 
-  const wrappedModel =
+  const wrappedModel = withUniqueToolCallIds(
     context.extractReasoningEnabled && typeof model !== "string"
       ? wrapLanguageModel({
           model: model as Parameters<typeof wrapLanguageModel>[0]["model"],
           middleware: extractReasoningMiddleware({ tagName: "think" }),
         })
-      : model;
+      : model,
+  );
 
   while (true) {
     abortSignal?.throwIfAborted();
@@ -563,7 +582,10 @@ async function* streamSubAgentRun({
       await Promise.all(
         approvalIds.map(
           async (approvalId) =>
-            [approvalId, await waitForApprovalResponse(approvalId, abortSignal)] as const,
+            [
+              approvalId,
+              await waitForApprovalResponse(approvalId, context.chatId, abortSignal),
+            ] as const,
         ),
       ),
     );
@@ -655,7 +677,10 @@ export const createSubAgentTool = (context: SubAgentExecutionContext) => {
         message: null,
         pendingApprovalIds: [],
       });
-      subAgentStopMap.set(toolCallId, () => controller.abort());
+      subAgentStopMap.set(toolCallId, () => {
+        controller.abort();
+        return finished;
+      });
       subAgentWakeMap.set(toolCallId, wake);
 
       let result: { output?: SubAgentOutput; error?: unknown } | undefined;
@@ -758,7 +783,8 @@ export const createSubAgentTool = (context: SubAgentExecutionContext) => {
       toolCallId: string;
     }) => ({
       type: "text" as const,
-      value: getBackgroundModelOutput(output, toolCallId) ?? getModelOutputText(output),
+      value:
+        getBackgroundModelOutput(output, toolCallId, context.chatId) ?? getModelOutputText(output),
     }),
   } satisfies Tool<SubAgentInput, SubAgentOutput | undefined>;
 };

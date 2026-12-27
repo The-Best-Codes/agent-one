@@ -65,6 +65,7 @@ import { toolApproval } from "@/lib/ai/tools/approval";
 import { createAutoModeApproval } from "@/lib/ai/tools/auto-mode";
 import type { ChatToolsContext } from "@/lib/ai/tools/readChat";
 import type { SubAgentExecutionContext } from "@/lib/ai/tools/subAgent";
+import { withUniqueToolCallIds } from "@/lib/ai/unique-tool-call-ids";
 import { FILE_KINDS, type FileKind } from "@/lib/attachments";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 import { getLogger } from "@/lib/logger";
@@ -239,13 +240,14 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
       throw new Error("Cannot send messages: no model selected. Please select a model first.");
     }
 
-    const model =
+    const model = withUniqueToolCallIds(
       extractReasoningEnabled && typeof baseModel !== "string"
         ? wrapLanguageModel({
             model: baseModel as Parameters<typeof wrapLanguageModel>[0]["model"],
             middleware: extractReasoningMiddleware({ tagName: "think" }),
           })
-        : baseModel;
+        : baseModel,
+    );
 
     await this.getApiKeysLoadedPromise();
     const project = this.getChatProject(options.chatId);

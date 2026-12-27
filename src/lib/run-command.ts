@@ -118,7 +118,11 @@ export function spawnCommand(command: string, options: RunCommandOptions = {}): 
   if (Object.keys(env).length > 0) spawnOptions.env = env;
   if (options.cwd) spawnOptions.cwd = options.cwd;
 
-  const cmd = Command.create(program, args, { ...spawnOptions, encoding: "raw" });
+  const cmd = Command.create(program, args, {
+    ...spawnOptions,
+    encoding: "raw",
+    processGroup: true,
+  });
   let decodeStdout = createOutputDecoder("utf-8");
   let decodeStderr = createOutputDecoder("utf-8");
 

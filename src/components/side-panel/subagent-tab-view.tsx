@@ -31,9 +31,17 @@ function findSubagentPart(messages: UIMessage[], callId: string) {
 }
 
 function SubagentTabContent({ part }: { part: ToolUIPart }) {
-  const { task, modelId, message, isRunning, statusText, errorText, controls, handleApproval } =
-    useSubagentRun(part);
-  const isFinished = statusText === "Subagent finished";
+  const {
+    task,
+    modelId,
+    message,
+    isRunning,
+    isFinished,
+    statusText,
+    errorText,
+    controls,
+    handleApproval,
+  } = useSubagentRun(part);
 
   return (
     <ScrollAreaPrimitive.Root type="auto" className="min-h-0 flex-1" data-testid="subagent-tab">

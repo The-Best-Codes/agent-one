@@ -2,6 +2,7 @@ import type { ToolUIPart } from "ai";
 import { useCallback, useSyncExternalStore } from "react";
 
 import {
+  type ExecuteCommandInput,
   type ExecuteCommandLiveState,
   type ExecuteCommandOutput,
   getExecuteCommandLiveState,
@@ -10,12 +11,6 @@ import {
   subscribeExecuteCommandLiveState,
 } from "@/lib/ai/tools/executeCommand";
 import { TOOL_CANCELLED_BY_USER_SYMBOL } from "@/lib/constants";
-
-interface ExecuteCommandInput {
-  actionLabel?: string;
-  command: string;
-  timeoutMs?: number;
-}
 
 const EMPTY_OUTPUT: ExecuteCommandOutput = {
   stdout: "",
@@ -39,7 +34,7 @@ function mergeOutput(
     skipped: output.skipped,
     stopped: output.stopped ?? (liveState.stopRequested ? true : undefined),
     background: output.background,
-    error: output.error,
+    error: output.error ?? liveState.error,
   };
 }
 
@@ -89,9 +84,10 @@ export function useCommandRun(part: ToolUIPart) {
   const isBackgrounded = isActive && liveState.isBackground;
   const isInterrupted = !!output.background && !output.background.endedAt && !liveState;
   const isPending =
-    part.state === "input-available" ||
-    part.state === "approval-responded" ||
-    (part.state === "output-available" && part.preliminary === true);
+    liveState?.status !== "completed" &&
+    (part.state === "input-available" ||
+      part.state === "approval-responded" ||
+      (part.state === "output-available" && part.preliminary === true));
   const errorText =
     part.state === "output-error" && part.errorText !== TOOL_CANCELLED_BY_USER_SYMBOL
       ? part.errorText
@@ -110,7 +106,7 @@ export function useCommandRun(part: ToolUIPart) {
       ? {
           kind: "command" as const,
           startedAt: liveState.startedAt,
-          onStop: () => stopExecuteCommand(callId),
+          onStop: () => void stopExecuteCommand(callId),
           onMoveToBackground:
             liveState.status === "running" && liveState.canMoveToBackground
               ? () => moveCommandToBackground(callId)

@@ -25,6 +25,7 @@ import {
   getChatTitleFallback,
   hasMessageTextContent,
 } from "@/lib/ai/title-generator";
+import { pendingSubAgentApprovalsAtom } from "@/lib/ai/tools/subAgent";
 import { TOOL_CANCELLED_BY_USER_SYMBOL, TOOL_INTERRUPTED_BY_ERROR_TEXT } from "@/lib/constants";
 import { chatIdsAtom } from "@/lib/jotai/atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
@@ -99,6 +100,7 @@ export const ChatInstance = memo(
     const store = useStore();
     const chatIds = useAtomValueRawSync(chatIdsAtom);
     const backgroundTasks = useAtomValue(backgroundTasksAtom);
+    const subAgentApprovals = useAtomValue(pendingSubAgentApprovalsAtom);
     const isResumingRef = useRef(false);
     const suppressAutoSubmitAfterAbortRef = useRef(false);
     const wasBusyRef = useRef(false);
@@ -149,6 +151,13 @@ export const ChatInstance = memo(
             !part.approval.isAutomatic &&
             !notifiedApprovalIdsRef.current.has(part.approval.id),
         );
+      const pendingApprovalId =
+        pendingApproval && "approval" in pendingApproval
+          ? pendingApproval.approval?.id
+          : [...subAgentApprovals.keys()].find(
+              (id) =>
+                subAgentApprovals.get(id) === chatId && !notifiedApprovalIdsRef.current.has(id),
+            );
       const shouldNotify =
         notificationSetting === "always" ||
         (notificationSetting === "when-unfocused" && !document.hasFocus()) ||
@@ -187,13 +196,8 @@ export const ChatInstance = memo(
         wasBusyRef.current = false;
       }
 
-      if (
-        pendingApproval &&
-        "approval" in pendingApproval &&
-        pendingApproval.approval?.id &&
-        shouldNotify
-      ) {
-        notifiedApprovalIdsRef.current.add(pendingApproval.approval.id);
+      if (pendingApprovalId && shouldNotify) {
+        notifiedApprovalIdsRef.current.add(pendingApprovalId);
         const title = loadChatMetadata(chatId).title;
         void sendNotificationIfAllowed(
           `Approval Required in "${title}"`,
@@ -201,7 +205,14 @@ export const ChatInstance = memo(
           chatId,
         );
       }
-    }, [chat.status, chat.messages, chatId, loadChatMetadata, notificationSetting]);
+    }, [
+      chat.status,
+      chat.messages,
+      chatId,
+      loadChatMetadata,
+      notificationSetting,
+      subAgentApprovals,
+    ]);
 
     useEffect(() => {
       if (chat.status === "streaming" || chat.status === "submitted") {

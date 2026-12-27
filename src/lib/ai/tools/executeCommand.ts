@@ -16,6 +16,14 @@ import type { ExecuteCommandToolConfig } from "@/lib/settings/types";
 
 const logger = getLogger(import.meta.url);
 
+export interface ExecuteCommandInput {
+  actionLabel?: string;
+  command: string;
+  timeoutMs?: number;
+  runInBackground?: boolean;
+  notifyWhenDone?: boolean;
+}
+
 export interface ExecuteCommandOutput {
   stdout: string;
   stderr: string;
@@ -45,6 +53,7 @@ export interface ExecuteCommandLiveState {
   isBackground: boolean;
   canMoveToBackground: boolean;
   stopRequested: boolean;
+  error?: string;
 }
 
 const executeCommandLiveStateMap = new Map<string, ExecuteCommandLiveState>();
@@ -111,7 +120,7 @@ export const moveCommandToBackground = (toolCallId: string) => {
   executeCommandWakeMap.get(toolCallId)?.();
 };
 
-export const stopExecuteCommand = (toolCallId: string) => {
+export const stopExecuteCommand = async (toolCallId: string) => {
   updateLiveState(toolCallId, (state) => {
     if (state.status === "completed") {
       return state;
@@ -123,15 +132,10 @@ export const stopExecuteCommand = (toolCallId: string) => {
     };
   });
 
-  const kill = executeCommandKillMap.get(toolCallId);
-  if (kill) {
-    void kill();
-  }
+  const killed = executeCommandKillMap.get(toolCallId)?.();
   executeCommandWakeMap.get(toolCallId)?.();
+  await killed;
 };
-
-const getResultText = (output: ExecuteCommandOutput) =>
-  JSON.stringify({ ...output, background: undefined });
 
 export const createExecuteCommandTool = (
   config: ExecuteCommandToolConfig,
@@ -140,7 +144,7 @@ export const createExecuteCommandTool = (
 ) => {
   const canRunInBackground = backgroundChatId !== undefined;
 
-  const inputSchema = z.object({
+  const baseSchema = z.object({
     actionLabel: z
       .string()
       .describe(
@@ -153,6 +157,8 @@ export const createExecuteCommandTool = (
       .describe(
         `Optional timeout in milliseconds. Defaults to ${config.defaultTimeoutMs}${canRunInBackground ? ", or no timeout for background commands" : ""}.`,
       ),
+  });
+  const backgroundSchema = baseSchema.extend({
     runInBackground: z
       .boolean()
       .optional()
@@ -167,20 +173,18 @@ export const createExecuteCommandTool = (
       ),
   });
 
+  const inputSchema: z.ZodType<ExecuteCommandInput> = canRunInBackground
+    ? backgroundSchema
+    : baseSchema;
+
   return tool({
     description:
       "Execute a terminal command and return its output. Works on Windows, macOS, and Linux. Use this for running shell commands, scripts, build tools, git operations, and any other command-line tasks.",
-    inputSchema: canRunInBackground
-      ? inputSchema
-      : (inputSchema.omit({
-          runInBackground: true,
-          notifyWhenDone: true,
-        }) as unknown as typeof inputSchema),
+    inputSchema,
     toModelOutput: ({ output, toolCallId }) => {
-      const text = getBackgroundModelOutput(output, toolCallId);
-      return text === undefined
-        ? { type: "json", value: JSON.parse(getResultText(output as ExecuteCommandOutput)) }
-        : { type: "text", value: text };
+      const { background, ...result } = output as ExecuteCommandOutput;
+      const text = getBackgroundModelOutput({ background }, toolCallId, backgroundChatId);
+      return text === undefined ? { type: "json", value: result } : { type: "text", value: text };
     },
     execute: async function* (input, { abortSignal, toolCallId }) {
       logger.verbose("Executing executeCommand tool with input:", input);
@@ -343,11 +347,12 @@ export const createExecuteCommandTool = (
             exitCode,
             signal,
             timedOut,
+            error,
           }));
           const output = getOutput();
           finishBackgroundTask(toolCallId, {
             output,
-            text: getResultText(output),
+            text: JSON.stringify(output),
             wasStopped: output.stopped === true,
           });
           pruneLiveState(toolCallId);
@@ -383,7 +388,7 @@ export const createExecuteCommandTool = (
             title: input.actionLabel?.trim() || input.command,
             startedAt,
             willNotify,
-            read: () => getResultText(getOutput()),
+            read: () => JSON.stringify(getOutput()),
             stop: () => stopExecuteCommand(toolCallId),
             onRemove: () => {
               updateLiveState(toolCallId, (state) => ({ ...state, isBackground: false }));

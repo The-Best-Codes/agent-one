@@ -15,6 +15,7 @@ export interface ChatRun {
   title: string;
   description?: string;
   isRunning: boolean;
+  part: ToolUIPart;
 }
 
 const RUN_KINDS: Record<string, BackgroundTaskKind> = {
@@ -52,10 +53,11 @@ function getChatRun(
     title: label || text,
     description: label ? text : undefined,
     isRunning,
+    part: toolPart,
   };
 }
 
-export function useChatRuns(): ChatRun[] {
+export function useChatRuns(chatId: string): ChatRun[] {
   const messages = useChatMessages();
   const { status } = useChatStatus();
   const backgroundTasks = useAtomValue(backgroundTasksAtom);
@@ -65,8 +67,8 @@ export function useChatRuns(): ChatRun[] {
     return messages.flatMap((message) =>
       message.parts.flatMap((part) => {
         const task = "toolCallId" in part ? backgroundTasks.get(part.toolCallId) : undefined;
-        return getChatRun(part, task, isChatBusy) ?? [];
+        return getChatRun(part, task?.chatId === chatId ? task : undefined, isChatBusy) ?? [];
       }),
     );
-  }, [messages, backgroundTasks, isChatBusy]);
+  }, [messages, backgroundTasks, isChatBusy, chatId]);
 }

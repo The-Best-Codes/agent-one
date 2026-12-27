@@ -36,7 +36,7 @@ export interface BackgroundTask {
   notice: "none" | "waiting" | "sending" | "sent";
   result?: { output: object; text: string; endedAt: number };
   read: () => string;
-  stop: () => void;
+  stop: () => Promise<void>;
   onRemove: () => void;
 }
 
@@ -109,7 +109,7 @@ export function finishBackgroundTask(
 }
 
 export function stopBackgroundTasks(tasks: BackgroundTask[]) {
-  for (const task of tasks) task.stop();
+  for (const task of tasks) void task.stop();
   removeBackgroundTasks(tasks.map((task) => task.id));
 }
 
@@ -173,12 +173,16 @@ function getBackgroundRunInfo(output: unknown): BackgroundRunInfo | undefined {
   return (output.background as BackgroundRunInfo | undefined) ?? undefined;
 }
 
-export function getBackgroundModelOutput(output: unknown, id: string): string | undefined {
+export function getBackgroundModelOutput(
+  output: unknown,
+  id: string,
+  chatId: string | undefined,
+): string | undefined {
   const info = getBackgroundRunInfo(output);
   if (!info || (info.endedAt && !info.resultSent)) return undefined;
 
-  if (!info.resultSent && !getBackgroundTask(id)) {
-    return "This was running in the background, but it isn't running anymore and its result isn't available. AgentOne may have been closed before it finished.";
+  if (!info.resultSent && getBackgroundTask(id)?.chatId !== chatId) {
+    return "This was started in the background, but its result isn't available in this chat. AgentOne may have been closed before it finished, or it may belong to the chat this one was branched from.";
   }
 
   return [

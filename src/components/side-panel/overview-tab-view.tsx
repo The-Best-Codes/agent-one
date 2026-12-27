@@ -35,8 +35,8 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
 import { type ChatRun, useChatRuns } from "@/hooks/use-chat-runs";
-import { stopExecuteCommand } from "@/lib/ai/tools/executeCommand";
-import { stopSubAgent } from "@/lib/ai/tools/subAgent";
+import { useCommandRun } from "@/hooks/use-command-run";
+import { useSubagentRun } from "@/hooks/use-subagent-run";
 import { BLANK_PAGE_URL, isWebUrl } from "@/lib/browser";
 import { formatNumber, truncateText } from "@/lib/intl";
 import {
@@ -100,18 +100,35 @@ function OverviewItem({
   );
 }
 
-function StopRunButton({ run }: { run: ChatRun }) {
-  const stop = run.kind === "command" ? stopExecuteCommand : stopSubAgent;
+function StopButton({ run, onStop }: { run: ChatRun; onStop: () => void }) {
   return (
     <Button
       variant="ghost"
       size="icon-xs"
       aria-label={`Stop ${run.title}`}
       title={`Stop ${run.kind}`}
-      onClick={() => stop(run.callId)}
+      onClick={onStop}
     >
       <IconPlayerStop />
     </Button>
+  );
+}
+
+function StopCommandButton({ run }: { run: ChatRun }) {
+  const { controls } = useCommandRun(run.part);
+  return controls && <StopButton run={run} onStop={controls.onStop} />;
+}
+
+function StopSubagentButton({ run }: { run: ChatRun }) {
+  const { controls } = useSubagentRun(run.part);
+  return controls && <StopButton run={run} onStop={controls.onStop} />;
+}
+
+function StopRunButton({ run }: { run: ChatRun }) {
+  return run.kind === "command" ? (
+    <StopCommandButton run={run} />
+  ) : (
+    <StopSubagentButton run={run} />
   );
 }
 
@@ -180,7 +197,7 @@ function OverviewSection({ title, children }: { title: string; children: ReactNo
 }
 
 export function OverviewTabView({ chatId, tabs }: { chatId: string; tabs: SidePanelTab[] }) {
-  const runs = useChatRuns();
+  const runs = useChatRuns(chatId);
   const runsByCallId = new Map(runs.map((run) => [run.callId, run]));
   const openCallIds = new Set(tabs.map((tab) => tab.commandCallId ?? tab.subagentCallId));
   const closedRuns = runs.filter((run) => !openCallIds.has(run.callId));
