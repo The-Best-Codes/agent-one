@@ -206,16 +206,6 @@ export function getLastAssistantUsage(messages: UIMessage[]) {
   return createEmptyUsage();
 }
 
-function calculateKnownCost(
-  modelId: string | undefined,
-  usage: MessageTokenUsage | undefined,
-  pricingById: ModelPricingById,
-): number | null {
-  const pricing = modelId ? pricingById.get(modelId) : undefined;
-  if (pricing?.input === undefined || pricing.output === undefined) return null;
-  return calculateCostUsdFromUsage(usage, pricing);
-}
-
 function addUsageToSummary(
   summary: ChatUsageSummary,
   modelId: string | undefined,
@@ -231,12 +221,12 @@ function addUsageToSummary(
   summary.cacheWriteTokens += tokens.cacheWriteTokens;
   summary.reasoningTokens += tokens.reasoningTokens;
 
-  const cost = calculateKnownCost(modelId, costUsage, pricingById);
-  if (cost !== null) {
-    summary.totalCostUsd += cost;
-  } else if (tokens.totalTokens > 0) {
-    summary.hasUnknownCost = true;
-  }
+  const pricing = modelId ? pricingById.get(modelId) : undefined;
+  summary.totalCostUsd += calculateCostUsdFromUsage(costUsage, pricing);
+  summary.hasUnknownCost ||= pricing
+    ? (pricing.input === undefined && tokens.inputTokens > 0) ||
+      (pricing.output === undefined && tokens.outputTokens > 0)
+    : tokens.totalTokens > 0;
 }
 
 function addMessageToSummary(

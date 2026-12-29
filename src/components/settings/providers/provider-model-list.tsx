@@ -91,7 +91,7 @@ interface ProviderModelListProps {
 
 interface AddModelFormProps {
   existingIds: string[];
-  builtInModelIds: Set<string>;
+  builtInModels: ProviderModelMetadata[];
   onAdd: (model: ProviderModelMetadata) => void;
   onCancel: () => void;
 }
@@ -123,14 +123,14 @@ interface ModelRowProps {
   onDelete: (modelId: string) => void;
 }
 
-function AddModelForm({ existingIds, builtInModelIds, onAdd, onCancel }: AddModelFormProps) {
+function AddModelForm({ existingIds, builtInModels, onAdd, onCancel }: AddModelFormProps) {
   const [id, setId] = useState("");
   const [draft, setDraft] = useState(NEW_MODEL_DRAFT);
 
   const trimmedId = id.trim();
   const isDuplicate = existingIds.includes(trimmedId);
-  const overridesBuiltIn = trimmedId !== "" && builtInModelIds.has(trimmedId);
-  const details = parseModelDraft(draft);
+  const builtInModel = builtInModels.find((model) => model.id === trimmedId);
+  const details = parseModelDraft(draft, builtInModel);
   const isValid = trimmedId !== "" && !isDuplicate && details !== null;
 
   const handleAdd = () => {
@@ -157,7 +157,7 @@ function AddModelForm({ existingIds, builtInModelIds, onAdd, onCancel }: AddMode
               <FieldDescription className="text-destructive">
                 Model ID already exists.
               </FieldDescription>
-            ) : overridesBuiltIn ? (
+            ) : builtInModel ? (
               <FieldDescription>
                 This matches a built-in model and will override its metadata.
               </FieldDescription>
@@ -471,7 +471,7 @@ export function ProviderModelList({
   };
 
   const handleAddModel = (model: ProviderModelMetadata) => {
-    onChange((current) => [model, ...current]);
+    onChange((current) => [model, ...current.filter(({ id }) => id !== model.id)]);
     setIsAdding(false);
   };
 
@@ -569,7 +569,7 @@ export function ProviderModelList({
       open={isAdding}
       onOpenChange={setIsAdding}
       existingIds={models.map((model) => model.id)}
-      builtInModelIds={builtInModelIds}
+      builtInModels={builtInModels}
       onAdd={handleAddModel}
     />
   );

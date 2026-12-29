@@ -11,7 +11,7 @@ const MAX_PRICE_PER_MILLION = 1000;
 
 const SKIPPED_OBJECTS = /price|pricing|cost|parameter|schema|endpoint|image|video|audio/;
 const UNSUPPORTED_PRICE_UNIT =
-  /micro|nano|ndollar|cent|credit|€|image|character|second|minute|request/i;
+  /micro|nano|ndollar|cent|credit|€|image|character|second|minute|request|1k|thousand/i;
 const NON_CHAT_TYPE =
   /embed|rerank|moderation|image|video|audio|speech|transcribe|transcription|tts|ocr/i;
 

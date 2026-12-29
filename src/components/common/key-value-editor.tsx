@@ -25,7 +25,7 @@ function isBlank([key, value]: DraftEntry): boolean {
 function toRecord(draft: DraftEntry[]): Record<string, string> {
   const result: Record<string, string> = {};
   for (const entry of draft) {
-    if (!isBlank(entry)) result[entry[0]] = entry[1];
+    if (entry[0].trim()) result[entry[0]] = entry[1];
   }
   return result;
 }
@@ -266,7 +266,7 @@ function KeyValueEditor({
           )}
         </div>
         <div className="bg-muted/50 flex flex-wrap items-center justify-between gap-1 border-t p-1.5">
-          {hasChanges && !savesOnEdit ? (
+          {(hasChanges || emptyKeys) && !savesOnEdit ? (
             <div className="flex items-center gap-1">
               <Button type="button" size="sm" onClick={handleSave} disabled={!canSave}>
                 <IconDeviceFloppy data-icon="inline-start" />

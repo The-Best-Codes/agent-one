@@ -325,8 +325,16 @@ export const modelNamesAtom = atom(
 export const modelPricingAtom = atom(
   (get) =>
     new Map(
-      get(availableModelListsAtom).models.flatMap(({ id, pricing }) =>
-        pricing ? [[id, pricing] as const] : [],
+      [
+        ...PROVIDER_REGISTRY.map((provider) => get(directoryProviderModelsAtomFamily(provider.id))),
+        ...get(normalizedLocalProvidersAtom).map((provider) =>
+          mapLocalProviderModels(provider, ""),
+        ),
+        ...get(normalizedCustomProvidersAtom).map((provider) =>
+          mapCustomProviderModels(provider, ""),
+        ),
+      ].flatMap(({ models }) =>
+        models.flatMap(({ id, pricing }) => (pricing ? [[id, pricing] as const] : [])),
       ),
     ),
 );

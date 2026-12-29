@@ -9,15 +9,21 @@ const rejectMissingBaseUrl: typeof providerFetch = async () => {
   throw new Error("This provider has no Base URL. Add one in Settings.");
 };
 
-function createResponsesProvider(provider: CustomProvider, apiKey: string) {
+function getConnection(provider: CustomProvider, apiKey: string) {
   const baseUrl = provider.baseUrl.trim();
-  const openai = createOpenAI({
+  return {
     name: provider.id,
     apiKey: apiKey || "not-required",
-    baseURL: baseUrl || "/",
+    baseURL: baseUrl || "http://localhost",
     fetch: baseUrl ? providerFetch : rejectMissingBaseUrl,
     headers: provider.headers,
-  });
+  };
+}
+
+type ProviderConnection = ReturnType<typeof getConnection>;
+
+function createResponsesProvider(connection: ProviderConnection) {
+  const openai = createOpenAI(connection);
 
   return {
     languageModel: (modelId: string) =>
@@ -35,16 +41,8 @@ function createResponsesProvider(provider: CustomProvider, apiKey: string) {
 }
 
 export function createCustomProvider(provider: CustomProvider, apiKey: string) {
-  if (provider.apiType === "responses") {
-    return createResponsesProvider(provider, apiKey);
-  }
-
-  return createOpenAICompatible({
-    name: provider.id,
-    apiKey: apiKey || "not-required",
-    baseURL: provider.baseUrl,
-    fetch: providerFetch,
-    headers: provider.headers,
-    includeUsage: true,
-  });
+  const connection = getConnection(provider, apiKey);
+  return provider.apiType === "responses"
+    ? createResponsesProvider(connection)
+    : createOpenAICompatible({ ...connection, includeUsage: true });
 }

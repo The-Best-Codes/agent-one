@@ -1,7 +1,7 @@
 import { IconExternalLink, IconTrash } from "@tabler/icons-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useAtomValue, useSetAtom } from "jotai";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { DraftDialog } from "@/components/common/draft-dialog";
 import { HttpHeadersEditor } from "@/components/common/key-value-editor";
@@ -31,7 +31,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useReportChanges } from "@/hooks/use-report-changes";
 import type { ProviderGuide } from "@/lib/ai/providers/provider-info";
-import type { UpdateModels } from "@/lib/ai/providers/provider-models";
+import type { ProviderModelMetadata, UpdateModels } from "@/lib/ai/providers/provider-models";
 import type { CustomProviderApiType } from "@/lib/jotai/custom-provider-atoms";
 import {
   discoverProviderModels,
@@ -138,7 +138,7 @@ function ProviderGuideSteps({ guide }: { guide: ProviderGuide }) {
   );
 }
 
-type ProviderDraft = Omit<ProviderUpdates, "enabled" | "setUp"> & { apiKey?: string };
+type ProviderDraft = Omit<ProviderUpdates, "enabled" | "setUp" | "models"> & { apiKey?: string };
 
 interface ProviderFieldsProps {
   state: ProviderState;
@@ -151,6 +151,10 @@ function getChangedFields(draft: ProviderDraft, saved: ProviderDraft): ProviderD
       ([key, value]) => JSON.stringify(value) !== JSON.stringify(saved[key as keyof ProviderDraft]),
     ),
   );
+}
+
+function applyModelEdits(models: ProviderModelMetadata[], edits: UpdateModels[]) {
+  return edits.reduce((current, edit) => edit(current), models);
 }
 
 function ProviderApiFields({ state, apiKey, onChange }: ProviderFieldsProps & { apiKey: string }) {
@@ -255,13 +259,22 @@ function ProviderDialogBody({
   const updateProviderModels = useSetAtom(updateProviderModelsAtom);
   const setApiKey = useSetAtom(setProviderApiKeyAtom);
   const [draft, setDraft] = useState<ProviderDraft>({});
+  const [modelEdits, setModelEdits] = useState<UpdateModels[]>([]);
   const [headersValid, setHeadersValid] = useState(true);
   const [step, setStep] = useState<"guide" | "configure">(
     mode === "setup" && savedState?.guide ? "guide" : "configure",
   );
 
+  const savedModels = savedState?.models;
+  const models = useMemo(
+    () => applyModelEdits(savedModels ?? [], modelEdits),
+    [modelEdits, savedModels],
+  );
+
   const changes = savedState ? getChangedFields(draft, { ...savedState, apiKey: savedApiKey }) : {};
-  const hasChanges = Object.keys(changes).length > 0 || !headersValid;
+  const hasModelChanges =
+    modelEdits.length > 0 && JSON.stringify(models) !== JSON.stringify(savedModels);
+  const hasChanges = Object.keys(changes).length > 0 || hasModelChanges || !headersValid;
   useReportChanges(hasChanges, setHasChanges);
 
   if (!savedState) {
@@ -273,6 +286,7 @@ function ProviderDialogBody({
   const state: ProviderState = {
     ...savedState,
     ...draftState,
+    models,
     modelListUrl: baseUrl === undefined ? savedState.modelListUrl : baseUrl.trim() || undefined,
   };
   const isSetup = mode === "setup";
@@ -282,23 +296,16 @@ function ProviderDialogBody({
   const updateDraft = (updates: ProviderDraft) =>
     setDraft((current) => ({ ...current, ...updates }));
 
-  const updateDraftModels = (updateModels: UpdateModels) =>
-    setDraft((current) => ({
-      ...current,
-      models: updateModels(current.models ?? savedState.models),
-    }));
+  const addModelEdit = (updateModels: UpdateModels) =>
+    setModelEdits((current) => [...current, updateModels]);
 
   const handleAutoFetch = (updateModels: UpdateModels) => {
     const connectionChanged = "baseUrl" in changes || "apiKey" in changes || "headers" in changes;
     if (connectionChanged) {
-      updateDraftModels(updateModels);
-      return;
+      addModelEdit(updateModels);
+    } else {
+      updateProviderModels(provider, updateModels);
     }
-
-    updateProviderModels(provider, updateModels);
-    setDraft((current) =>
-      current.models ? { ...current, models: updateModels(current.models) } : current,
-    );
   };
 
   const saveChanges = async (extraUpdates?: ProviderUpdates) => {
@@ -307,6 +314,9 @@ function ProviderDialogBody({
       await setApiKey(provider, nextApiKey.trim());
     }
 
+    if (hasModelChanges) {
+      updateProviderModels(provider, (current) => applyModelEdits(current, modelEdits));
+    }
     updateProvider(provider, {
       ...updates,
       ...(updates.baseUrl === undefined ? {} : { baseUrl: updates.baseUrl.trim() }),
@@ -384,7 +394,7 @@ function ProviderDialogBody({
                   ? "Download the model list or add a model yourself."
                   : `Find models from ${state.name} or add one yourself.`
               }
-              onChange={updateDraftModels}
+              onChange={addModelEdit}
               onAutoFetch={handleAutoFetch}
             />
           </TabsContent>
