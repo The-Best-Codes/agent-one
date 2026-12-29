@@ -77,19 +77,23 @@ function getDefaultProviderName(baseUrl: string) {
 
 function AddOpenAICompatibleDialog({ open, onOpenChange, onAdd }: AddOpenAICompatibleDialogProps) {
   const [draft, setDraft] = useState<ProviderDraftState>(EMPTY_PROVIDER_DRAFT);
+  const [headersValid, setHeadersValid] = useState(true);
   const [tab, setTab] = useState("api");
 
   const defaultName = getDefaultProviderName(draft.baseUrl);
   const hasDetails = draft.baseUrl.trim() !== "";
   const hasModels = draft.models.length > 0;
 
+  const canAdd = hasDetails && hasModels && headersValid;
+
   const resetForm = () => {
     setDraft(EMPTY_PROVIDER_DRAFT);
+    setHeadersValid(true);
     setTab("api");
   };
 
   const handleAdd = () => {
-    if (!hasDetails || !hasModels) {
+    if (!canAdd) {
       return;
     }
 
@@ -181,7 +185,7 @@ function AddOpenAICompatibleDialog({ open, onOpenChange, onAdd }: AddOpenAICompa
                 }
               />
             </TabsContent>
-            <TabsContent value="settings">
+            <TabsContent value="settings" forceMount className="data-[state=inactive]:hidden">
               <FieldGroup>
                 <Field>
                   <FieldLabel htmlFor="provider-name">Name</FieldLabel>
@@ -209,6 +213,7 @@ function AddOpenAICompatibleDialog({ open, onOpenChange, onAdd }: AddOpenAICompa
                   id="new-provider"
                   headers={draft.headers}
                   onChange={(headers) => setDraft((current) => ({ ...current, headers }))}
+                  onValidityChange={setHeadersValid}
                 />
               </FieldGroup>
             </TabsContent>
@@ -220,7 +225,7 @@ function AddOpenAICompatibleDialog({ open, onOpenChange, onAdd }: AddOpenAICompa
             Cancel
           </Button>
           {hasModels || tab === "models" ? (
-            <Button onClick={handleAdd} disabled={!hasDetails || !hasModels}>
+            <Button onClick={handleAdd} disabled={!canAdd}>
               Add Provider
             </Button>
           ) : (

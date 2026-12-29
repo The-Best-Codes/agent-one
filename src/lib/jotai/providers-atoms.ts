@@ -14,7 +14,6 @@ import {
   haveModelsChanged,
   mergeDiscoveredModels,
   type ProviderModelMetadata,
-  type UpdateModels,
 } from "@/lib/ai/providers/provider-models";
 import {
   getEffectiveApiKey,
@@ -76,7 +75,7 @@ export interface ProviderState extends ProviderEntry {
   guide?: ProviderGuide;
 }
 
-interface ProviderUpdates {
+export interface ProviderUpdates {
   name?: string;
   baseUrl?: string;
   apiType?: CustomProviderApiType;
@@ -230,21 +229,6 @@ export const updateProviderAtom = atom(
       ...(baseUrl === undefined ? {} : { baseUrl }),
       ...(apiType === undefined ? {} : { apiType }),
     });
-  },
-);
-
-export const updateProviderModelsAtom = atom(
-  null,
-  (get, set, ref: ProviderRef, updateModels: UpdateModels) => {
-    const current = get(getProviderStateAtom(ref))?.models;
-    if (!current) {
-      return;
-    }
-
-    const models = updateModels(current);
-    if (models !== current) {
-      set(updateProviderAtom, ref, { models });
-    }
   },
 );
 

@@ -1,5 +1,5 @@
 import { IconFilter, IconInfoCircle } from "@tabler/icons-react";
-import { useAtomValue, useSetAtom } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useCallback, useMemo, useState } from "react";
 
 import { SearchInput } from "@/components/common/search-input";
@@ -8,11 +8,13 @@ import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Spinner } from "@/components/ui/spinner";
@@ -24,6 +26,7 @@ import {
   addCustomProviderAtom,
   type NewCustomProviderData,
 } from "@/lib/jotai/custom-provider-atoms";
+import { showEnabledProvidersFirstAtom } from "@/lib/jotai/device-atoms";
 import {
   providerListItemsAtom,
   type ProviderKind,
@@ -77,6 +80,10 @@ const PROVIDER_FILTERS = [
 
 type ProviderFilter = (typeof PROVIDER_FILTERS)[number]["id"];
 
+function isTurnedOn(provider: { isSetUp: boolean; enabled: boolean }) {
+  return provider.isSetUp && provider.enabled;
+}
+
 function matchesProviderFilter(
   provider: { kind: ProviderKind; isSetUp: boolean; enabled: boolean },
   filter: ProviderFilter,
@@ -85,7 +92,7 @@ function matchesProviderFilter(
     case "all":
       return true;
     case "on":
-      return provider.isSetUp && provider.enabled;
+      return isTurnedOn(provider);
     case "not-set-up":
       return !provider.isSetUp;
     default:
@@ -96,6 +103,7 @@ function matchesProviderFilter(
 export function Providers() {
   const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState<ProviderFilter>("all");
+  const [showEnabledFirst, setShowEnabledFirst] = useAtom(showEnabledProvidersFirstAtom);
   const [activeProvider, setActiveProvider] = useState<{
     provider: ProviderRef;
     mode: "setup" | "edit";
@@ -113,8 +121,12 @@ export function Providers() {
           (provider) =>
             matchesProviderFilter(provider, filter) && includesText(provider.name, normalizedQuery),
         )
-        .sort((left, right) => collator.compare(left.name, right.name)),
-    [filter, normalizedQuery, providers],
+        .sort(
+          (left, right) =>
+            (showEnabledFirst ? Number(isTurnedOn(right)) - Number(isTurnedOn(left)) : 0) ||
+            collator.compare(left.name, right.name),
+        ),
+    [filter, normalizedQuery, providers, showEnabledFirst],
   );
 
   const handleOpenProvider = useCallback((provider: ProviderRef, mode: "setup" | "edit") => {
@@ -175,6 +187,15 @@ export function Providers() {
                     </DropdownMenuRadioItem>
                   ))}
                 </DropdownMenuRadioGroup>
+              </DropdownMenuGroup>
+              <DropdownMenuSeparator />
+              <DropdownMenuGroup>
+                <DropdownMenuCheckboxItem
+                  checked={showEnabledFirst}
+                  onCheckedChange={setShowEnabledFirst}
+                >
+                  Show turned on first
+                </DropdownMenuCheckboxItem>
               </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>

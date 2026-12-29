@@ -5,9 +5,10 @@ import {
   IconSettings,
   IconVolume,
 } from "@tabler/icons-react";
-import { atom, useAtomValue, useSetAtom } from "jotai";
+import { atom, useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useEffect, useMemo, useState } from "react";
 
+import { DraftDialog } from "@/components/common/draft-dialog";
 import { ProviderLogo } from "@/components/common/provider-logo";
 import { SecretInput } from "@/components/common/secret-input";
 import { NumberInput } from "@/components/settings/setting-controls";
@@ -20,7 +21,6 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -41,6 +41,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { useReportChanges } from "@/hooks/use-report-changes";
 import {
   DEFAULT_TTS_SPLIT_SETTINGS,
   isSystemTtsAvailable,
@@ -63,7 +64,7 @@ type TtsOptionId = TtsProviderId | typeof SYSTEM_TTS_OPTION.id;
 
 const SYSTEM_DEFAULT_VOICE = "__system-default__";
 
-const noApiKeyAtom = atom("");
+const noApiKeyAtom: ReturnType<typeof apiKeyAtomFamily> = atom("", () => Promise.resolve());
 
 const SORTED_TTS_PROVIDER_OPTIONS = [...TTS_PROVIDER_OPTIONS].sort((left, right) =>
   collator.compare(left.label, right.label),
@@ -73,6 +74,10 @@ function getTtsLabel(id: TtsOptionId) {
   return id === SYSTEM_TTS_OPTION.id
     ? SYSTEM_TTS_OPTION.label
     : (TTS_PROVIDER_OPTIONS.find((provider) => provider.id === id)?.label ?? id);
+}
+
+function getTtsApiKeyAtom(id: TtsOptionId) {
+  return id === SYSTEM_TTS_OPTION.id ? noApiKeyAtom : apiKeyAtomFamily(`tts-${id}`);
 }
 
 function useTtsSettings() {
@@ -128,13 +133,15 @@ function useSystemVoices() {
   }, [voices]);
 }
 
-function SystemTtsFields({
-  settings,
-  onChange,
-}: {
-  settings: TtsSettings["system"];
-  onChange: (system: TtsSettings["system"]) => void;
-}) {
+interface TtsFieldsProps {
+  ttsSettings: TtsSettings;
+  onChange: (updates: Partial<TtsSettings>) => void;
+}
+
+function SystemTtsFields({ ttsSettings, onChange }: TtsFieldsProps) {
+  const settings = ttsSettings.system;
+  const update = (updates: Partial<typeof settings>) =>
+    onChange({ system: { ...settings, ...updates } });
   const voices = useSystemVoices();
 
   return (
@@ -143,12 +150,7 @@ function SystemTtsFields({
         <FieldLabel htmlFor="tts-system-voice">Voice</FieldLabel>
         <Select
           value={settings.voice || SYSTEM_DEFAULT_VOICE}
-          onValueChange={(voice) =>
-            onChange({
-              ...settings,
-              voice: voice === SYSTEM_DEFAULT_VOICE ? "" : voice,
-            })
-          }
+          onValueChange={(voice) => update({ voice: voice === SYSTEM_DEFAULT_VOICE ? "" : voice })}
         >
           <SelectTrigger id="tts-system-voice" className="w-full">
             <SelectValue placeholder="Choose a voice" />
@@ -178,7 +180,7 @@ function SystemTtsFields({
             max={SYSTEM_TTS_RATE.max}
             step="0.05"
             value={settings.rate}
-            onValueChange={(rate) => onChange({ ...settings, rate })}
+            onValueChange={(rate) => update({ rate })}
           />
         </Field>
         <Field>
@@ -189,7 +191,7 @@ function SystemTtsFields({
             max={SYSTEM_TTS_PITCH.max}
             step="0.05"
             value={settings.pitch}
-            onValueChange={(pitch) => onChange({ ...settings, pitch })}
+            onValueChange={(pitch) => update({ pitch })}
           />
         </Field>
       </div>
@@ -233,9 +235,15 @@ function OptionSelect({
   );
 }
 
-function TtsApiKeyField({ id }: { id: TtsProviderId }) {
-  const apiKey = useAtomValue(apiKeyAtomFamily(`tts-${id}`));
-  const setApiKey = useSetAtom(apiKeyAtomFamily(`tts-${id}`));
+function TtsApiKeyField({
+  id,
+  apiKey,
+  onChange,
+}: {
+  id: TtsProviderId;
+  apiKey: string;
+  onChange: (apiKey: string) => void;
+}) {
   const label = getTtsLabel(id);
 
   return (
@@ -245,21 +253,23 @@ function TtsApiKeyField({ id }: { id: TtsProviderId }) {
         <SecretInput
           id={`tts-${id}-api-key`}
           value={apiKey}
-          onChange={setApiKey}
+          onChange={onChange}
           placeholder={`Enter your ${label} API key`}
-          showSaveCancel
         />
       </Field>
     </FieldGroup>
   );
 }
 
-function InstructedVoiceFields({ id }: { id: "openai" | "google" }) {
-  const [ttsSettings, updateTtsSettings] = useTtsSettings();
+function InstructedVoiceFields({
+  id,
+  ttsSettings,
+  onChange,
+}: TtsFieldsProps & { id: "openai" | "google" }) {
   const settings = ttsSettings[id];
   const option = TTS_PROVIDER_OPTIONS.find((provider) => provider.id === id);
   const update = (updates: Partial<typeof settings>) =>
-    updateTtsSettings({ ...ttsSettings, [id]: { ...settings, ...updates } });
+    onChange({ [id]: { ...settings, ...updates } });
 
   return (
     <FieldGroup>
@@ -305,17 +315,10 @@ function InstructedVoiceFields({ id }: { id: "openai" | "google" }) {
   );
 }
 
-function useElevenLabsSettings() {
-  const [ttsSettings, updateTtsSettings] = useTtsSettings();
+function ElevenLabsVoiceFields({ ttsSettings, onChange }: TtsFieldsProps) {
   const settings = ttsSettings.elevenlabs;
-  const update = (elevenlabs: Partial<TtsSettings["elevenlabs"]>) =>
-    updateTtsSettings({ elevenlabs: { ...settings, ...elevenlabs } });
-
-  return [settings, update] as const;
-}
-
-function ElevenLabsVoiceFields() {
-  const [settings, update] = useElevenLabsSettings();
+  const update = (updates: Partial<typeof settings>) =>
+    onChange({ elevenlabs: { ...settings, ...updates } });
   const option = TTS_PROVIDER_OPTIONS.find((provider) => provider.id === "elevenlabs");
 
   return (
@@ -363,8 +366,10 @@ function ElevenLabsVoiceFields() {
   );
 }
 
-function ElevenLabsAdvancedFields() {
-  const [settings, update] = useElevenLabsSettings();
+function ElevenLabsAdvancedFields({ ttsSettings, onChange }: TtsFieldsProps) {
+  const settings = ttsSettings.elevenlabs;
+  const update = (updates: Partial<typeof settings>) =>
+    onChange({ elevenlabs: { ...settings, ...updates } });
 
   return (
     <FieldGroup>
@@ -435,34 +440,52 @@ function ElevenLabsAdvancedFields() {
   );
 }
 
-function TtsVoiceFields({ id }: { id: TtsOptionId }) {
-  const [ttsSettings, updateTtsSettings] = useTtsSettings();
-
+function TtsVoiceFields({ id, ...props }: TtsFieldsProps & { id: TtsOptionId }) {
   switch (id) {
     case "system":
-      return (
-        <SystemTtsFields
-          settings={ttsSettings.system}
-          onChange={(system) => updateTtsSettings({ system })}
-        />
-      );
+      return <SystemTtsFields {...props} />;
     case "openai":
     case "google":
-      return <InstructedVoiceFields id={id} />;
+      return <InstructedVoiceFields id={id} {...props} />;
     case "elevenlabs":
-      return <ElevenLabsVoiceFields />;
+      return <ElevenLabsVoiceFields {...props} />;
   }
 }
 
 function TtsProviderDialogBody({
   id,
   onOpenChange,
+  setHasChanges,
 }: {
   id: TtsOptionId;
   onOpenChange: (open: boolean) => void;
+  setHasChanges: (hasChanges: boolean) => void;
 }) {
-  const [ttsSettings, updateTtsSettings] = useTtsSettings();
+  const [savedSettings, updateTtsSettings] = useTtsSettings();
+  const [savedApiKey, setApiKey] = useAtom(getTtsApiKeyAtom(id));
+  const [draft, setDraft] = useState<Partial<TtsSettings>>({});
+  const [apiKey, setApiKeyDraft] = useState<string>();
   const label = getTtsLabel(id);
+  const isSelected = savedSettings.provider === id;
+  const ttsSettings = { ...savedSettings, ...draft };
+  const settingsChanged = JSON.stringify(ttsSettings) !== JSON.stringify(savedSettings);
+  const apiKeyChanged = apiKey !== undefined && apiKey !== savedApiKey;
+  const hasChanges = settingsChanged || apiKeyChanged;
+  useReportChanges(hasChanges, setHasChanges);
+
+  const updateDraft = (updates: Partial<TtsSettings>) =>
+    setDraft((current) => ({ ...current, ...updates }));
+
+  const saveChanges = async (extraUpdates?: Partial<TtsSettings>) => {
+    if (apiKeyChanged) {
+      await setApiKey(apiKey.trim());
+    }
+
+    if (settingsChanged || extraUpdates) {
+      updateTtsSettings({ ...draft, ...extraUpdates });
+    }
+    onOpenChange(false);
+  };
 
   return (
     <>
@@ -476,7 +499,7 @@ function TtsProviderDialogBody({
 
       {id === SYSTEM_TTS_OPTION.id ? (
         <div className="-mx-4 max-h-[60vh] overflow-y-auto px-4 pt-2 pb-1">
-          <TtsVoiceFields id={id} />
+          <TtsVoiceFields id={id} ttsSettings={ttsSettings} onChange={updateDraft} />
         </div>
       ) : (
         <Tabs defaultValue="api" className="min-h-0">
@@ -487,14 +510,14 @@ function TtsProviderDialogBody({
           </TabsList>
           <div className="-mx-4 max-h-[60vh] overflow-y-auto px-4 pt-2 pb-1">
             <TabsContent value="api">
-              <TtsApiKeyField id={id} />
+              <TtsApiKeyField id={id} apiKey={apiKey ?? savedApiKey} onChange={setApiKeyDraft} />
             </TabsContent>
             <TabsContent value="voice">
-              <TtsVoiceFields id={id} />
+              <TtsVoiceFields id={id} ttsSettings={ttsSettings} onChange={updateDraft} />
             </TabsContent>
             {id === "elevenlabs" ? (
               <TabsContent value="advanced">
-                <ElevenLabsAdvancedFields />
+                <ElevenLabsAdvancedFields ttsSettings={ttsSettings} onChange={updateDraft} />
               </TabsContent>
             ) : null}
           </div>
@@ -502,19 +525,19 @@ function TtsProviderDialogBody({
       )}
 
       <DialogFooter>
-        <DialogClose asChild>
-          <Button variant="outline">Close</Button>
-        </DialogClose>
-        {ttsSettings.provider !== id ? (
-          <Button
-            onClick={() => {
-              updateTtsSettings({ provider: id });
-              onOpenChange(false);
-            }}
-          >
-            Use {label}
-          </Button>
-        ) : null}
+        <Button variant="outline" onClick={() => onOpenChange(false)}>
+          Cancel
+        </Button>
+        <Button
+          variant={isSelected ? "default" : "outline"}
+          onClick={() => void saveChanges()}
+          disabled={!hasChanges}
+        >
+          Save
+        </Button>
+        {isSelected ? null : (
+          <Button onClick={() => void saveChanges({ provider: id })}>Use {label}</Button>
+        )}
       </DialogFooter>
     </>
   );
@@ -522,9 +545,7 @@ function TtsProviderDialogBody({
 
 function TtsProviderItem({ id, selected }: { id: TtsOptionId; selected: boolean }) {
   const [dialogOpen, setDialogOpen] = useState(false);
-  const apiKey = useAtomValue(
-    id === SYSTEM_TTS_OPTION.id ? noApiKeyAtom : apiKeyAtomFamily(`tts-${id}`),
-  );
+  const apiKey = useAtomValue(getTtsApiKeyAtom(id));
   const label = getTtsLabel(id);
   const radioId = `tts-provider-${id}`;
   const showMissingKeyWarning = selected && id !== SYSTEM_TTS_OPTION.id && !apiKey;
@@ -566,11 +587,15 @@ function TtsProviderItem({ id, selected }: { id: TtsOptionId; selected: boolean 
         </Button>
       </div>
 
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-lg">
-          <TtsProviderDialogBody id={id} onOpenChange={setDialogOpen} />
-        </DialogContent>
-      </Dialog>
+      <DraftDialog open={dialogOpen} onOpenChange={setDialogOpen} className="sm:max-w-lg">
+        {(setHasChanges) => (
+          <TtsProviderDialogBody
+            id={id}
+            onOpenChange={setDialogOpen}
+            setHasChanges={setHasChanges}
+          />
+        )}
+      </DraftDialog>
     </>
   );
 }
