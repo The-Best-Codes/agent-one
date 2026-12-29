@@ -1,20 +1,15 @@
 import {
+  IconChevronDown,
   IconHierarchy3,
   IconLayoutList,
-  IconPlayerStop,
+  IconPlayerStopFilled,
   IconTerminal2,
   IconWorld,
   IconX,
 } from "@tabler/icons-react";
 import { useAtomValue } from "jotai";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -33,12 +28,12 @@ import {
   ItemTitle,
 } from "@/components/ui/item";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Spinner } from "@/components/ui/spinner";
 import { type ChatRun, useChatRuns } from "@/hooks/use-chat-runs";
 import { useCommandRun } from "@/hooks/use-command-run";
 import { useSubagentRun } from "@/hooks/use-subagent-run";
 import { BLANK_PAGE_URL, isWebUrl } from "@/lib/browser";
 import { formatNumber, truncateText } from "@/lib/intl";
+import type { RunStatus } from "@/lib/run-status";
 import {
   activateSidePanelTab,
   closeSidePanelTab,
@@ -52,138 +47,194 @@ import {
 } from "@/lib/side-panel";
 import { cn } from "@/lib/utils";
 
+import { RunStatusText } from "./run-status";
 import { SidePanelTabIcon } from "./side-panel-tab-icon";
+
+const VISIBLE_FINISHED_RUNS = 10;
+
+const INTERRUPTED_STATUS: RunStatus = {
+  text: "Interrupted",
+  label: "Interrupted",
+  tone: "neutral",
+};
 
 function getTabDescription(tab: SidePanelTab) {
   if (tab.isTerminal) return tab.terminalCwd;
   if (tab.title && isWebUrl(tab.url)) return new URL(tab.url).host;
 }
 
+function getRunCallId(tab: SidePanelTab) {
+  return tab.commandCallId ?? tab.subagentCallId;
+}
+
 function OverviewItem({
   icon,
   title,
+  isTitleMono,
   description,
+  isDescriptionMono,
+  status,
+  statusText,
+  actions,
   onClick,
-  children,
 }: {
   icon: ReactNode;
   title: string;
+  isTitleMono?: boolean;
   description?: string;
+  isDescriptionMono?: boolean;
+  status?: ReactNode;
+  statusText?: string;
+  actions: ReactNode[];
   onClick: () => void;
-  children?: ReactNode;
 }) {
   return (
     <div role="listitem" className="relative">
-      <Item asChild size="xs" className={cn("hover:bg-muted text-left", children && "pr-16")}>
+      <Item
+        asChild
+        size="xs"
+        className={cn(
+          "hover:bg-muted flex-nowrap text-left",
+          actions.length === 1 && "pr-10",
+          actions.length === 2 && "pr-17",
+        )}
+      >
         <button
           type="button"
-          title={description ? `${title}\n${description}` : title}
+          title={[title, description, statusText].filter(Boolean).join("\n")}
           onClick={onClick}
         >
-          <ItemMedia>{icon}</ItemMedia>
+          <ItemMedia variant="icon">{icon}</ItemMedia>
           <ItemContent className="min-w-0">
             <ItemTitle className="max-w-full">
-              <span className="truncate">{title}</span>
+              <span className={cn("truncate", isTitleMono && "font-mono text-xs")}>{title}</span>
             </ItemTitle>
             {description && (
-              <ItemDescription className="line-clamp-1 break-all">{description}</ItemDescription>
+              <ItemDescription
+                className={cn("line-clamp-1 break-all", isDescriptionMono && "font-mono")}
+              >
+                {description}
+              </ItemDescription>
             )}
           </ItemContent>
+          {status}
         </button>
       </Item>
-      {children && (
+      {actions.length > 0 && (
         <div className="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-1">
-          {children}
+          {actions}
         </div>
       )}
     </div>
   );
 }
 
-function StopButton({ run, onStop }: { run: ChatRun; onStop: () => void }) {
+function CloseTabButton({
+  chatId,
+  tab,
+  title,
+}: {
+  chatId: string;
+  tab: SidePanelTab;
+  title: string;
+}) {
   return (
     <Button
+      key="close"
       variant="ghost"
       size="icon-xs"
-      aria-label={`Stop ${run.title}`}
-      title={`Stop ${run.kind}`}
-      onClick={onStop}
+      aria-label={`Close ${title}`}
+      title="Close tab"
+      onClick={() => closeSidePanelTab(chatId, tab.id)}
     >
-      <IconPlayerStop />
+      <IconX />
     </Button>
   );
 }
 
-function StopCommandButton({ run }: { run: ChatRun }) {
-  const { controls } = useCommandRun(run.part);
-  return controls && <StopButton run={run} onStop={controls.onStop} />;
-}
-
-function StopSubagentButton({ run }: { run: ChatRun }) {
-  const { controls } = useSubagentRun(run.part);
-  return controls && <StopButton run={run} onStop={controls.onStop} />;
-}
-
-function StopRunButton({ run }: { run: ChatRun }) {
-  return run.kind === "command" ? (
-    <StopCommandButton run={run} />
-  ) : (
-    <StopSubagentButton run={run} />
-  );
-}
-
-function OverviewTabItem({
-  chatId,
-  tab,
-  run,
-}: {
-  chatId: string;
-  tab: SidePanelTab;
-  run: ChatRun | undefined;
-}) {
+function OverviewTabItem({ chatId, tab }: { chatId: string; tab: SidePanelTab }) {
   const isSnoozed = useAtomValue(snoozedBrowserTabsAtom).has(tab.id);
   const title = getSidePanelTabTitle(tab);
 
   return (
     <OverviewItem
-      icon={
-        run?.isRunning ? (
-          <Spinner />
-        ) : (
-          <SidePanelTabIcon tab={tab} isSnoozed={isSnoozed} className="size-4" />
-        )
-      }
+      icon={<SidePanelTabIcon tab={tab} isSnoozed={isSnoozed} className="size-4" />}
       title={title}
       description={getTabDescription(tab)}
+      actions={[<CloseTabButton key="close" chatId={chatId} tab={tab} title={title} />]}
       onClick={() => activateSidePanelTab(chatId, tab.id)}
-    >
-      {run?.isRunning && <StopRunButton run={run} />}
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        aria-label={`Close ${title}`}
-        title="Close tab"
-        onClick={() => closeSidePanelTab(chatId, tab.id)}
-      >
-        <IconX />
-      </Button>
-    </OverviewItem>
+    />
   );
 }
 
-function OverviewRunItem({ chatId, run }: { chatId: string; run: ChatRun }) {
-  const RunIcon = run.kind === "command" ? IconTerminal2 : IconHierarchy3;
-  const openTab = run.kind === "command" ? openCommandTab : openSubagentTab;
+function OverviewRunItem({
+  chatId,
+  run,
+  tab,
+  status,
+  startedAt,
+  onStop,
+}: RunItemProps & {
+  status: RunStatus;
+  startedAt: number | undefined;
+  onStop: (() => void) | undefined;
+}) {
+  const isCommand = run.kind === "command";
+  const RunIcon = isCommand ? IconTerminal2 : IconHierarchy3;
+  const shownStatus = !run.isRunning && status.tone === "running" ? INTERRUPTED_STATUS : status;
+
+  const open = () => {
+    if (tab) return activateSidePanelTab(chatId, tab.id);
+    const openTab = isCommand ? openCommandTab : openSubagentTab;
+    openTab(chatId, run.callId, truncateText(run.title, 96, "..."));
+  };
 
   return (
     <OverviewItem
-      icon={run.isRunning ? <Spinner /> : <RunIcon className="size-4" />}
+      icon={<RunIcon />}
       title={run.title}
+      isTitleMono={isCommand && !run.description}
       description={run.description}
-      onClick={() => openTab(chatId, run.callId, truncateText(run.title, 96, "..."))}
-    >
-      {run.isRunning && <StopRunButton run={run} />}
-    </OverviewItem>
+      isDescriptionMono={isCommand}
+      status={<RunStatusText status={shownStatus} startedAt={startedAt} />}
+      statusText={shownStatus.text}
+      actions={[
+        run.isRunning && onStop && (
+          <Button
+            key="stop"
+            variant="destructive"
+            size="icon-xs"
+            aria-label={`Stop ${run.title}`}
+            title={`Stop ${run.kind}`}
+            onClick={onStop}
+          >
+            <IconPlayerStopFilled />
+          </Button>
+        ),
+        tab && <CloseTabButton key="close" chatId={chatId} tab={tab} title={run.title} />,
+      ].filter(Boolean)}
+      onClick={open}
+    />
+  );
+}
+
+interface RunItemProps {
+  chatId: string;
+  run: ChatRun;
+  tab: SidePanelTab | undefined;
+}
+
+function OverviewCommandItem(props: RunItemProps) {
+  const { status, startedAt, controls } = useCommandRun(props.run.part);
+  return (
+    <OverviewRunItem {...props} status={status} startedAt={startedAt} onStop={controls?.onStop} />
+  );
+}
+
+function OverviewSubagentItem(props: RunItemProps) {
+  const { status, startedAt, controls } = useSubagentRun(props.run.part);
+  return (
+    <OverviewRunItem {...props} status={status} startedAt={startedAt} onStop={controls?.onStop} />
   );
 }
 
@@ -197,14 +248,27 @@ function OverviewSection({ title, children }: { title: string; children: ReactNo
 }
 
 export function OverviewTabView({ chatId, tabs }: { chatId: string; tabs: SidePanelTab[] }) {
+  const [showAllFinished, setShowAllFinished] = useState(false);
   const runs = useChatRuns(chatId);
-  const runsByCallId = new Map(runs.map((run) => [run.callId, run]));
-  const openCallIds = new Set(tabs.map((tab) => tab.commandCallId ?? tab.subagentCallId));
-  const closedRuns = runs.filter((run) => !openCallIds.has(run.callId));
-  const runningRuns = closedRuns.filter((run) => run.isRunning);
-  const finishedRuns = closedRuns.filter((run) => !run.isRunning).reverse();
+  const runCallIds = new Set(runs.map((run) => run.callId));
+  const tabsByCallId = new Map(
+    tabs.flatMap((tab) => {
+      const callId = getRunCallId(tab);
+      return callId ? [[callId, tab] as const] : [];
+    }),
+  );
+  const plainTabs = tabs.filter((tab) => {
+    const callId = getRunCallId(tab);
+    return !callId || !runCallIds.has(callId);
+  });
+  const runningRuns = runs.filter((run) => run.isRunning);
+  const finishedRuns = runs.filter((run) => !run.isRunning).reverse();
+  const hiddenCount = showAllFinished
+    ? 0
+    : Math.max(0, finishedRuns.length - VISIBLE_FINISHED_RUNS);
+  const shownRuns = [...runningRuns, ...finishedRuns.slice(0, finishedRuns.length - hiddenCount)];
 
-  if (tabs.length === 0 && closedRuns.length === 0) {
+  if (tabs.length === 0 && runs.length === 0) {
     return (
       <Empty>
         <EmptyHeader>
@@ -235,40 +299,33 @@ export function OverviewTabView({ chatId, tabs }: { chatId: string; tabs: SidePa
   return (
     <ScrollArea className="min-h-0 flex-1" viewportClassName="[&>div]:block!">
       <div className="flex flex-col gap-4 p-2">
-        {tabs.length > 0 && (
-          <OverviewSection title="Open">
-            {tabs.map((tab) => (
-              <OverviewTabItem
-                key={tab.id}
-                chatId={chatId}
-                tab={tab}
-                run={runsByCallId.get(tab.commandCallId ?? tab.subagentCallId ?? "")}
-              />
+        {plainTabs.length > 0 && (
+          <OverviewSection title="Tabs">
+            {plainTabs.map((tab) => (
+              <OverviewTabItem key={tab.id} chatId={chatId} tab={tab} />
             ))}
           </OverviewSection>
         )}
-        {runningRuns.length > 0 && (
-          <OverviewSection title="Running">
-            {runningRuns.map((run) => (
-              <OverviewRunItem key={run.key} chatId={chatId} run={run} />
-            ))}
+        {runs.length > 0 && (
+          <OverviewSection title="Runs">
+            {shownRuns.map((run) => {
+              const RunItem = run.kind === "command" ? OverviewCommandItem : OverviewSubagentItem;
+              return (
+                <RunItem
+                  key={run.key}
+                  chatId={chatId}
+                  run={run}
+                  tab={tabsByCallId.get(run.callId)}
+                />
+              );
+            })}
+            {hiddenCount > 0 && (
+              <Button variant="ghost" size="sm" onClick={() => setShowAllFinished(true)}>
+                Show {formatNumber(hiddenCount)} older
+                <IconChevronDown data-icon="inline-end" />
+              </Button>
+            )}
           </OverviewSection>
-        )}
-        {finishedRuns.length > 0 && (
-          <Accordion type="single" collapsible>
-            <AccordionItem value="finished">
-              <AccordionTrigger className="text-muted-foreground px-2.5 py-0 text-xs">
-                Finished ({formatNumber(finishedRuns.length)})
-              </AccordionTrigger>
-              <AccordionContent className="pt-1 pb-0">
-                <ItemGroup aria-label="Finished">
-                  {finishedRuns.map((run) => (
-                    <OverviewRunItem key={run.key} chatId={chatId} run={run} />
-                  ))}
-                </ItemGroup>
-              </AccordionContent>
-            </AccordionItem>
-          </Accordion>
         )}
       </div>
     </ScrollArea>

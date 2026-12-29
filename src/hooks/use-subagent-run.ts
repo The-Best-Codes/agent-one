@@ -14,51 +14,67 @@ import {
 } from "@/lib/ai/tools/subAgent";
 import { TOOL_CANCELLED_BY_USER_SYMBOL } from "@/lib/constants";
 import { selectPlural } from "@/lib/intl";
+import type { RunStatus } from "@/lib/run-status";
 
 const FINISHED_TEXT = "Subagent finished";
 
-function getStatusText(
+function getRunStatus(
   part: ToolUIPart,
   output: SubAgentOutput | undefined,
   liveState: SubAgentLiveState | null,
   errorText: string | undefined,
-) {
-  if (part.state === "output-denied") return "Subagent denied";
+): RunStatus {
+  if (part.state === "output-denied") {
+    return { text: "Subagent denied", label: "Denied", tone: "neutral" };
+  }
   if (part.state === "output-error") {
     return part.errorText === TOOL_CANCELLED_BY_USER_SYMBOL
-      ? "Subagent cancelled"
-      : "Subagent error";
+      ? { text: "Subagent cancelled", label: "Cancelled", tone: "neutral" }
+      : { text: "Subagent error", label: "Error", tone: "error" };
   }
   if (liveState?.status === "waiting-approval") {
-    return selectPlural(liveState.pendingApprovalIds.length, {
-      one: "Subagent waiting for approval",
-      other: "Subagent waiting for approvals",
-    });
+    return {
+      text: selectPlural(liveState.pendingApprovalIds.length, {
+        one: "Subagent waiting for approval",
+        other: "Subagent waiting for approvals",
+      }),
+      label: "Needs approval",
+      tone: "running",
+    };
   }
   if (part.state === "approval-responded" && part.approval?.approved === false) {
-    return "Subagent denied";
+    return { text: "Subagent denied", label: "Denied", tone: "neutral" };
   }
   if (liveState?.isBackground && liveState.status === "running") {
-    return "Subagent running in background";
+    return {
+      text: "Subagent running in background",
+      label: "In background",
+      tone: "running",
+      showsElapsed: true,
+    };
   }
-  if (output?.kind === "background" && !liveState) return "Subagent interrupted";
+  if (output?.kind === "background" && !liveState) {
+    return { text: "Subagent interrupted", label: "Interrupted", tone: "neutral" };
+  }
   if (
     (output?.kind === "complete" && output.stopped) ||
     (liveState?.stopRequested && liveState.status === "completed")
   ) {
-    return "Subagent stopped";
+    return { text: "Subagent stopped", label: "Stopped", tone: "neutral" };
   }
   if (part.state === "output-available" && !part.preliminary) {
-    return errorText ? "Subagent error" : FINISHED_TEXT;
+    return errorText
+      ? { text: "Subagent error", label: "Error", tone: "error" }
+      : { text: FINISHED_TEXT, label: "Finished", tone: "success" };
   }
   if (
     part.state === "output-available" ||
     part.state === "approval-responded" ||
     part.state === "input-available"
   ) {
-    return "Subagent running";
+    return { text: "Subagent running", label: "Running", tone: "running", showsElapsed: true };
   }
-  return "Preparing subagent";
+  return { text: "Preparing subagent", label: "Preparing", tone: "running" };
 }
 
 function getErrorText(
@@ -115,7 +131,7 @@ export function useSubagentRun(part: ToolUIPart) {
   const errorText = getErrorText(part, output, liveState);
   const isChatBusy = chatStatus === "streaming" || chatStatus === "submitted";
   const isActive = liveState !== null && liveState.status !== "completed";
-  const statusText = getStatusText(part, output, liveState, errorText);
+  const status = getRunStatus(part, output, liveState, errorText);
   const isPreliminary = part.state === "output-available" && part.preliminary === true;
 
   return {
@@ -126,8 +142,10 @@ export function useSubagentRun(part: ToolUIPart) {
     isRunning:
       (isChatBusy && (isPreliminary || liveState?.status === "running")) ||
       (liveState?.isBackground === true && liveState.status === "running"),
-    isFinished: statusText === FINISHED_TEXT,
-    statusText,
+    isFinished: status.text === FINISHED_TEXT,
+    status,
+    statusText: status.text,
+    startedAt: liveState?.startedAt,
     controls: isActive
       ? {
           kind: "subagent" as const,
