@@ -76,6 +76,7 @@ const modelListSchema = z.record(
 );
 
 export type ModelRecord = z.infer<typeof modelSchema>;
+export type ModelPricing = NonNullable<ModelRecord["pricing"]>;
 export type ModelListData = z.infer<typeof modelListSchema>;
 
 const DEFAULT_MODEL_LIST: ModelListData = {

@@ -2,7 +2,7 @@ import { atom, type Atom, getDefaultStore } from "jotai";
 import { atomFamily } from "jotai-family";
 
 import { modelListDataAtom } from "@/lib/ai/models/model-list";
-import { fetchProviderModelMetadata } from "@/lib/ai/providers/custom-provider-factory";
+import { discoverModels } from "@/lib/ai/providers/discover-models";
 import {
   getBuiltInModelListUrl,
   getBuiltInProviderGuide,
@@ -288,7 +288,7 @@ export async function discoverProviderModels(ref: ProviderRef) {
     return;
   }
 
-  const discoveredModels = await fetchProviderModelMetadata(
+  const discoveredModels = await discoverModels(
     state.modelListUrl,
     apiKey,
     state.headers,
