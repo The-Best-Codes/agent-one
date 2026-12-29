@@ -37,12 +37,17 @@ function buildRequestHeaders(apiKey?: string, headers?: Record<string, string>) 
   };
 }
 
+const rejectMissingBaseUrl: typeof providerFetch = async () => {
+  throw new Error("This provider has no Base URL. Add one in Settings.");
+};
+
 function createResponsesProvider(provider: CustomProvider, apiKey: string) {
+  const baseUrl = provider.baseUrl.trim();
   const openai = createOpenAI({
     name: provider.id,
     apiKey: apiKey || "not-required",
-    baseURL: provider.baseUrl,
-    fetch: providerFetch,
+    baseURL: baseUrl || "/",
+    fetch: baseUrl ? providerFetch : rejectMissingBaseUrl,
     headers: provider.headers,
   });
 
