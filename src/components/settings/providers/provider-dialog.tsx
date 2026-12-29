@@ -24,9 +24,18 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Item, ItemContent, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ProviderGuide } from "@/lib/ai/providers/provider-info";
+import type { CustomProviderApiType } from "@/lib/jotai/custom-provider-atoms";
 import {
   discoverProviderModels,
   getProviderApiKeyAtom,
@@ -84,6 +93,36 @@ export function SwitchField({
   );
 }
 
+export function ApiTypeField({
+  id,
+  value = "chat-completions",
+  onChange,
+}: {
+  id: string;
+  value?: CustomProviderApiType;
+  onChange: (apiType: CustomProviderApiType) => void;
+}) {
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>API Type</FieldLabel>
+      <Select value={value} onValueChange={(apiType) => onChange(apiType as CustomProviderApiType)}>
+        <SelectTrigger id={id} className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectGroup>
+            <SelectItem value="chat-completions">Chat Completions</SelectItem>
+            <SelectItem value="responses">Responses</SelectItem>
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+      <FieldDescription>
+        Most providers use Chat Completions. Some newer OpenAI models need Responses to use tools.
+      </FieldDescription>
+    </Field>
+  );
+}
+
 function ProviderGuideSteps({ guide }: { guide: ProviderGuide }) {
   return (
     <ItemGroup>
@@ -129,6 +168,14 @@ function ProviderApiFields({
             placeholder="e.g. http://127.0.0.1:11434/v1"
           />
         </Field>
+      ) : null}
+
+      {state.kind === "custom" ? (
+        <ApiTypeField
+          id={`api-type-${fieldId}`}
+          value={state.apiType}
+          onChange={(apiType) => updateProvider(state, { apiType })}
+        />
       ) : null}
 
       <Field>

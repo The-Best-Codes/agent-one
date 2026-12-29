@@ -26,9 +26,12 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ProviderModelMetadata } from "@/lib/ai/providers/provider-models";
-import type { NewCustomProviderData } from "@/lib/jotai/custom-provider-atoms";
+import type {
+  CustomProviderApiType,
+  NewCustomProviderData,
+} from "@/lib/jotai/custom-provider-atoms";
 
-import { SwitchField } from "./provider-dialog";
+import { ApiTypeField, SwitchField } from "./provider-dialog";
 import { ProviderModelList } from "./provider-model-list";
 
 interface AddOpenAICompatibleDialogProps {
@@ -47,6 +50,7 @@ interface DeleteProviderDialogProps {
 interface ProviderDraftState {
   name: string;
   baseUrl: string;
+  apiType: CustomProviderApiType;
   apiKey: string;
   headers: Record<string, string>;
   models: ProviderModelMetadata[];
@@ -56,6 +60,7 @@ interface ProviderDraftState {
 const EMPTY_PROVIDER_DRAFT: ProviderDraftState = {
   name: "",
   baseUrl: "",
+  apiType: "chat-completions",
   apiKey: "",
   headers: {},
   models: [],
@@ -92,6 +97,7 @@ function AddOpenAICompatibleDialog({ open, onOpenChange, onAdd }: AddOpenAICompa
       {
         name: draft.name.trim() || defaultName,
         baseUrl: draft.baseUrl.trim(),
+        apiType: draft.apiType,
         headers: draft.headers,
         models: draft.models,
         discoverModelsOnStartup: draft.discoverModelsOnStartup,
@@ -141,6 +147,12 @@ function AddOpenAICompatibleDialog({ open, onOpenChange, onAdd }: AddOpenAICompa
                     }
                   />
                 </Field>
+
+                <ApiTypeField
+                  id="provider-api-type"
+                  value={draft.apiType}
+                  onChange={(apiType) => setDraft((current) => ({ ...current, apiType }))}
+                />
 
                 <Field>
                   <FieldLabel htmlFor="provider-api-key">API Key</FieldLabel>

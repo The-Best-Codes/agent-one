@@ -30,6 +30,7 @@ import {
   setCustomProviderApiKeyAtom,
 } from "@/lib/jotai/custom-provider-api-key-atoms";
 import {
+  type CustomProviderApiType,
   customProvidersAtom,
   getCustomProviderAtom,
   updateCustomProviderAtom,
@@ -63,6 +64,7 @@ interface ProviderEntry extends ProviderRef {
 
 export interface ProviderState extends ProviderEntry {
   baseUrl?: string;
+  apiType?: CustomProviderApiType;
   modelListUrl?: string;
   enabled: boolean;
   isSetUp: boolean;
@@ -77,6 +79,7 @@ export interface ProviderState extends ProviderEntry {
 interface ProviderUpdates {
   name?: string;
   baseUrl?: string;
+  apiType?: CustomProviderApiType;
   enabled?: boolean;
   setUp?: boolean;
   discoverModelsOnStartup?: boolean;
@@ -171,6 +174,7 @@ const providerStateAtomFamily = atomFamily((key: string) =>
       id,
       name: provider.name,
       baseUrl: provider.baseUrl,
+      apiType: kind === "custom" ? get(getCustomProviderAtom(id))?.apiType : undefined,
       modelListUrl: provider.baseUrl.trim() || undefined,
       enabled: provider.enabled,
       isSetUp: true,
@@ -199,7 +203,7 @@ export function getProviderApiKeyAtom({ kind, id }: ProviderRef): Atom<string> {
 export const updateProviderAtom = atom(
   null,
   (get, set, { kind, id }: ProviderRef, updates: ProviderUpdates) => {
-    const { name, baseUrl, setUp, ...sharedUpdates } = updates;
+    const { name, baseUrl, apiType, setUp, ...sharedUpdates } = updates;
 
     if (kind === "built-in") {
       const setUpAfterEdit = get(getProviderStateAtom({ kind, id }))?.isSetUp ? undefined : false;
@@ -224,6 +228,7 @@ export const updateProviderAtom = atom(
       ...sharedUpdates,
       ...(name === undefined ? {} : { name }),
       ...(baseUrl === undefined ? {} : { baseUrl }),
+      ...(apiType === undefined ? {} : { apiType }),
     });
   },
 );

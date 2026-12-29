@@ -1,4 +1,6 @@
+import { createOpenAI, type OpenAILanguageModelResponsesOptions } from "@ai-sdk/openai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+import { defaultSettingsMiddleware, wrapLanguageModel } from "ai";
 
 import { fetchLmStudioModels } from "@/lib/ai/providers/lm-studio-models";
 import { providerFetch } from "@/lib/ai/providers/provider-fetch";
@@ -35,7 +37,35 @@ function buildRequestHeaders(apiKey?: string, headers?: Record<string, string>) 
   };
 }
 
+function createResponsesProvider(provider: CustomProvider, apiKey: string) {
+  const openai = createOpenAI({
+    name: provider.id,
+    apiKey: apiKey || "not-required",
+    baseURL: provider.baseUrl,
+    fetch: providerFetch,
+    headers: provider.headers,
+  });
+
+  return {
+    languageModel: (modelId: string) =>
+      wrapLanguageModel({
+        model: openai.responses(modelId),
+        middleware: defaultSettingsMiddleware({
+          settings: {
+            providerOptions: {
+              openai: { store: false } satisfies OpenAILanguageModelResponsesOptions,
+            },
+          },
+        }),
+      }),
+  };
+}
+
 export function createCustomProvider(provider: CustomProvider, apiKey: string) {
+  if (provider.apiType === "responses") {
+    return createResponsesProvider(provider, apiKey);
+  }
+
   return createOpenAICompatible({
     name: provider.id,
     apiKey: apiKey || "not-required",
