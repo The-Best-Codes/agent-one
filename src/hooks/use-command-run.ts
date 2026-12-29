@@ -11,6 +11,7 @@ import {
   subscribeExecuteCommandLiveState,
 } from "@/lib/ai/tools/executeCommand";
 import { TOOL_CANCELLED_BY_USER_SYMBOL } from "@/lib/constants";
+import type { RunStatus } from "@/lib/run-status";
 
 const EMPTY_OUTPUT: ExecuteCommandOutput = {
   stdout: "",
@@ -47,24 +48,42 @@ function getTerminalOutput(
   return { text, totalLength: text.length };
 }
 
-function getStatusText(
+function getRunStatus(
   part: ToolUIPart,
   output: ExecuteCommandOutput,
   isBackgrounded: boolean,
   isPending: boolean,
   isInterrupted: boolean,
-) {
-  if (isBackgrounded) return "Running in background";
-  if (part.state === "output-error") {
-    return part.errorText === TOOL_CANCELLED_BY_USER_SYMBOL ? "Cancelled" : "Error";
+): RunStatus {
+  if (isBackgrounded) {
+    return {
+      text: "Running in background",
+      label: "In background",
+      tone: "running",
+      showsElapsed: true,
+    };
   }
-  if (isPending) return "Running";
-  if (isInterrupted) return "Interrupted";
-  if (output.timedOut) return "Timed out";
-  if (output.stopped) return "Stopped";
-  if (output.skipped) return "Skipped";
-  if (output.exitCode) return `Exit code ${output.exitCode}`;
-  return output.error ? "Error" : "Finished";
+  if (part.state === "output-error") {
+    return part.errorText === TOOL_CANCELLED_BY_USER_SYMBOL
+      ? { text: "Cancelled", label: "Cancelled", tone: "neutral" }
+      : { text: "Error", label: "Error", tone: "error" };
+  }
+  if (isPending) return { text: "Running", label: "Running", tone: "running", showsElapsed: true };
+  if (isInterrupted) return { text: "Interrupted", label: "Interrupted", tone: "neutral" };
+  if (output.timedOut) return { text: "Timed out", label: "Timed out", tone: "neutral" };
+  if (output.stopped) return { text: "Stopped", label: "Stopped", tone: "neutral" };
+  if (output.skipped) return { text: "Skipped", label: "Skipped", tone: "neutral" };
+  if (output.exitCode) {
+    return {
+      text: `Exit code ${output.exitCode}`,
+      label: `Exit ${output.exitCode}`,
+      tone: "error",
+    };
+  }
+  if (output.signal) return { text: "Crashed", label: "Crashed", tone: "error" };
+  return output.error
+    ? { text: "Error", label: "Error", tone: "error" }
+    : { text: "Finished", label: "Finished", tone: "success" };
 }
 
 export function useCommandRun(part: ToolUIPart) {
@@ -92,6 +111,7 @@ export function useCommandRun(part: ToolUIPart) {
     part.state === "output-error" && part.errorText !== TOOL_CANCELLED_BY_USER_SYMBOL
       ? part.errorText
       : output.error;
+  const status = getRunStatus(part, output, isBackgrounded, isPending, isInterrupted);
 
   return {
     command: input?.command || "unknown command",
@@ -101,7 +121,10 @@ export function useCommandRun(part: ToolUIPart) {
     terminalOutput: getTerminalOutput(output, liveState),
     isBackgrounded,
     isRunning: isPending || isBackgrounded,
-    statusText: getStatusText(part, output, isBackgrounded, isPending, isInterrupted),
+    status,
+    statusText: status.text,
+    startedAt: liveState?.startedAt,
+    endedAt: liveState?.endedAt,
     controls: isActive
       ? {
           kind: "command" as const,

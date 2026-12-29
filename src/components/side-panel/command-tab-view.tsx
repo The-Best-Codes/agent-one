@@ -1,9 +1,10 @@
-import { IconTerminal2 } from "@tabler/icons-react";
+import { IconPlayerSkipForward, IconPlayerStopFilled, IconTerminal2 } from "@tabler/icons-react";
 import type { Terminal } from "@termysh/web";
 import type { ToolUIPart, UIMessage } from "ai";
 import { useEffect, useRef } from "react";
 
-import { RunControls } from "@/components/chat/messages/parts/run-controls";
+import { CopyButton } from "@/components/common/copy-button";
+import { Button } from "@/components/ui/button";
 import {
   Empty,
   EmptyDescription,
@@ -18,6 +19,8 @@ import { getSubagentMessage } from "@/hooks/use-subagent-run";
 import { useTheme } from "@/hooks/use-theme";
 import { getSubAgentLiveState } from "@/lib/ai/tools/subAgent";
 import { createTerminal, getTerminalTheme } from "@/lib/terminal";
+
+import { RunStatusBadge } from "./run-status";
 
 const HIDE_CURSOR = "\x1b[?25l";
 const SKIPPED_OUTPUT_TEXT = "\n[some output was skipped]\n";
@@ -84,24 +87,54 @@ function CommandTerminal({
 }
 
 function CommandTabContent({ part }: { part: ToolUIPart }) {
-  const { command, actionLabel, terminalOutput, controls, isRunning, statusText, errorText } =
+  const { command, actionLabel, terminalOutput, controls, status, startedAt, endedAt, errorText } =
     useCommandRun(part);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="command-tab">
-      <div className="border-border flex min-h-9 shrink-0 items-center gap-1 border-b px-3 py-1.5 text-sm">
-        {isRunning ? <Spinner /> : <IconTerminal2 className="size-4 shrink-0" />}
-        {actionLabel && (
-          <span className="min-w-0 truncate font-bold" title={actionLabel}>
-            {actionLabel}
-          </span>
-        )}
-        <span className="text-muted-foreground shrink-0">{statusText}</span>
-        <div className="ml-auto">{controls && <RunControls {...controls} />}</div>
+      <div className="flex shrink-0 flex-col gap-2 border-b p-3">
+        <div className="flex min-h-6 items-center gap-2">
+          <IconTerminal2 className="size-4 shrink-0" />
+          <h2 className="min-w-0 flex-1 truncate text-sm font-semibold" title={actionLabel}>
+            {actionLabel ?? "Command"}
+          </h2>
+          <RunStatusBadge status={status} startedAt={startedAt} endedAt={endedAt} />
+          {controls?.onMoveToBackground && (
+            <Button
+              variant="secondary"
+              size="icon-xs"
+              aria-label="Run command in background"
+              title="Run in background (AgentOne continues without waiting)"
+              onClick={controls.onMoveToBackground}
+            >
+              <IconPlayerSkipForward />
+            </Button>
+          )}
+          {controls && (
+            <Button variant="destructive" size="xs" onClick={controls.onStop}>
+              <IconPlayerStopFilled data-icon="inline-start" />
+              Stop
+            </Button>
+          )}
+        </div>
+        <div className="bg-muted/50 flex h-8 min-w-0 items-center gap-2 rounded-md border pr-1 pl-2.5 font-mono text-xs">
+          <span className="text-muted-foreground select-none">$</span>
+          <code className="min-w-0 flex-1 truncate" title={command}>
+            {command}
+          </code>
+          <CopyButton
+            text={command}
+            size="icon-xs"
+            className="size-6"
+            variants={{ idle: "ghost", copying: "ghost", success: "ghost", error: "ghost" }}
+            aria-label="Copy command"
+            title="Copy command"
+          />
+        </div>
       </div>
       <CommandTerminal key={command} command={command} {...terminalOutput} />
       {errorText && (
-        <div className="text-destructive max-h-32 shrink-0 overflow-y-auto p-3 text-xs wrap-anywhere whitespace-pre-wrap">
+        <div className="text-destructive max-h-32 shrink-0 overflow-y-auto border-t p-3 text-xs wrap-anywhere whitespace-pre-wrap">
           {errorText}
         </div>
       )}

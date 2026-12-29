@@ -10,12 +10,14 @@ import { useWebAuth } from "@/contexts/web-auth/web-auth-hooks";
 import {
   modelListDataAtom,
   type ModelListData,
+  type ModelPricing,
   type ModelRecord,
 } from "@/lib/ai/models/model-list";
 import { createCustomProvider } from "@/lib/ai/providers/custom-provider-factory";
 import { createLocalProvider } from "@/lib/ai/providers/local-provider-factory";
 import {
   mapDirectoryModelToMetadata,
+  mergeModelOverride,
   normalizeProviderModelMetadata,
   type ProviderModelMetadata,
 } from "@/lib/ai/providers/provider-models";
@@ -52,6 +54,7 @@ export interface ModelData {
   supportsAttachments: boolean;
   supportsReasoning: boolean;
   contextWindow?: number;
+  pricing?: ModelPricing;
 }
 
 export type ToolBehavior = "default" | "ask" | "auto" | "yolo" | "disable";
@@ -192,13 +195,9 @@ function mapDirectoryModels(
     const directoryModel = modelMap.get(override.id);
     modelMap.set(
       override.id,
-      normalizeProviderModelMetadata({
-        ...directoryModel,
-        ...override,
-        supportsImageInput: override.supportsImageInput ?? directoryModel?.supportsImageInput,
-        supportsAttachments: override.supportsAttachments ?? directoryModel?.supportsAttachments,
-        supportsReasoning: override.supportsReasoning ?? directoryModel?.supportsReasoning,
-      }),
+      directoryModel
+        ? mergeModelOverride(directoryModel, override)
+        : normalizeProviderModelMetadata(override),
     );
   }
 
@@ -218,6 +217,7 @@ function mapDirectoryModels(
           supportsAttachments: model.supportsAttachments ?? false,
           supportsReasoning: model.supportsReasoning ?? false,
           contextWindow: model.contextWindow,
+          pricing: model.pricing,
         },
       })),
   );
@@ -242,6 +242,7 @@ function mapProviderModels(
         supportsAttachments: model.supportsAttachments ?? false,
         supportsReasoning: model.supportsReasoning ?? false,
         contextWindow: model.contextWindow,
+        pricing: model.pricing,
       },
     })),
   );
@@ -318,6 +319,23 @@ export const modelNamesAtom = atom(
         model.id,
         model.providerId === "agent-one" ? model.provider : model.name,
       ]),
+    ),
+);
+
+export const modelPricingAtom = atom(
+  (get) =>
+    new Map(
+      [
+        ...PROVIDER_REGISTRY.map((provider) => get(directoryProviderModelsAtomFamily(provider.id))),
+        ...get(normalizedLocalProvidersAtom).map((provider) =>
+          mapLocalProviderModels(provider, ""),
+        ),
+        ...get(normalizedCustomProvidersAtom).map((provider) =>
+          mapCustomProviderModels(provider, ""),
+        ),
+      ].flatMap(({ models }) =>
+        models.flatMap(({ id, pricing }) => (pricing ? [[id, pricing] as const] : [])),
+      ),
     ),
 );
 

@@ -10,10 +10,13 @@ import { encryptedSyncManager } from "@/lib/sync/encrypted-sync-manager";
 const STORAGE_KEY = "agent-one-custom-providers";
 const SYNC_PREFIX = "customProvider:";
 
+export type CustomProviderApiType = "chat-completions" | "responses";
+
 export interface CustomProvider {
   id: string;
   name: string;
   baseUrl: string;
+  apiType?: CustomProviderApiType;
   headers: Record<string, string>;
   enabled: boolean;
   models: ProviderModelMetadata[];
@@ -103,6 +106,7 @@ function parseSyncedProvider(id: string, value: unknown): CustomProvider | null 
     id,
     name: p.name,
     baseUrl: p.baseUrl,
+    apiType: p.apiType === "responses" ? "responses" : undefined,
     headers: p.headers && typeof p.headers === "object" ? p.headers : {},
     enabled: p.enabled !== false,
     discoverModelsOnStartup:

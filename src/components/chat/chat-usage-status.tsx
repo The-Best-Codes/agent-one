@@ -1,6 +1,6 @@
 import NumberFlow from "@number-flow/react";
 import { IconChevronLeft } from "@tabler/icons-react";
-import { useAtom } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
 import { useEffect, useMemo, useState } from "react";
 
 import { AutoCompactControls } from "@/components/chat/auto-compact-controls";
@@ -19,6 +19,7 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useChatLoading, useChatMessages } from "@/contexts/chat/chat-hooks";
 import { useModel } from "@/contexts/model/model-hooks";
+import { modelPricingAtom } from "@/hooks/ai/use-model-catalog";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { calculateChatUsageFromMessages } from "@/lib/ai/chat-usage";
 import { getContextTokens } from "@/lib/ai/compaction";
@@ -84,7 +85,11 @@ export const ChatUsageStatus = () => {
   const [isSidebarCollapsed] = useAtom(sidebarCollapsedAtom);
   const [collapsedLayout] = useAtom(settingAtoms.COLLAPSED_SIDEBAR_LAYOUT);
   const [delayPassed, setDelayPassed] = useState(false);
-  const currentUsage = useMemo(() => calculateChatUsageFromMessages(messages), [messages]);
+  const modelPricing = useAtomValue(modelPricingAtom);
+  const currentUsage = useMemo(
+    () => calculateChatUsageFromMessages(messages, modelPricing),
+    [messages, modelPricing],
+  );
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [contextOpen, setContextOpen] = useState(false);
   const isDesktop = useMediaQuery("(min-width: 768px)");

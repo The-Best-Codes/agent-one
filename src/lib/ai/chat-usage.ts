@@ -1,9 +1,7 @@
 import type { LanguageModelUsage, UIMessage } from "ai";
-import { getDefaultStore } from "jotai";
 
 import { isCompactionPart } from "@/lib/ai/compaction";
-import { modelListDataAtom, type ModelRecord } from "@/lib/ai/models/model-list";
-import { PROVIDER_IDS } from "@/lib/ai/providers/registry";
+import type { ModelPricing } from "@/lib/ai/models/model-list";
 
 const TOKENS_PER_MILLION = 1_000_000;
 
@@ -90,20 +88,7 @@ function sanitizeNumber(value: number | undefined): number {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
-export function getModelCostByChatModelId(
-  chatModelId: string | undefined,
-): ModelRecord["pricing"] | undefined {
-  if (!chatModelId) return undefined;
-
-  const modelList = getDefaultStore().get(modelListDataAtom);
-  for (const id of PROVIDER_IDS) {
-    if (!chatModelId.startsWith(`${id}-`)) continue;
-    const model = modelList[id]?.models[chatModelId.slice(id.length + 1)];
-    if (model) return model.pricing;
-  }
-
-  return undefined;
-}
+export type ModelPricingById = ReadonlyMap<string, ModelPricing>;
 
 export function normalizeUsage(usage: MessageTokenUsage | LanguageModelUsage | undefined) {
   const reasoningTokens = sanitizeNumber(usage?.outputTokenDetails?.reasoningTokens);
@@ -169,7 +154,7 @@ export function addModelTokenUsage(
 
 export function calculateCostUsdFromUsage(
   usage: MessageTokenUsage | LanguageModelUsage | undefined,
-  modelCost: ModelRecord["pricing"] | undefined,
+  modelCost: ModelPricing | undefined,
 ): number {
   if (!modelCost || !usage) return 0;
 
@@ -181,7 +166,8 @@ export function calculateCostUsdFromUsage(
 
   const inputCost = (normalized.noCacheInputTokens * (modelCost.input ?? 0)) / TOKENS_PER_MILLION;
   const cacheReadCost =
-    (normalized.cacheReadTokens * (modelCost.cache_read ?? 0)) / TOKENS_PER_MILLION;
+    (normalized.cacheReadTokens * (modelCost.cache_read ?? modelCost.input ?? 0)) /
+    TOKENS_PER_MILLION;
   const cacheWriteCost =
     (normalized.cacheWriteTokens * (modelCost.cache_write ?? modelCost.input ?? 0)) /
     TOKENS_PER_MILLION;
@@ -220,20 +206,12 @@ export function getLastAssistantUsage(messages: UIMessage[]) {
   return createEmptyUsage();
 }
 
-export function calculateMessageCostFromMetadata(
-  metadata: ChatMessageMetadata | undefined,
-): number | null {
-  if (!metadata?.modelId) return null;
-  const pricing = getModelCostByChatModelId(metadata.modelId);
-  if (!pricing) return null;
-  return calculateCostUsdFromUsage(metadata.totalUsage, pricing);
-}
-
 function addUsageToSummary(
   summary: ChatUsageSummary,
   modelId: string | undefined,
   tokenUsage: MessageTokenUsage | undefined,
   costUsage: MessageTokenUsage | undefined,
+  pricingById: ModelPricingById,
 ) {
   const tokens = summarizeUsage(tokenUsage);
   summary.inputTokens += tokens.inputTokens;
@@ -243,50 +221,63 @@ function addUsageToSummary(
   summary.cacheWriteTokens += tokens.cacheWriteTokens;
   summary.reasoningTokens += tokens.reasoningTokens;
 
-  const cost = calculateMessageCostFromMetadata({ modelId, totalUsage: costUsage });
-  if (cost !== null) {
-    summary.totalCostUsd += cost;
-  } else if (tokens.totalTokens > 0) {
-    summary.hasUnknownCost = true;
-  }
+  const pricing = modelId ? pricingById.get(modelId) : undefined;
+  summary.totalCostUsd += calculateCostUsdFromUsage(costUsage, pricing);
+  summary.hasUnknownCost ||= pricing
+    ? (pricing.input === undefined && tokens.inputTokens > 0) ||
+      (pricing.output === undefined && tokens.outputTokens > 0)
+    : tokens.totalTokens > 0;
 }
 
 function addMessageToSummary(
   summary: ChatUsageSummary,
   message: UIMessage,
   tokenUsageKey: "usage" | "totalUsage",
+  pricingById: ModelPricingById,
 ) {
   if (message.role !== "assistant") return;
 
   for (const part of message.parts) {
     if (!isCompactionPart(part) || !part.data.usage) continue;
 
-    addUsageToSummary(summary, part.data.modelId, part.data.usage, part.data.usage);
+    addUsageToSummary(summary, part.data.modelId, part.data.usage, part.data.usage, pricingById);
   }
 
   const metadata = message.metadata as ChatMessageMetadata | undefined;
   if (!metadata || typeof metadata !== "object") return;
 
   metadata.additionalUsage?.forEach(({ modelId, usage }) =>
-    addUsageToSummary(summary, modelId, usage, usage),
+    addUsageToSummary(summary, modelId, usage, usage, pricingById),
   );
-  addUsageToSummary(summary, metadata.modelId, metadata[tokenUsageKey], metadata.totalUsage);
+  addUsageToSummary(
+    summary,
+    metadata.modelId,
+    metadata[tokenUsageKey],
+    metadata.totalUsage,
+    pricingById,
+  );
 }
 
 function createEmptySummary(): ChatUsageSummary {
   return { ...createEmptyUsage(), totalCostUsd: 0, hasUnknownCost: false };
 }
 
-export function calculateMessageUsage(message: UIMessage): ChatUsageSummary {
+export function calculateMessageUsage(
+  message: UIMessage,
+  pricingById: ModelPricingById,
+): ChatUsageSummary {
   const summary = createEmptySummary();
-  addMessageToSummary(summary, message, "totalUsage");
+  addMessageToSummary(summary, message, "totalUsage", pricingById);
   return summary;
 }
 
-export function calculateChatUsageFromMessages(messages: UIMessage[]): ChatUsageSummary {
+export function calculateChatUsageFromMessages(
+  messages: UIMessage[],
+  pricingById: ModelPricingById,
+): ChatUsageSummary {
   const summary = createEmptySummary();
   for (const message of messages) {
-    addMessageToSummary(summary, message, "usage");
+    addMessageToSummary(summary, message, "usage", pricingById);
   }
   return summary;
 }

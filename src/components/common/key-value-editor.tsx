@@ -25,7 +25,7 @@ function isBlank([key, value]: DraftEntry): boolean {
 function toRecord(draft: DraftEntry[]): Record<string, string> {
   const result: Record<string, string> = {};
   for (const entry of draft) {
-    if (!isBlank(entry)) result[entry[0]] = entry[1];
+    if (entry[0].trim()) result[entry[0]] = entry[1];
   }
   return result;
 }
@@ -84,6 +84,7 @@ const HTTP_HEADERS_COPY: KeyValueEditorCopy = {
 interface KeyValueEditorProps {
   id: string;
   onChange: (record: Record<string, string>) => void;
+  onValidityChange?: (isValid: boolean) => void;
 }
 
 export function EnvVarsEditor({
@@ -104,6 +105,7 @@ function KeyValueEditor({
   id,
   record,
   onChange,
+  onValidityChange,
   copy,
 }: KeyValueEditorProps & { record: Record<string, string>; copy: KeyValueEditorCopy }) {
   const [syncedRecord, setSyncedRecord] = useState(record);
@@ -111,16 +113,19 @@ function KeyValueEditor({
   const [visibleValues, setVisibleValues] = useState<Set<number>>(new Set());
   const keyInputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
+  const savesOnEdit = onValidityChange !== undefined;
+  const hasChanges = JSON.stringify(toRecord(draft)) !== JSON.stringify(record);
+
   if (syncedRecord !== record) {
     setSyncedRecord(record);
-    setDraft(toDraft(record));
-    setVisibleValues(new Set());
+    if (!savesOnEdit || hasChanges) {
+      setDraft(toDraft(record));
+      setVisibleValues(new Set());
+    }
   }
 
   const duplicateKeys = useMemo(() => getDuplicateKeys(draft), [draft]);
   const emptyKeys = hasEmptyKeys(draft);
-
-  const hasChanges = JSON.stringify(toRecord(draft)) !== JSON.stringify(record);
   const canSave = hasChanges && !emptyKeys && duplicateKeys.size === 0;
 
   const addEntry = () => {
@@ -132,17 +137,25 @@ function KeyValueEditor({
     setDraft((prev) => [...prev, ["", ""]]);
   };
 
+  const updateDraft = (next: DraftEntry[]) => {
+    setDraft(next);
+    if (savesOnEdit) {
+      onChange(toRecord(next));
+      onValidityChange(!hasEmptyKeys(next) && getDuplicateKeys(next).size === 0);
+    }
+  };
+
   const updateKey = (index: number, newKey: string) => {
-    setDraft((prev) => prev.map((entry, i) => (i === index ? [newKey, entry[1]] : entry)));
+    updateDraft(draft.map((entry, i) => (i === index ? [newKey, entry[1]] : entry)));
   };
 
   const updateValue = (index: number, newValue: string) => {
-    setDraft((prev) => prev.map((entry, i) => (i === index ? [entry[0], newValue] : entry)));
+    updateDraft(draft.map((entry, i) => (i === index ? [entry[0], newValue] : entry)));
   };
 
   const removeEntry = (index: number) => {
     const next = draft.filter((_, i) => i !== index);
-    setDraft(next);
+    updateDraft(next);
     setVisibleValues((prev) => {
       const updated = new Set<number>();
       for (const v of prev) {
@@ -151,7 +164,7 @@ function KeyValueEditor({
       }
       return updated;
     });
-    if (!hasEmptyKeys(next) && getDuplicateKeys(next).size === 0) {
+    if (!savesOnEdit && !hasEmptyKeys(next) && getDuplicateKeys(next).size === 0) {
       onChange(toRecord(next));
     }
   };
@@ -253,7 +266,7 @@ function KeyValueEditor({
           )}
         </div>
         <div className="bg-muted/50 flex flex-wrap items-center justify-between gap-1 border-t p-1.5">
-          {hasChanges ? (
+          {(hasChanges || emptyKeys) && !savesOnEdit ? (
             <div className="flex items-center gap-1">
               <Button type="button" size="sm" onClick={handleSave} disabled={!canSave}>
                 <IconDeviceFloppy data-icon="inline-start" />

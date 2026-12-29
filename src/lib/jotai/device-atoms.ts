@@ -84,6 +84,13 @@ export const hideAgentOneModelsAtom = atomWithStorage(
   { getOnInit: true },
 );
 
+export const showEnabledProvidersFirstAtom = atomWithStorage(
+  "agent-one-show-enabled-providers-first",
+  true,
+  undefined,
+  { getOnInit: true },
+);
+
 export const releaseNotesLastSeenVersionAtom = atomWithStorage<string | null>(
   "agent-one-release-notes-last-seen-version",
   null,

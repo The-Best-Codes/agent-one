@@ -19,7 +19,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useChatStatus } from "@/contexts/chat/chat-hooks";
-import { modelNamesAtom } from "@/hooks/ai/use-model-catalog";
+import { modelNamesAtom, modelPricingAtom } from "@/hooks/ai/use-model-catalog";
 import {
   calculateMessageUsage,
   type ChatMessageMetadata,
@@ -59,9 +59,10 @@ function getMessageCost(
 function MessageMenuItems({ message, onBranch }: MessageMenuProps) {
   const { status } = useChatStatus();
   const modelNames = useAtomValue(modelNamesAtom);
+  const modelPricing = useAtomValue(modelPricingAtom);
   const { durationMs, modelId } = (message.metadata ?? {}) as ChatMessageMetadata;
   const modelName = modelId && modelNames.get(modelId);
-  const usage = calculateMessageUsage(message);
+  const usage = calculateMessageUsage(message, modelPricing);
   const { totalTokens } = usage;
   const cost = getMessageCost(usage, modelId);
   const hasDetails = durationMs !== undefined || modelName || totalTokens > 0 || cost;
