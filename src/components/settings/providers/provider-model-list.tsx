@@ -16,6 +16,7 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 
 import { SearchInput } from "@/components/common/search-input";
 import {
+  type ModelDraft,
   NEW_MODEL_DRAFT,
   parseModelDraft,
   toModelDraft,
@@ -125,17 +126,29 @@ interface ModelRowProps {
 
 function AddModelForm({ existingIds, builtInModels, onAdd, onCancel }: AddModelFormProps) {
   const [id, setId] = useState("");
-  const [draft, setDraft] = useState(NEW_MODEL_DRAFT);
+  const [edits, setEdits] = useState<Partial<ModelDraft>>({});
 
   const trimmedId = id.trim();
   const isDuplicate = existingIds.includes(trimmedId);
   const builtInModel = builtInModels.find((model) => model.id === trimmedId);
+  const draft: ModelDraft = {
+    ...(builtInModel ? toModelDraft(builtInModel) : NEW_MODEL_DRAFT),
+    ...edits,
+  };
   const details = parseModelDraft(draft, builtInModel);
   const isValid = trimmedId !== "" && !isDuplicate && details !== null;
 
+  const handleDraftChange = (next: ModelDraft) => {
+    const changes = Object.entries(next).filter(
+      ([key, value]) => value !== draft[key as keyof ModelDraft],
+    );
+    setEdits((current) => ({ ...current, ...Object.fromEntries(changes) }));
+  };
+
   const handleAdd = () => {
     if (isValid) {
-      onAdd(markAddedByUser({ id: trimmedId, ...details }));
+      const model = { id: trimmedId, ...details };
+      onAdd(builtInModel ? markEditedFields(builtInModel, model) : markAddedByUser(model));
     }
   };
 
@@ -166,7 +179,7 @@ function AddModelForm({ existingIds, builtInModels, onAdd, onCancel }: AddModelF
             )}
           </Field>
 
-          <ModelFormFields draft={draft} onChange={setDraft} />
+          <ModelFormFields draft={draft} onChange={handleDraftChange} />
         </FieldGroup>
       </div>
 
