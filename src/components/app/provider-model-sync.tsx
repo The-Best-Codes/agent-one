@@ -11,15 +11,11 @@ export function ProviderModelSync() {
   const isModelListReady = useAtomValue(modelListStartupCompleteAtom);
 
   useEffect(() => {
-    void discoverModelsAutomatically(["self-hosted"]);
-  }, []);
-
-  useEffect(() => {
     if (!isModelListReady) {
       return;
     }
 
-    void discoverModelsAutomatically(["custom", "built-in"]);
+    void discoverModelsAutomatically(["self-hosted", "custom", "built-in"]);
     let lastDiscovery = Date.now();
 
     const interval = setInterval(() => {

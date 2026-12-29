@@ -166,10 +166,10 @@ function enrichModels(models: DiscoveredModel[], baseUrl: string) {
 
   return models.map((model) => {
     const known = directoryModels.get(model.id);
-    return mergeModelFields(
-      known ? mergeModelFields(known, model) : model,
-      guesses.get(toModelKey(model.id)),
-    );
+    return {
+      ...(known ? mergeModelFields(known, model) : model),
+      guess: guesses.get(toModelKey(model.id)),
+    };
   });
 }
 

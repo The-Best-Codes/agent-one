@@ -16,7 +16,9 @@ export interface ProviderModelMetadata {
 }
 
 export type DiscoveredModel = Pick<ProviderModelMetadata, "id"> &
-  Partial<Omit<ProviderModelMetadata, "editedFields">>;
+  Partial<Omit<ProviderModelMetadata, "editedFields">> & {
+    guess?: Partial<Omit<ProviderModelMetadata, "id" | "editedFields">>;
+  };
 
 const MODEL_FIELDS = [
   "name",
@@ -69,6 +71,10 @@ export function markEditedFields(
     if (!isSameField(previous, next, field)) editedFields.add(field);
   }
   return { ...next, editedFields: [...editedFields] };
+}
+
+export function markAddedByUser(model: ProviderModelMetadata): ProviderModelMetadata {
+  return { ...model, editedFields: MODEL_FIELDS.filter((field) => model[field] !== undefined) };
 }
 
 export function isSameModelMetadata(left: ProviderModelMetadata, right: ProviderModelMetadata) {
@@ -158,14 +164,14 @@ function mergeDiscoveredModel(
 ): ProviderModelMetadata {
   if (!existing) {
     return normalizeProviderModelMetadata({
-      ...mergeModelFields(discovered, DISCOVERY_DEFAULTS),
+      ...mergeModelFields(mergeModelFields(discovered, discovered.guess), DISCOVERY_DEFAULTS),
       editedFields: [],
     });
   }
 
   const editedFields = getEditedFields(existing);
   const merged = normalizeProviderModelMetadata({
-    ...mergeModelFields(discovered, existing),
+    ...mergeModelFields(mergeModelFields(discovered, existing), discovered.guess),
     ...pickFields(existing, editedFields),
     editedFields,
   });

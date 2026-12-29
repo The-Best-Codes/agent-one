@@ -31,6 +31,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useReportChanges } from "@/hooks/use-report-changes";
 import type { ProviderGuide } from "@/lib/ai/providers/provider-info";
+import type { UpdateModels } from "@/lib/ai/providers/provider-models";
 import type { CustomProviderApiType } from "@/lib/jotai/custom-provider-atoms";
 import {
   discoverProviderModels,
@@ -38,6 +39,7 @@ import {
   getProviderStateAtom,
   setProviderApiKeyAtom,
   updateProviderAtom,
+  updateProviderModelsAtom,
   type ProviderKind,
   type ProviderRef,
   type ProviderState,
@@ -250,6 +252,7 @@ function ProviderDialogBody({
   const savedState = useAtomValue(getProviderStateAtom(provider));
   const savedApiKey = useAtomValue(getProviderApiKeyAtom(provider));
   const updateProvider = useSetAtom(updateProviderAtom);
+  const updateProviderModels = useSetAtom(updateProviderModelsAtom);
   const setApiKey = useSetAtom(setProviderApiKeyAtom);
   const [draft, setDraft] = useState<ProviderDraft>({});
   const [headersValid, setHeadersValid] = useState(true);
@@ -278,6 +281,25 @@ function ProviderDialogBody({
 
   const updateDraft = (updates: ProviderDraft) =>
     setDraft((current) => ({ ...current, ...updates }));
+
+  const updateDraftModels = (updateModels: UpdateModels) =>
+    setDraft((current) => ({
+      ...current,
+      models: updateModels(current.models ?? savedState.models),
+    }));
+
+  const handleAutoFetch = (updateModels: UpdateModels) => {
+    const connectionChanged = "baseUrl" in changes || "apiKey" in changes || "headers" in changes;
+    if (connectionChanged) {
+      updateDraftModels(updateModels);
+      return;
+    }
+
+    updateProviderModels(provider, updateModels);
+    setDraft((current) =>
+      current.models ? { ...current, models: updateModels(current.models) } : current,
+    );
+  };
 
   const saveChanges = async (extraUpdates?: ProviderUpdates) => {
     const { apiKey: nextApiKey, ...updates } = changes;
@@ -362,12 +384,8 @@ function ProviderDialogBody({
                   ? "Download the model list or add a model yourself."
                   : `Find models from ${state.name} or add one yourself.`
               }
-              onChange={(updateModels) =>
-                setDraft((current) => ({
-                  ...current,
-                  models: updateModels(current.models ?? savedState.models),
-                }))
-              }
+              onChange={updateDraftModels}
+              onAutoFetch={handleAutoFetch}
             />
           </TabsContent>
           <TabsContent value="settings" forceMount className="data-[state=inactive]:hidden">

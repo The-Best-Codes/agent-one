@@ -64,6 +64,7 @@ import {
   getProviderModelName,
   haveModelsChanged,
   isSameModelMetadata,
+  markAddedByUser,
   markEditedFields,
   mergeDiscoveredModels,
   mergeModelOverride,
@@ -85,6 +86,7 @@ interface ProviderModelListProps {
   autoFetchOnMount: boolean;
   emptyDescription: string;
   onChange: (updateModels: UpdateModels) => void;
+  onAutoFetch?: (updateModels: UpdateModels) => void;
 }
 
 interface AddModelFormProps {
@@ -133,7 +135,7 @@ function AddModelForm({ existingIds, builtInModelIds, onAdd, onCancel }: AddMode
 
   const handleAdd = () => {
     if (isValid) {
-      onAdd({ id: trimmedId, ...details });
+      onAdd(markAddedByUser({ id: trimmedId, ...details }));
     }
   };
 
@@ -389,6 +391,7 @@ export function ProviderModelList({
   autoFetchOnMount,
   emptyDescription,
   onChange,
+  onAutoFetch = onChange,
 }: ProviderModelListProps) {
   const [isAdding, setIsAdding] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -490,7 +493,7 @@ export function ProviderModelList({
     onChange((current) => current.filter((model) => model.id !== modelId));
   };
 
-  const handleFetchModels = async (removeMissing = false) => {
+  const handleFetchModels = async (removeMissing = false, applyModels = onChange) => {
     if (!baseUrl || fetchState !== "idle") {
       return;
     }
@@ -500,7 +503,7 @@ export function ProviderModelList({
     try {
       const response = await discoverModels(baseUrl, apiKey, headers, providerId);
       const foundIds = new Set(response.map((model) => model.id));
-      onChange((current) => {
+      applyModels((current) => {
         const keptModels = removeMissing
           ? current.filter((model) => foundIds.has(model.id) || builtInModelIds.has(model.id))
           : current;
@@ -521,7 +524,7 @@ export function ProviderModelList({
     }
 
     hasAutoFetchedRef.current = true;
-    void handleFetchModels();
+    void handleFetchModels(false, onAutoFetch);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
