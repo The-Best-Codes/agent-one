@@ -8,11 +8,9 @@ import {
 } from "@/components/ui/adaptive-tooltip";
 import { Badge } from "@/components/ui/badge";
 import { Spinner } from "@/components/ui/spinner";
-import { formatDuration } from "@/lib/intl";
+import { formatDuration, formatTime } from "@/lib/intl";
 import type { RunStatus, RunTone } from "@/lib/run-status";
 import { cn } from "@/lib/utils";
-
-const startTimeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
 
 function useNow(isTicking: boolean) {
   const [now, setNow] = useState(Date.now);
@@ -75,7 +73,7 @@ function RunTiming({
 }) {
   const isRunning = status.tone === "running";
   const now = useNow(isRunning);
-  const started = `${status.text} · started ${startTimeFormat.format(startedAt)}`;
+  const started = `${status.text} · started ${formatTime(startedAt)}`;
   if (isRunning) return `${started} · ${formatDuration(now - startedAt)} so far`;
   if (endedAt) return `${started} · took ${formatDuration(endedAt - startedAt)}`;
   return started;

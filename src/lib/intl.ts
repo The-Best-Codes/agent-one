@@ -7,6 +7,7 @@ const percentFormat = new Intl.NumberFormat(undefined, {
   maximumFractionDigits: 0,
 });
 const millisecondFormat = new Intl.NumberFormat(undefined, { style: "unit", unit: "millisecond" });
+const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
 const fullDateTimeFormat = new Intl.DateTimeFormat(undefined, {
   dateStyle: "long",
   timeStyle: "short",
@@ -86,6 +87,10 @@ export function formatRelativeTime(timestamp: number, now: number): string {
   const unit = RELATIVE_TIME_UNITS.find(([, size]) => Math.abs(seconds) >= size);
   if (!unit) return "just now";
   return relativeTimeFormat.format(Math.trunc(seconds / unit[1]), unit[0]);
+}
+
+export function formatTime(timestamp: number): string {
+  return timeFormat.format(timestamp);
 }
 
 export function formatFullDateTime(timestamp: number): string {

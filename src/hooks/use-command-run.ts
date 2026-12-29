@@ -80,6 +80,7 @@ function getRunStatus(
       tone: "error",
     };
   }
+  if (output.signal) return { text: "Crashed", label: "Crashed", tone: "error" };
   return output.error
     ? { text: "Error", label: "Error", tone: "error" }
     : { text: "Finished", label: "Finished", tone: "success" };

@@ -140,7 +140,6 @@ function CloseTabButton({
 }) {
   return (
     <Button
-      key="close"
       variant="ghost"
       size="icon-xs"
       aria-label={`Close ${title}`}
