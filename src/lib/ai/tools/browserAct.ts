@@ -32,7 +32,7 @@ import {
   performBrowserPageAction,
   UNSUPPORTED_URL_MESSAGE,
 } from "@/lib/browser";
-import { parseLocalPath } from "@/lib/chat-mentions";
+import { normalizeLocalPath } from "@/lib/chat-mentions";
 import {
   activateSidePanelTab,
   cancelDownload,
@@ -260,7 +260,7 @@ async function act(
   }
 
   if (action === "openFile") {
-    const path = parseLocalPath(required(input.path, "path", action));
+    const path = normalizeLocalPath(required(input.path, "path", action));
     if (!path) throw new Error("openFile needs an absolute path to a file on this computer.");
     try {
       await stat(path);

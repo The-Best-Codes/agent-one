@@ -1,3 +1,5 @@
+import type { MouseEvent } from "react";
+
 import { ChatLink } from "@/components/chat/chat-link";
 import { MentionChip } from "@/components/chat/mention-chip";
 import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item";
@@ -23,17 +25,20 @@ function getFileDescription(path: string, content: FilePreviewContent | null) {
   return `${type} · ${formatBytes(content.size)}`;
 }
 
-function LocalFile({ path, alt }: { path: string; alt?: string }) {
+function LocalFile({ path, alt, title }: { path: string; alt?: string; title?: string }) {
   const chatId = useSidePanelChatId();
   const content = useFilePreview(path, { isInline: true });
   const name = getFileName(path);
-  const open = () => openFilePreview(path, chatId);
+  const open = (event: MouseEvent) => {
+    event.preventDefault();
+    openFilePreview(path, chatId);
+  };
 
   if (content?.status === "media") {
     return (
       <button
         type="button"
-        title={alt || name}
+        title={title || alt || name}
         onClick={open}
         className={cn(
           "focus-visible:ring-ring/50 block cursor-pointer rounded-md outline-none focus-visible:ring-[3px]",
@@ -71,17 +76,27 @@ function LocalFile({ path, alt }: { path: string; alt?: string }) {
   );
 }
 
-export function MarkdownImage({ src, alt }: { src: string | null; alt?: string }) {
+export function MarkdownImage({
+  src,
+  alt,
+  title,
+}: {
+  src: string | null;
+  alt?: string;
+  title?: string;
+}) {
   if (!src) return alt;
   if (src.startsWith("streamdown:")) return null;
 
   const path = parseLocalPath(src);
-  if (path) return <LocalFile key={path} path={path} alt={alt} />;
+  if (path) return <LocalFile key={path} path={path} alt={alt} title={title} />;
 
   const mention = parseChatMentionHref(src, alt);
   if (mention) return <MentionChip mention={mention} />;
 
   const kind = getFileKind(getMediaType(src));
   if (kind !== "image" && kind !== "other") return <ChatLink href={src}>{alt || src}</ChatLink>;
-  return <img src={src} alt={alt ?? ""} className={cn("inline-block", IMAGE_CLASS)} />;
+  return (
+    <img src={src} alt={alt ?? ""} title={title} className={cn("inline-block", IMAGE_CLASS)} />
+  );
 }

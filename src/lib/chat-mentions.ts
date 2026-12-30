@@ -45,7 +45,7 @@ export function getMentionPath(mention: ChatMention): string | undefined {
 }
 
 export const CHAT_MENTION_PATTERN =
-  /!?\[([^\]\n]*)\]\((?:mention:\/\/(file|skill|chat)\/|attachment:\/\/)([^\s)]+)\)/g;
+  /\[([^\]\n]*)\]\((?:mention:\/\/(file|skill|chat)\/|attachment:\/\/)([^\s)]+)\)/g;
 
 function encodeMentionValue(value: string): string {
   return value
@@ -63,12 +63,17 @@ function decodeMentionValue(value: string): string {
 }
 
 function normalizeDrivePath(path: string): string {
-  return path.replace(/^\/(?=[A-Za-z]:[\\/])/, "");
+  const drivePath = path.replace(/^\/(?=[A-Za-z]:[\\/])/, "");
+  return /^[A-Za-z]:[\\/]/.test(drivePath) ? drivePath.replace(/\//g, "\\") : path;
+}
+
+export function normalizeLocalPath(value: string): string | undefined {
+  const path = normalizeDrivePath(value);
+  return /^(?:\/(?![\\/])|[A-Za-z]:\\)/.test(path) ? path : undefined;
 }
 
 export function parseLocalPath(url: string): string | undefined {
-  const path = normalizeDrivePath(decodeMentionValue(url.replace(/^(?:attachment|file):\/\//, "")));
-  return /^(?:\/(?![\\/])|[A-Za-z]:[\\/])/.test(path) ? path : undefined;
+  return normalizeLocalPath(decodeMentionValue(url.replace(/^(?:attachment|file):\/\//, "")));
 }
 
 function cleanLabel(label: string): string {

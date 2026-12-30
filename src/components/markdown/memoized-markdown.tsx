@@ -169,7 +169,9 @@ function createMarkdownOptions(
         );
       }
       if (node.type === RuleType.image) {
-        return <MarkdownImage key={state.key} src={node.target} alt={node.alt} />;
+        return (
+          <MarkdownImage key={state.key} src={node.target} alt={node.alt} title={node.title} />
+        );
       }
       if (node.type === RuleType.paragraph && node.children.some(isImage)) {
         const isGallery = node.children.every((child) => isImage(child) || isBlank(child));
