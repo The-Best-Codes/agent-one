@@ -1,13 +1,10 @@
 import { join, tempDir } from "@tauri-apps/api/path";
 import { mkdir, writeFile } from "@tauri-apps/plugin-fs";
 import { generateId } from "ai";
-import { atom } from "jotai";
 
 export const FILE_KINDS = ["image", "video", "audio", "pdf", "other"] as const;
 
 export type FileKind = (typeof FILE_KINDS)[number];
-
-export const attachmentPreviewAtom = atom<string | null>(null);
 
 const MEDIA_TYPES: Record<string, string> = {
   png: "image/png",

@@ -7,7 +7,7 @@ import type { UIMessage } from "ai";
 import { useAtom, useAtomValue } from "jotai";
 import { useState } from "react";
 
-import { chatMentionChips } from "@/components/composer/composer-mentions";
+import { createChatMentionChips } from "@/components/composer/composer-mentions";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 import {
@@ -18,6 +18,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useGetChatFunctions } from "@/contexts/chat/chat-hooks";
+import { useSidePanelChatId } from "@/contexts/side-panel/side-panel-hooks";
 import useMobileDetection from "@/hooks/use-mobile-detection";
 import { useTheme } from "@/hooks/use-theme";
 import type { ChatMessageMetadata } from "@/lib/ai/chat-usage";
@@ -54,6 +55,7 @@ export function UserMessageEditor({
   const [regenerateOnSave, setRegenerateOnSave] = useAtom(settingAtoms.REGENERATE_ON_SAVE);
   const markdownHighlighting = useAtomValue(settingAtoms.MARKDOWN_HIGHLIGHTING);
   const submitKey = useAtomValue(settingAtoms.SUBMIT_KEY);
+  const chatId = useSidePanelChatId();
   const { resolvedTheme } = useTheme();
   const isMobile = useMobileDetection({ anyHover: true, pointerCoarse: true, match: "all" });
   const getChatFunctions = useGetChatFunctions();
@@ -105,7 +107,7 @@ export function UserMessageEditor({
           ...(markdownHighlighting ? [markdown({ base: markdownLanguage })] : []),
           editorTheme,
           EditorView.lineWrapping,
-          chatMentionChips,
+          createChatMentionChips(chatId),
           EditorView.contentAttributes.of({
             spellcheck: "true",
             "aria-label": "Edit message",

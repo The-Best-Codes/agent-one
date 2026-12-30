@@ -17,9 +17,7 @@ import {
 } from "@codemirror/view";
 import { sep } from "@tauri-apps/api/path";
 import fuzzysort from "fuzzysort";
-import { getDefaultStore } from "jotai";
 
-import { attachmentPreviewAtom } from "@/lib/attachments";
 import {
   CHAT_MENTION_PATTERN,
   type ChatMention,
@@ -31,6 +29,7 @@ import {
   MENTION_ICON_CLASS,
 } from "@/lib/chat-mentions";
 import { getFileIconSvg, LOADING_ICON_SVG, SKILL_ICON_SVG } from "@/lib/file-icons";
+import { openFilePreview } from "@/lib/file-preview";
 import { listProjectEntries, type ProjectEntry } from "@/lib/project-files";
 import { loadSkills, type Skill } from "@/lib/skills";
 import type { Project } from "@/lib/storage/project-storage";
@@ -131,20 +130,24 @@ const mentionChipsTheme = EditorView.theme({
   },
 });
 
-const previewChipClicks = EditorView.domEventHandlers({
-  click: (event) => {
-    const path =
-      event.target instanceof Element
-        ? event.target.closest<HTMLElement>("[data-preview-path]")?.dataset.previewPath
-        : undefined;
-    if (!path) return false;
-    event.preventDefault();
-    getDefaultStore().set(attachmentPreviewAtom, path);
-    return true;
-  },
-});
-
-export const chatMentionChips = [mentionChipsPlugin, mentionChipsTheme, previewChipClicks];
+export function createChatMentionChips(chatId: string | null) {
+  return [
+    mentionChipsPlugin,
+    mentionChipsTheme,
+    EditorView.domEventHandlers({
+      click: (event) => {
+        const path =
+          event.target instanceof Element
+            ? event.target.closest<HTMLElement>("[data-preview-path]")?.dataset.previewPath
+            : undefined;
+        if (!path) return false;
+        event.preventDefault();
+        openFilePreview(path, chatId);
+        return true;
+      },
+    }),
+  ];
+}
 
 interface MentionCompletion extends Completion {
   mention: ChatMention;
@@ -364,7 +367,6 @@ export function createComposerMentions() {
         },
       }),
       completionTheme,
-      chatMentionChips,
     ],
   };
 }

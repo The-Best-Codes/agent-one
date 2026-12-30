@@ -1,3 +1,4 @@
+import { stat } from "@tauri-apps/plugin-fs";
 import { tool } from "ai";
 import { z } from "zod";
 
@@ -15,6 +16,7 @@ import {
   listChatDownloads,
   prepareBrowserTab,
   requireChatId,
+  resolveAgentTab,
   resolveBrowserTab,
   runAndSettle,
   type SidePanelInfo,
@@ -30,12 +32,14 @@ import {
   performBrowserPageAction,
   UNSUPPORTED_URL_MESSAGE,
 } from "@/lib/browser";
+import { parseLocalPath } from "@/lib/chat-mentions";
 import {
   activateSidePanelTab,
   cancelDownload,
   closeSidePanelTab,
   hasBrowserWebview,
   moveSidePanelTab,
+  openFileTab,
   openSidePanelTab,
   setAdBlockEnabled,
   setAdBlockForSite,
@@ -50,6 +54,7 @@ const DOWNLOAD_WAIT_TIMEOUT_MS = 120_000;
 
 const actionSchema = z.enum([
   "openTab",
+  "openFile",
   "closeTab",
   "activateTab",
   "moveTab",
@@ -84,6 +89,7 @@ const inputSchema = z.object({
   action: actionSchema.describe(
     [
       "openTab: open url in a new tab and switch to it (unless background is true).",
+      "openFile: show the file at path in a tab and switch to it (unless background is true). If it's already open, uses that tab.",
       "closeTab: close tabId.",
       "activateTab: switch the side panel to tabId.",
       "moveTab: move tabId to index (0 is the first tab).",
@@ -108,7 +114,7 @@ const inputSchema = z.object({
     .string()
     .optional()
     .describe(
-      "The tab to act on. Defaults to the browser tab the user is looking at, or looked at last.",
+      "The tab to act on. Defaults to the browser tab the user is looking at, or looked at last. closeTab, activateTab, and moveTab also default to a file tab if the user is looking at one.",
     ),
   url: z
     .string()
@@ -116,7 +122,16 @@ const inputSchema = z.object({
     .describe(
       "For openTab and navigate. For setAdBlocking: the site to change, like a tab's URL. For cancelDownload: the download's URL.",
     ),
-  background: z.boolean().optional().describe("For openTab: open the tab without switching to it."),
+  path: z
+    .string()
+    .optional()
+    .describe(
+      "For openFile: the file's absolute path, plain and decoded, like `/Users/me/chart.png`.",
+    ),
+  background: z
+    .boolean()
+    .optional()
+    .describe("For openTab and openFile: open the tab without switching to it."),
   index: z.number().int().min(0).optional().describe("For moveTab."),
   ref: z.number().int().min(1).optional().describe("Element ref from the latest snapshot."),
   text: z.string().optional().describe("For type and select."),
@@ -244,6 +259,24 @@ async function act(
     };
   }
 
+  if (action === "openFile") {
+    const path = parseLocalPath(required(input.path, "path", action));
+    if (!path) throw new Error("openFile needs an absolute path to a file on this computer.");
+    try {
+      await stat(path);
+    } catch {
+      throw new Error(`Couldn't find a file at ${path}.`);
+    }
+    abortSignal?.throwIfAborted();
+    openFileTab(chatId, path, !input.background);
+    const tabs = listChatBrowserTabs(chatId);
+    return {
+      message: "Opened the file.",
+      tab: tabs.find((tab) => tab.filePath === path),
+      tabs,
+    };
+  }
+
   if (action === "setAdBlocking") {
     const enabled = required(input.enabled, "enabled", action);
     if (input.url) await setAdBlockForSite(input.url, enabled);
@@ -277,7 +310,10 @@ async function act(
     };
   }
 
-  const tab = resolveBrowserTab(chatId, input.tabId);
+  const isTabAction = action === "closeTab" || action === "activateTab" || action === "moveTab";
+  const tab = isTabAction
+    ? resolveAgentTab(chatId, input.tabId)
+    : resolveBrowserTab(chatId, input.tabId);
 
   switch (action) {
     case "closeTab":
@@ -377,7 +413,7 @@ async function act(
 
 export const createBrowserActTool = (chatId: string | undefined) =>
   tool({
-    description: `Control the browser in this chat's side panel: open, close, switch, and reorder tabs, navigate, click, type, select, scroll, press keys, or run scripts on a page, show or hide the side panel, choose mobile or desktop sites, cancel downloads, and turn the ad blocker on or off.
+    description: `Control the browser in this chat's side panel: open, close, switch, and reorder tabs, show files, navigate, click, type, select, scroll, press keys, or run scripts on a page, show or hide the side panel, choose mobile or desktop sites, cancel downloads, and turn the ad blocker on or off.
 
 ${BROWSER_GUIDANCE}`,
     inputSchema,

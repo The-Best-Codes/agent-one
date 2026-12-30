@@ -45,7 +45,7 @@ export function getMentionPath(mention: ChatMention): string | undefined {
 }
 
 export const CHAT_MENTION_PATTERN =
-  /\[([^\]\n]*)\]\((?:mention:\/\/(file|skill|chat)\/|attachment:\/\/)([^\s)]+)\)/g;
+  /!?\[([^\]\n]*)\]\((?:mention:\/\/(file|skill|chat)\/|attachment:\/\/)([^\s)]+)\)/g;
 
 function encodeMentionValue(value: string): string {
   return value
@@ -60,6 +60,15 @@ function decodeMentionValue(value: string): string {
   } catch {
     return value;
   }
+}
+
+function normalizeDrivePath(path: string): string {
+  return path.replace(/^\/(?=[A-Za-z]:[\\/])/, "");
+}
+
+export function parseLocalPath(url: string): string | undefined {
+  const path = normalizeDrivePath(decodeMentionValue(url.replace(/^(?:attachment|file):\/\//, "")));
+  return /^(?:\/(?![\\/])|[A-Za-z]:[\\/])/.test(path) ? path : undefined;
 }
 
 function cleanLabel(label: string): string {
@@ -80,7 +89,7 @@ export function formatChatMention(mention: ChatMention): string {
 }
 
 function toChatMention(label: string, kind: string | undefined, value: string): ChatMention {
-  if (!kind) return { kind: "attachment", path: decodeMentionValue(value) };
+  if (!kind) return { kind: "attachment", path: normalizeDrivePath(decodeMentionValue(value)) };
   if (kind === "chat") return { kind, value: decodeMentionValue(value), label };
   return { kind: kind as "file" | "skill", value: decodeMentionValue(value) };
 }
@@ -96,7 +105,9 @@ export function parseChatMentionHref(
   const match = href
     ? /^(?:mention:\/\/(file|skill|chat)\/|attachment:\/\/)(\S+)$/.exec(href)
     : null;
-  return match ? toChatMention(label, match[1], match[2]) : undefined;
+  if (match) return toChatMention(label, match[1], match[2]);
+  const path = href ? parseLocalPath(href) : undefined;
+  return path ? { kind: "attachment", path } : undefined;
 }
 
 function getMentionText(mention: ChatMention): string {

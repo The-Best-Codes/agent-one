@@ -30,6 +30,7 @@ import { ButtonGroup } from "@/components/ui/button-group";
 import { useChatFunctions, useChatLoading, useChatStatus } from "@/contexts/chat/chat-hooks";
 import { useModel } from "@/contexts/model/model-hooks";
 import { usePersistence } from "@/contexts/persistence/persistence-hooks";
+import { useSidePanelChatId } from "@/contexts/side-panel/side-panel-hooks";
 import { getToolBehavior, useModelCatalog } from "@/hooks/ai/use-model-catalog";
 import { useKeyboardShortcut } from "@/hooks/use-keyboard-shortcut";
 import useMobileDetection from "@/hooks/use-mobile-detection";
@@ -51,6 +52,7 @@ import { cn } from "@/lib/utils";
 import { AdvancedModelSettings } from "./advanced-model-settings";
 import { ComposerAddMenu } from "./composer-add-menu";
 import {
+  createChatMentionChips,
   createComposerMentions,
   markAttachmentSaved,
   savingAttachmentPaths,
@@ -594,6 +596,7 @@ export const MainMessageComposer = ({
   useLayoutEffect(() => {
     editorHandlersRef.current = { disabled, isMobile, addFiles, submitMessage };
   });
+  const sidePanelChatId = useSidePanelChatId();
   const [mentions] = useState(createComposerMentions);
   useLayoutEffect(() => {
     mentions.setProjectGetter(getProject ?? (() => undefined));
@@ -607,6 +610,7 @@ export const MainMessageComposer = ({
       ...(markdownHighlighting ? [markdown({ base: markdownLanguage })] : []),
       editorTheme,
       mentions.extension,
+      createChatMentionChips(sidePanelChatId),
       EditorView.lineWrapping,
       EditorView.updateListener.of((update) => {
         if (update.geometryChanged) {
@@ -658,7 +662,7 @@ export const MainMessageComposer = ({
         ]),
       ),
     ],
-    [markdownHighlighting, chatShortcutKey, mentions],
+    [markdownHighlighting, chatShortcutKey, mentions, sidePanelChatId],
   );
 
   const footer = (

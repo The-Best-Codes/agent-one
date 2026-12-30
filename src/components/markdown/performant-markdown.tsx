@@ -4,12 +4,14 @@ import CodeMirror from "@uiw/react-codemirror";
 import { useAtomValue } from "jotai";
 import { memo } from "react";
 
-import { chatMentionChips } from "@/components/composer/composer-mentions";
+import { createChatMentionChips } from "@/components/composer/composer-mentions";
+import { useSidePanelChatId } from "@/contexts/side-panel/side-panel-hooks";
 import { useTheme } from "@/hooks/use-theme";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 
 export const PerformantMarkdown = memo(
   ({ content, maxHeight }: { content: string; maxHeight?: string }) => {
+    const chatId = useSidePanelChatId();
     const { resolvedTheme } = useTheme();
     const markdownHighlighting = useAtomValue(settingAtoms.MARKDOWN_HIGHLIGHTING);
     const editorTheme = EditorView.theme({
@@ -42,7 +44,7 @@ export const PerformantMarkdown = memo(
             editorTheme,
             EditorView.lineWrapping,
             EditorView.editable.of(false),
-            chatMentionChips,
+            createChatMentionChips(chatId),
           ]}
           readOnly={true}
           basicSetup={{

@@ -70,7 +70,7 @@ export const BUILT_IN_TOOL_GROUPS: BuiltInToolGroup[] = [
         id: "browser",
         label: "Use the browser",
         description:
-          "See, open, and use the tabs in a chat's side panel, including sites you're signed in to.",
+          "See, open, and use the tabs in a chat's side panel, including files and sites you're signed in to.",
         keywords: ["browser", "side panel", "tabs", "web page", "click", "form"],
         access: TOOL_SETS.browser,
         disableWarning:

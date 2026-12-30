@@ -10,7 +10,7 @@ import { ModelListStartupSync } from "@/components/app/model-list-startup-sync";
 import { OnboardingReminder } from "@/components/app/onboarding-reminder";
 import { ProviderModelSync } from "@/components/app/provider-model-sync";
 import { StarReminder } from "@/components/app/star-reminder";
-import { AttachmentPreviewDialog } from "@/components/chat/attachment-preview-dialog";
+import { FilePreviewDialog } from "@/components/chat/file-preview-dialog";
 import { Spinner } from "@/components/ui/spinner";
 import { MultiChatProvider } from "@/contexts/chat/chat-provider";
 import ChatRoute from "@/routes/chat";
@@ -53,7 +53,7 @@ function App() {
       <KeyboardShortcutHandler />
       <FileDropGuard />
       <UpdateToast />
-      <AttachmentPreviewDialog />
+      <FilePreviewDialog />
       <OnboardingReminder />
       <AppToaster />
       <AppearanceCustomizer />

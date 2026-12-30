@@ -8,7 +8,7 @@ import {
 } from "@tabler/icons-react";
 import type { UIMessage } from "ai";
 import { useAtomValue } from "jotai";
-import Markdown, { type MarkdownToJSX, RuleType } from "markdown-to-jsx";
+import Markdown, { type MarkdownToJSX, RuleType, sanitizer } from "markdown-to-jsx";
 import { marked, type Token, type Tokens } from "marked";
 import { Children, type ComponentProps, memo, useMemo, useRef } from "react";
 import { Link } from "react-router";
@@ -25,10 +25,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { parseChatMentionHref } from "@/lib/chat-mentions";
+import { parseChatMentionHref, parseLocalPath } from "@/lib/chat-mentions";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
+import { cn } from "@/lib/utils";
 
 import { CodeBlock } from "./codeblock";
+import { MarkdownImage } from "./markdown-image";
 
 type MarkdownBlock = {
   type: string;
@@ -120,6 +122,14 @@ const ALERTS: Record<string, { title: string; icon: Icon; variant?: "destructive
   CAUTION: { title: "Caution", icon: IconAlertOctagon, variant: "destructive" },
 };
 
+function isImage(node: MarkdownToJSX.ASTNode) {
+  return node.type === RuleType.image;
+}
+
+function isBlank(node: MarkdownToJSX.ASTNode) {
+  return node.type === RuleType.breakLine || (node.type === RuleType.text && !node.text.trim());
+}
+
 const AUTO_DIRECTION = { props: { dir: "auto" } };
 
 function createMarkdownOptions(
@@ -130,6 +140,9 @@ function createMarkdownOptions(
     disableParsingRawHTML: true,
     forceBlock: true,
     wrapper: null,
+    sanitizer(value) {
+      return parseLocalPath(value) ? value : sanitizer(value);
+    },
     slugify(input, defaultSlugify) {
       const slug = defaultSlugify(input);
       return slug && `${idPrefix}-${slug}`;
@@ -155,6 +168,24 @@ function createMarkdownOptions(
           </Alert>
         );
       }
+      if (node.type === RuleType.image) {
+        return <MarkdownImage key={state.key} src={node.target} alt={node.alt} />;
+      }
+      if (node.type === RuleType.paragraph && node.children.some(isImage)) {
+        const isGallery = node.children.every((child) => isImage(child) || isBlank(child));
+        return (
+          <div
+            key={state.key}
+            dir="auto"
+            className={cn(
+              "my-4 first:mt-0 last:mb-0",
+              isGallery && "flex flex-wrap items-start gap-2",
+            )}
+          >
+            {renderChildren(isGallery ? node.children.filter(isImage) : node.children, state)}
+          </div>
+        );
+      }
       return next();
     },
     overrides: {
@@ -177,6 +208,10 @@ function createMarkdownOptions(
       h5: AUTO_DIRECTION,
       h6: AUTO_DIRECTION,
       a(props: ComponentProps<"a">) {
+        if (allowInternalLinks && props.href?.startsWith("/")) {
+          return <Link to={props.href} {...props} className="inline-link" />;
+        }
+
         const mention = parseChatMentionHref(
           props.href,
           [props.children]
@@ -186,10 +221,6 @@ function createMarkdownOptions(
         );
         if (mention) {
           return <MentionChip mention={mention} />;
-        }
-
-        if (allowInternalLinks && props.href?.startsWith("/")) {
-          return <Link to={props.href} {...props} className="inline-link" />;
         }
 
         if (props.href?.startsWith("#")) {

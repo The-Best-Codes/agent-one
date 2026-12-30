@@ -1,0 +1,87 @@
+import { ChatLink } from "@/components/chat/chat-link";
+import { MentionChip } from "@/components/chat/mention-chip";
+import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useSidePanelChatId } from "@/contexts/side-panel/side-panel-hooks";
+import { useFilePreview } from "@/hooks/use-file-preview";
+import { getFileKind, getMediaType } from "@/lib/attachments";
+import { parseChatMentionHref, parseLocalPath } from "@/lib/chat-mentions";
+import { getFileIconSvg, getFileName } from "@/lib/file-icons";
+import { type FilePreviewContent, openFilePreview } from "@/lib/file-preview";
+import { formatBytes } from "@/lib/intl";
+import { cn } from "@/lib/utils";
+
+const IMAGE_CLASS = "not-prose max-h-96 max-w-full rounded-md";
+
+function getFileDescription(path: string, content: FilePreviewContent | null) {
+  if (!content) return "Loading…";
+  if (content.status === "missing") return "File not found";
+  if (content.status === "folder") return "Folder";
+  const name = getFileName(path);
+  const dot = name.lastIndexOf(".");
+  const type = dot > 0 ? name.slice(dot + 1).toUpperCase() : "File";
+  return `${type} · ${formatBytes(content.size)}`;
+}
+
+function LocalFile({ path, alt }: { path: string; alt?: string }) {
+  const chatId = useSidePanelChatId();
+  const content = useFilePreview(path, { isInline: true });
+  const name = getFileName(path);
+  const open = () => openFilePreview(path, chatId);
+
+  if (content?.status === "media") {
+    return (
+      <button
+        type="button"
+        title={alt || name}
+        onClick={open}
+        className={cn(
+          "focus-visible:ring-ring/50 block cursor-pointer rounded-md outline-none focus-visible:ring-[3px]",
+          getMediaType(path) === "image/svg+xml" ? "w-full max-w-sm" : "max-w-full",
+        )}
+      >
+        <img src={content.url} alt={alt || name} className={IMAGE_CLASS} />
+      </button>
+    );
+  }
+
+  if (!content && getFileKind(getMediaType(path)) === "image") {
+    return <Skeleton className="h-48 w-full max-w-sm" />;
+  }
+
+  return (
+    <Item
+      asChild
+      variant="outline"
+      size="xs"
+      className="not-prose bg-background text-foreground hover:bg-muted max-w-sm flex-nowrap text-left"
+    >
+      <button type="button" title={path} onClick={open}>
+        <ItemMedia variant="icon" dangerouslySetInnerHTML={{ __html: getFileIconSvg(path) }} />
+        <ItemContent className="min-w-0">
+          <ItemTitle className="max-w-full">
+            <span className="truncate">{name}</span>
+          </ItemTitle>
+          <ItemDescription className="line-clamp-1">
+            {getFileDescription(path, content)}
+          </ItemDescription>
+        </ItemContent>
+      </button>
+    </Item>
+  );
+}
+
+export function MarkdownImage({ src, alt }: { src: string | null; alt?: string }) {
+  if (!src) return alt;
+  if (src.startsWith("streamdown:")) return null;
+
+  const path = parseLocalPath(src);
+  if (path) return <LocalFile key={path} path={path} alt={alt} />;
+
+  const mention = parseChatMentionHref(src, alt);
+  if (mention) return <MentionChip mention={mention} />;
+
+  const kind = getFileKind(getMediaType(src));
+  if (kind !== "image" && kind !== "other") return <ChatLink href={src}>{alt || src}</ChatLink>;
+  return <img src={src} alt={alt ?? ""} className={cn("inline-block", IMAGE_CLASS)} />;
+}

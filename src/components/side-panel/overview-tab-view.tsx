@@ -60,6 +60,7 @@ const INTERRUPTED_STATUS: RunStatus = {
 
 function getTabDescription(tab: SidePanelTab) {
   if (tab.isTerminal) return tab.terminalCwd;
+  if (tab.filePath) return tab.filePath;
   if (tab.title && isWebUrl(tab.url)) return new URL(tab.url).host;
 }
 
