@@ -28,6 +28,7 @@ import {
   ChatGetMessagesContext,
   ChatLoadingContext,
   ChatMessagesContext,
+  ChatMessagesReadyContext,
   ChatMetadataContext,
   ChatStatusContext,
 } from "./chat-context";
@@ -104,6 +105,7 @@ export const MultiChatProvider = ({ children }: { children: ReactNode }) => {
       if (currentChatId && deleted.includes(currentChatId)) {
         void navigate("/", { replace: true });
       }
+      for (const id of [...updated, ...deleted]) chatInstancesRef.current.delete(id);
       const changed = [...updated, ...deleted].filter((id) => loadedMessagesRef.current.has(id));
       if (changed.length === 0) return;
       for (const id of changed) {
@@ -537,6 +539,7 @@ export const MultiChatProvider = ({ children }: { children: ReactNode }) => {
     prevMessagesRef.current = currentMessages;
   }
   const messages = isChatLoading ? prevMessagesRef.current : currentMessages;
+  const areMessagesReady = isNewChat || (!isChatLoading && !!focusedChatInstance);
 
   const statusValue = useMemo(
     () => ({
@@ -669,11 +672,13 @@ export const MultiChatProvider = ({ children }: { children: ReactNode }) => {
             <ChatStatusContext.Provider value={statusValue}>
               <ChatMetadataContext.Provider value={metadataValue}>
                 <ChatLoadingContext.Provider value={isChatLoading}>
-                  <ChatFunctionsContext.Provider value={functionsValue}>
-                    <ChatApprovalHandlerContext.Provider value={approvalHandlerValue}>
-                      {children}
-                    </ChatApprovalHandlerContext.Provider>
-                  </ChatFunctionsContext.Provider>
+                  <ChatMessagesReadyContext.Provider value={areMessagesReady}>
+                    <ChatFunctionsContext.Provider value={functionsValue}>
+                      <ChatApprovalHandlerContext.Provider value={approvalHandlerValue}>
+                        {children}
+                      </ChatApprovalHandlerContext.Provider>
+                    </ChatFunctionsContext.Provider>
+                  </ChatMessagesReadyContext.Provider>
                 </ChatLoadingContext.Provider>
               </ChatMetadataContext.Provider>
             </ChatStatusContext.Provider>

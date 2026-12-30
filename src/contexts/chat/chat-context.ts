@@ -14,6 +14,7 @@ export const ChatMessagesContext = createContext<ChatMessagesContextType | undef
 export const ChatStatusContext = createContext<ChatStatusContextType | undefined>(undefined);
 export const ChatMetadataContext = createContext<ChatMetadataContextType | undefined>(undefined);
 export const ChatLoadingContext = createContext<boolean>(false);
+export const ChatMessagesReadyContext = createContext<boolean>(false);
 export const ChatFunctionsContext = createContext<ChatFunctionsContextType | undefined>(undefined);
 export const ChatGetMessagesContext = createContext<ChatGetMessagesContextType | undefined>(
   undefined,

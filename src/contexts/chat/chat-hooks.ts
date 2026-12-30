@@ -11,6 +11,7 @@ import {
   ChatGetMessagesContext,
   ChatLoadingContext,
   ChatMessagesContext,
+  ChatMessagesReadyContext,
   ChatMetadataContext,
   ChatStatusContext,
 } from "./chat-context";
@@ -66,6 +67,10 @@ export const useChatStatus = (): ChatStatusContextType => {
 
 export const useChatLoading = (): boolean => {
   return useContext(ChatLoadingContext);
+};
+
+export const useAreChatMessagesReady = (): boolean => {
+  return useContext(ChatMessagesReadyContext);
 };
 
 export const useChatMetadata = (): ChatMetadataContextType => {

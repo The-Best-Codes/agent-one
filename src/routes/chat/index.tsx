@@ -1,6 +1,14 @@
 import { useAtomValue, useSetAtom } from "jotai";
 import { ScrollArea as ScrollAreaPrimitive } from "radix-ui";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { Layout, LayoutChangedMeta } from "react-resizable-panels";
 import { useLocation, useParams, useSearchParams } from "react-router";
 
@@ -8,6 +16,7 @@ import { CustomizeAppearanceButton } from "@/components/app/appearance-customize
 import {
   AutoScrollContainer,
   type AutoScrollHandle,
+  type ScrollPosition,
 } from "@/components/chat/auto-scroll-container";
 import { ChatScrollbar } from "@/components/chat/chat-scrollbar";
 import { ChatUsageStatus } from "@/components/chat/chat-usage-status";
@@ -23,12 +32,18 @@ import { Sidebar } from "@/components/sidebar";
 import { Badge } from "@/components/ui/badge";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { Spinner } from "@/components/ui/spinner";
-import { useChatLoading, useChatMessages, useChatStatus } from "@/contexts/chat/chat-hooks";
+import {
+  useAreChatMessagesReady,
+  useChatLoading,
+  useChatMessages,
+  useChatStatus,
+} from "@/contexts/chat/chat-hooks";
 import { usePersistence } from "@/contexts/persistence/persistence-hooks";
 import { SidePanelChatContext } from "@/contexts/side-panel/side-panel-context";
 import { useChatSidePanel } from "@/hooks/use-chat-side-panel";
 import { useKeyboardShortcut } from "@/hooks/use-keyboard-shortcut";
 import { cssImageUrl, getChatBackgroundUrl } from "@/lib/chat-backgrounds";
+import { loadChatScrollPosition, saveChatScrollPosition } from "@/lib/chat-scroll-positions";
 import { CHAT_LOADING_DELAY_MS } from "@/lib/constants";
 import { appearanceAtoms, isCustomizingAppearanceAtom } from "@/lib/jotai/appearance-atoms";
 import { clearEditingMessagesAtom, editingMessageIdsAtom } from "@/lib/jotai/message-editing-atoms";
@@ -43,6 +58,7 @@ const ChatContent = ({ chatId }: { chatId: string | undefined }) => {
   const messages = useChatMessages();
   const { status } = useChatStatus();
   const isChatLoading = useChatLoading();
+  const areMessagesReady = useAreChatMessagesReady();
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const scrollRef = useRef<AutoScrollHandle | null>(null);
@@ -104,11 +120,28 @@ const ChatContent = ({ chatId }: { chatId: string | undefined }) => {
 
   const showSpinner = isChatLoading && (isInitialLoad || delayPassed);
 
-  useEffect(() => {
-    if (!isChatLoading) {
+  const openAtSavedPosition = useEffectEvent(() => {
+    const saved = chatId ? loadChatScrollPosition(chatId) : null;
+    const index = saved ? messages.findIndex((message) => message.id === saved.messageId) : -1;
+    if (saved && index >= 0) {
+      scrollRef.current?.restorePosition({ index, offset: saved.offset });
+    } else {
       scrollRef.current?.scrollToBottom();
     }
-  }, [chatId, isChatLoading]);
+  });
+
+  useLayoutEffect(() => {
+    if (areMessagesReady) openAtSavedPosition();
+  }, [chatId, areMessagesReady]);
+
+  const handleScrollPositionChange = (position: ScrollPosition | null) => {
+    if (!chatId || !areMessagesReady) return;
+    const message = position && messages[position.index];
+    saveChatScrollPosition(
+      chatId,
+      message ? { messageId: message.id, offset: position.offset } : null,
+    );
+  };
 
   const lastMessageId = messages[messages.length - 1]?.id;
   const initialInputValue = searchParams.get("initialMessage") || undefined;
@@ -201,6 +234,7 @@ const ChatContent = ({ chatId }: { chatId: string | undefined }) => {
               keepMountedIndexes={shouldVirtualizeMessages ? keepMountedIndexes : undefined}
               scrollableClassName="mx-auto w-full max-w-3xl pr-2"
               behavior="instant"
+              onScrollPositionChange={handleScrollPositionChange}
               buttonScrollBehavior={status === "streaming" ? "instant" : "smooth"}
             >
               {!isChatLoading && messages.length === 0 && !chatId && <EmptyChatGreeting />}
