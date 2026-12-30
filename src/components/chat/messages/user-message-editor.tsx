@@ -20,6 +20,7 @@ import {
 import { useGetChatFunctions } from "@/contexts/chat/chat-hooks";
 import useMobileDetection from "@/hooks/use-mobile-detection";
 import { useTheme } from "@/hooks/use-theme";
+import type { ChatMessageMetadata } from "@/lib/ai/chat-usage";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 import { getLogger } from "@/lib/logger";
 
@@ -68,11 +69,18 @@ export function UserMessageEditor({
 
           const textIndex = currentMessage.parts.findIndex((part) => part.type === "text");
           const textPart = currentMessage.parts[textIndex];
-          if (textPart?.type !== "text") return currentMessage;
+          if (textPart?.type !== "text" || textPart.text === text) return currentMessage;
 
           const parts = [...currentMessage.parts];
           parts[textIndex] = { ...textPart, text };
-          return { ...currentMessage, parts };
+          return {
+            ...currentMessage,
+            parts,
+            metadata: {
+              ...(currentMessage.metadata as ChatMessageMetadata | undefined),
+              createdAt: Date.now(),
+            } satisfies ChatMessageMetadata,
+          };
         }),
       );
       onClose();
