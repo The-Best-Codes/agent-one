@@ -89,7 +89,6 @@
     "humain": "gemini-4-neon",
     "hyper": "deepseek-v4.1-flash-1214-economy",
     "impossibl": "anthropic/claude-sonnet-5-6",
-    "inception": "mercury-3",
     "inceptron": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
     "inco": "deepseek-v4.1-flash",
     "infer": "infer/gpt-6.3-astra:low-cost",
