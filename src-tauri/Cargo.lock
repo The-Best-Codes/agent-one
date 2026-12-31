@@ -68,6 +68,7 @@ version = "1.4.1"
 dependencies = [
  "adblock",
  "apple-native-keyring-store",
+ "arboard",
  "argon2",
  "async-trait",
  "axum",

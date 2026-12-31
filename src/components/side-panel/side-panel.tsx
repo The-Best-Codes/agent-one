@@ -34,6 +34,7 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 import { useIsResizing } from "react-resizable-panels";
 import { toast } from "sonner";
 
+import { FilePreview } from "@/components/chat/file-preview";
 import { ShortcutKbd } from "@/components/common/shortcut-kbd";
 import {
   AdaptiveTooltip,
@@ -510,10 +511,21 @@ export function SidePanel({ chatId }: { chatId: string }) {
         <CommandTabView key={activeTab.id} callId={activeTab.commandCallId} />
       ) : activeTab?.isTerminal ? (
         <TerminalTabView key={activeTab.id} chatId={chatId} tabId={activeTab.id} />
-      ) : activeTab ? (
+      ) : activeTab?.filePath ? null : activeTab ? (
         <BrowserTabView key={activeTab.id} tab={activeTab} />
       ) : (
         <OverviewTabView chatId={chatId} tabs={panel.tabs} />
+      )}
+      {panel.tabs.map(
+        (tab) =>
+          tab.filePath && (
+            <div
+              key={tab.id}
+              className={cn("min-h-0 flex-1", tab === activeTab ? "flex" : "hidden")}
+            >
+              <FilePreview path={tab.filePath} isVisible={tab === activeTab} />
+            </div>
+          ),
       )}
       <ClearBrowsingDataDialog open={isClearDataOpen} onOpenChange={setIsClearDataOpen} />
     </div>

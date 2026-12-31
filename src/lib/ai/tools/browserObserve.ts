@@ -42,7 +42,7 @@ export const createBrowserObserveTool = (
   chatId: string | undefined,
 ) =>
   tool({
-    description: `See the browser tabs in this chat's side panel and read what's on them.
+    description: `See the tabs in this chat's side panel and read what's on them.
 
 - listTabs: whether the side panel is open, which tab the user is looking at, the open tabs, recent downloads, and the ad blocker's settings.
 - snapshot: an outline of the page's text and interactive elements. Each interactive element has a [ref=N] you can pass to browserAct.

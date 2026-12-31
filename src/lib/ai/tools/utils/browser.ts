@@ -31,6 +31,8 @@ Typical flow: open or pick a tab with browserAct, read it with browserObserve (s
 
 When the user refers to "this page", "this form", or similar, they mean the tab they're looking at: the active tab while the side panel is open. Actions default to that tab, or to the last browser tab they looked at if something else is showing. The user can switch tabs, resize the side panel, and close it at any time, so ALWAYS check listTabs to confirm what they're looking at, even if you're sure they're referring to the same site as their previous messages were.
 
+The side panel can also show files from the user's computer, like images, PDFs, and text files, with browserAct openFile. Listed tabs with a filePath are files: you can close, switch to, and move them like other tabs, but use your file tools or analyzeFile to read them. An open file updates by itself when it changes.
+
 To see how a page looks (images, charts, layout, or anything the snapshot misses), take a screenshot with browserObserve and view the saved image with analyzeFile.
 
 Files downloaded by the page are saved to the user's Downloads folder. Results list downloads with their status and path, so you can read a downloaded file with your file tools once it finishes. If a page starts several downloads and one isn't listed, the browser may be asking the user to allow multiple downloads.
@@ -43,7 +45,8 @@ export interface BrowserTabInfo {
   tabId: string;
   index: number;
   title: string;
-  url: string;
+  url?: string;
+  filePath?: string;
   active: boolean;
   loading: boolean;
   loadError?: string;
@@ -57,12 +60,16 @@ export interface SidePanelInfo {
   siteMode: BrowserSiteMode;
 }
 
+function isAgentTab(tab: SidePanelTab) {
+  return isBrowserTab(tab) || !!tab.filePath;
+}
+
 export function getSidePanelInfo(chatId: string): SidePanelInfo {
   const panel = getChatSidePanel(chatId);
   const activeTab = panel.tabs.find((tab) => tab.id === panel.activeTabId);
   return {
     open: panel.open,
-    focusedTabId: panel.open && activeTab && isBrowserTab(activeTab) ? activeTab.id : null,
+    focusedTabId: panel.open && activeTab && isAgentTab(activeTab) ? activeTab.id : null,
     siteMode: getDefaultStore().get(browserSiteModeAtom),
   };
 }
@@ -99,13 +106,14 @@ export function requireChatId(chatId: string | undefined) {
 export function listChatBrowserTabs(chatId: string): BrowserTabInfo[] {
   const panel = getChatSidePanel(chatId);
   return panel.tabs.flatMap((tab, index) =>
-    !isBrowserTab(tab)
+    !isAgentTab(tab)
       ? []
       : {
           tabId: tab.id,
           index,
           title: getSidePanelTabTitle(tab),
-          url: tab.url,
+          url: tab.filePath ? undefined : tab.url,
+          filePath: tab.filePath,
           active: tab.id === panel.activeTabId,
           loading: isBrowserTabLoading(tab.id),
           loadError: getBrowserTabLoadError(tab.id)?.kind,
@@ -124,6 +132,10 @@ export function resolveBrowserTab(chatId: string, tabId: string | undefined): Si
   const id = tabId ?? getDefaultBrowserTabId(chatId);
   const tab = panel.tabs.find((candidate) => candidate.id === id && isBrowserTab(candidate));
   if (!tab) {
+    const filePath = panel.tabs.find((candidate) => candidate.id === id)?.filePath;
+    if (filePath) {
+      throw new Error(`That tab shows the file ${filePath}. Use your file tools to work with it.`);
+    }
     throw new Error(
       tabId
         ? `There's no tab with ID "${tabId}". List the tabs with browserObserve.`
@@ -131,6 +143,13 @@ export function resolveBrowserTab(chatId: string, tabId: string | undefined): Si
     );
   }
   return tab;
+}
+
+export function resolveAgentTab(chatId: string, tabId: string | undefined): SidePanelTab {
+  const panel = getChatSidePanel(chatId);
+  const id = tabId ?? (panel.open ? panel.activeTabId : null);
+  const fileTab = panel.tabs.find((tab) => tab.id === id && tab.filePath);
+  return fileTab ?? resolveBrowserTab(chatId, tabId);
 }
 
 export function getNavigationMessage(tabId: string, message: string) {

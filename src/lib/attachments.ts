@@ -1,13 +1,10 @@
 import { join, tempDir } from "@tauri-apps/api/path";
 import { mkdir, writeFile } from "@tauri-apps/plugin-fs";
 import { generateId } from "ai";
-import { atom } from "jotai";
 
 export const FILE_KINDS = ["image", "video", "audio", "pdf", "other"] as const;
 
 export type FileKind = (typeof FILE_KINDS)[number];
-
-export const attachmentPreviewAtom = atom<string | null>(null);
 
 const MEDIA_TYPES: Record<string, string> = {
   png: "image/png",
@@ -34,7 +31,8 @@ const MEDIA_TYPES: Record<string, string> = {
 
 export function getMediaType(name: string): string | undefined {
   const dot = name.lastIndexOf(".");
-  return dot > 0 ? MEDIA_TYPES[name.slice(dot + 1).toLowerCase()] : undefined;
+  const extension = name.slice(dot + 1).toLowerCase();
+  return dot > 0 && Object.hasOwn(MEDIA_TYPES, extension) ? MEDIA_TYPES[extension] : undefined;
 }
 
 export function getFileKind(mediaType: string | undefined): FileKind {

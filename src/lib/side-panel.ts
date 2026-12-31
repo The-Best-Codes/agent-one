@@ -23,6 +23,7 @@ import {
   normalizeBrowserUrl,
   setBrowserTabMobile,
 } from "@/lib/browser";
+import { getFileName } from "@/lib/file-icons";
 import { getLogger } from "@/lib/logger";
 import { closeTerminalSession, focusTerminalSession } from "@/lib/terminal";
 
@@ -38,6 +39,7 @@ export interface SidePanelTab {
   commandCallId?: string;
   isTerminal?: boolean;
   terminalCwd?: string;
+  filePath?: string;
 }
 
 interface BrowserTabState {
@@ -87,11 +89,12 @@ function normalizeTab(value: unknown): SidePanelTab | null {
     commandCallId: typeof tab.commandCallId === "string" ? tab.commandCallId : undefined,
     isTerminal: tab.isTerminal === true ? true : undefined,
     terminalCwd: typeof tab.terminalCwd === "string" ? tab.terminalCwd : undefined,
+    filePath: typeof tab.filePath === "string" ? tab.filePath : undefined,
   };
 }
 
 export function isBrowserTab(tab: SidePanelTab) {
-  return !tab.subagentCallId && !tab.commandCallId && !tab.isTerminal;
+  return !tab.subagentCallId && !tab.commandCallId && !tab.isTerminal && !tab.filePath;
 }
 
 export function normalizeSidePanel(panel: Partial<ChatSidePanel> | undefined): ChatSidePanel {
@@ -205,37 +208,42 @@ export function openSidePanelTab(
   return tab;
 }
 
-function openToolCallTab(
+function openUniqueTab(
   chatId: string,
-  key: "subagentCallId" | "commandCallId",
-  callId: string,
+  key: "subagentCallId" | "commandCallId" | "filePath",
+  value: string,
   title: string,
+  activate = true,
 ) {
-  const closed = closedTabs.get(chatId)?.filter(({ tab }) => tab[key] !== callId);
+  const closed = closedTabs.get(chatId)?.filter(({ tab }) => tab[key] !== value);
   if (closed) closedTabs.set(chatId, closed);
   updateChatSidePanel(chatId, (panel) => {
-    const existing = panel.tabs.find((tab) => tab[key] === callId);
+    const existing = panel.tabs.find((tab) => tab[key] === value);
     const tab = existing ?? {
       id: createSidePanelTabId(),
       url: BLANK_PAGE_URL,
       title,
-      [key]: callId,
+      [key]: value,
     };
     return {
       ...panel,
       open: true,
       tabs: existing ? panel.tabs : [...panel.tabs, tab],
-      activeTabId: tab.id,
+      activeTabId: activate ? tab.id : panel.activeTabId,
     };
   });
 }
 
 export function openSubagentTab(chatId: string, callId: string, title: string) {
-  openToolCallTab(chatId, "subagentCallId", callId, title);
+  openUniqueTab(chatId, "subagentCallId", callId, title);
 }
 
 export function openCommandTab(chatId: string, callId: string, title: string) {
-  openToolCallTab(chatId, "commandCallId", callId, title);
+  openUniqueTab(chatId, "commandCallId", callId, title);
+}
+
+export function openFileTab(chatId: string, path: string, activate = true) {
+  openUniqueTab(chatId, "filePath", path, getFileName(path), activate);
 }
 
 export function openTerminalTab(chatId: string, cwd?: string) {
@@ -414,6 +422,7 @@ export function reopenClosedSidePanelTab(chatId: string) {
   if (tab.subagentCallId) openSubagentTab(chatId, tab.subagentCallId, tab.title);
   else if (tab.commandCallId) openCommandTab(chatId, tab.commandCallId, tab.title);
   else if (tab.isTerminal) openTerminalTab(chatId, tab.terminalCwd);
+  else if (tab.filePath) openFileTab(chatId, tab.filePath);
   else openSidePanelTab(chatId, tab.url);
   const { activeTabId } = getChatSidePanel(chatId);
   if (activeTabId) moveSidePanelTab(chatId, activeTabId, index);

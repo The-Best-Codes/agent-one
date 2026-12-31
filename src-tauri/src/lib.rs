@@ -286,6 +286,7 @@ pub fn run() {
                     utils::can_install_update_in_background,
                     utils::device_display_name,
                     utils::open_notification_settings,
+                    utils::copy_file_to_clipboard,
                     utils::list_project_files,
                     utils::list_crons,
                     utils::create_cron,

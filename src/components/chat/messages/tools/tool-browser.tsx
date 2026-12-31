@@ -24,6 +24,7 @@ import type { BrowserObserveOutput } from "@/lib/ai/tools/browserObserve";
 import type { BrowserTabInfo } from "@/lib/ai/tools/utils/browser";
 import { isWebUrl } from "@/lib/browser";
 import { TOOL_CANCELLED_BY_USER_SYMBOL } from "@/lib/constants";
+import { getFileName } from "@/lib/file-icons";
 import { cn } from "@/lib/utils";
 
 import { ToolErrorAccordion } from "./tool-error-accordion";
@@ -32,6 +33,7 @@ interface BrowserToolInput {
   summary?: string;
   action?: string;
   url?: string;
+  path?: string;
   text?: string;
   script?: string;
   key?: string;
@@ -43,7 +45,7 @@ function tabName(tab: BrowserTabInfo | undefined) {
   if (!tab) return "the page";
   if (tab.title) return tab.title;
   try {
-    return new URL(tab.url).hostname;
+    return new URL(tab.url ?? "").hostname;
   } catch {
     return "the page";
   }
@@ -63,6 +65,8 @@ function describeAct(input: BrowserToolInput) {
   switch (input.action) {
     case "openTab":
       return input.url ? `Open ${input.url}` : "Open a tab";
+    case "openFile":
+      return input.path ? `Open ${getFileName(input.path)}` : "Open a file";
     case "navigate":
       return input.url ? `Go to ${input.url}` : "Navigate";
     case "runScript":
@@ -99,6 +103,7 @@ function Details({ input, output }: { input: BrowserToolInput; output?: unknown 
   return (
     <div className="flex flex-col gap-2">
       {act?.message ? <p>{act.message}</p> : null}
+      {input.path ? <CodeBlock>{input.path}</CodeBlock> : null}
       {typed ? <CodeBlock>{typed}</CodeBlock> : null}
       {input.script ? <CodeBlock>{input.script}</CodeBlock> : null}
       {act?.result ? <CodeBlock>{act.result}</CodeBlock> : null}

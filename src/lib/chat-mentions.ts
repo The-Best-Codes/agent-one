@@ -6,6 +6,7 @@ export type ChatMention =
   | { kind: "attachment"; path: string };
 
 const MENTION_SCHEME = "mention://";
+const LINE_SUFFIX = /(\.\w+)(?::\d+(?:[:-]\d+)?|#L\d+(?:-L?\d+)?)$/;
 
 export const MENTION_CHIP_CLASS =
   "bg-primary/15 text-foreground inline-flex max-w-64 items-baseline gap-1 rounded-sm px-1 align-baseline leading-tight font-medium";
@@ -62,6 +63,20 @@ function decodeMentionValue(value: string): string {
   }
 }
 
+function normalizeDrivePath(path: string): string {
+  const drivePath = path.replace(/^\/(?=[A-Za-z]:[\\/])/, "");
+  return /^[A-Za-z]:[\\/]/.test(drivePath) ? drivePath.replace(/\//g, "\\") : path;
+}
+
+export function normalizeLocalPath(value: string): string | undefined {
+  const path = normalizeDrivePath(value);
+  return /^(?:\/(?![\\/])|[A-Za-z]:\\)/.test(path) ? path : undefined;
+}
+
+export function parseLocalPath(url: string): string | undefined {
+  return normalizeLocalPath(decodeMentionValue(url.replace(/^(?:attachment|file):\/\//, "")));
+}
+
 function cleanLabel(label: string): string {
   return label.replace(/[[\]\n]/g, "");
 }
@@ -80,7 +95,7 @@ export function formatChatMention(mention: ChatMention): string {
 }
 
 function toChatMention(label: string, kind: string | undefined, value: string): ChatMention {
-  if (!kind) return { kind: "attachment", path: decodeMentionValue(value) };
+  if (!kind) return { kind: "attachment", path: normalizeDrivePath(decodeMentionValue(value)) };
   if (kind === "chat") return { kind, value: decodeMentionValue(value), label };
   return { kind: kind as "file" | "skill", value: decodeMentionValue(value) };
 }
@@ -96,7 +111,9 @@ export function parseChatMentionHref(
   const match = href
     ? /^(?:mention:\/\/(file|skill|chat)\/|attachment:\/\/)(\S+)$/.exec(href)
     : null;
-  return match ? toChatMention(label, match[1], match[2]) : undefined;
+  if (match) return toChatMention(label, match[1], match[2]);
+  const path = href ? parseLocalPath(href)?.replace(LINE_SUFFIX, "$1") : undefined;
+  return path ? { kind: "attachment", path } : undefined;
 }
 
 function getMentionText(mention: ChatMention): string {

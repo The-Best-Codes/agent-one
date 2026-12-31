@@ -1,6 +1,4 @@
-import { useSetAtom } from "jotai";
-
-import { attachmentPreviewAtom } from "@/lib/attachments";
+import { useSidePanelChatId } from "@/contexts/side-panel/side-panel-hooks";
 import {
   type ChatMention,
   getMentionDisplay,
@@ -8,10 +6,11 @@ import {
   MENTION_CHIP_CLASS,
   MENTION_ICON_CLASS,
 } from "@/lib/chat-mentions";
+import { openFilePreview } from "@/lib/file-preview";
 import { cn } from "@/lib/utils";
 
 export const MentionChip = ({ mention }: { mention: ChatMention }) => {
-  const setPreview = useSetAtom(attachmentPreviewAtom);
+  const chatId = useSidePanelChatId();
   const { label, title, iconSvg } = getMentionDisplay(mention);
   const path = getMentionPath(mention);
   const Chip = path ? "button" : "span";
@@ -21,7 +20,7 @@ export const MentionChip = ({ mention }: { mention: ChatMention }) => {
       type={path ? "button" : undefined}
       title={title}
       data-mention={mention.kind}
-      onClick={path ? () => setPreview(path) : undefined}
+      onClick={path ? () => openFilePreview(path, chatId) : undefined}
       className={cn(
         MENTION_CHIP_CLASS,
         "group-data-tinted/message:bg-current/15 group-data-tinted/message:text-current",
