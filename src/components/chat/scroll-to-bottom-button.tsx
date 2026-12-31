@@ -12,6 +12,7 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
+import { cn } from "@/lib/utils";
 
 interface ScrollToBottomButtonProps {
   onClick: () => void;
@@ -31,8 +32,8 @@ export function ScrollToBottomButton({ onClick, className }: ScrollToBottomButto
             data-testid="scroll-to-bottom"
             size="xs"
             onClick={onClick}
-            className={className}
-            variant="default"
+            className={cn("dark:bg-background dark:hover:bg-muted", className)}
+            variant="outline"
             aria-label="Scroll to bottom"
           >
             <IconChevronDown data-testid="scroll-to-bottom-icon" data-icon="inline-start" />
