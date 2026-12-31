@@ -1,4 +1,5 @@
-import { atom, type Atom } from "jotai";
+import { atom } from "jotai";
+import { atomFamily } from "jotai-family";
 import { unwrap } from "jotai/utils";
 
 import { createApiKeyMapStorage } from "@/lib/jotai/api-key-map-storage";
@@ -17,18 +18,9 @@ export const localProviderApiKeysAtom = unwrap(
 
 export const localProviderApiKeysLoadableAtom = loadable(localProviderApiKeysStorageAtom);
 
-const localProviderApiKeyAtomCache = new Map<string, Atom<string>>();
-
-export function getLocalProviderApiKeyAtom(providerId: string) {
-  const cachedAtom = localProviderApiKeyAtomCache.get(providerId);
-  if (cachedAtom) {
-    return cachedAtom;
-  }
-
-  const apiKeyAtom = atom((get) => get(localProviderApiKeysAtom)[providerId] ?? "");
-  localProviderApiKeyAtomCache.set(providerId, apiKeyAtom);
-  return apiKeyAtom;
-}
+export const getLocalProviderApiKeyAtom = atomFamily((providerId: string) =>
+  atom((get) => get(localProviderApiKeysAtom)[providerId] ?? ""),
+);
 
 export const setLocalProviderApiKeyAtom = atom(
   null,

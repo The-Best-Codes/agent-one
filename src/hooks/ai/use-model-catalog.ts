@@ -14,7 +14,6 @@ import {
   type ModelRecord,
 } from "@/lib/ai/models/model-list";
 import { createCustomProvider } from "@/lib/ai/providers/custom-provider-factory";
-import { createLocalProvider } from "@/lib/ai/providers/local-provider-factory";
 import {
   mapDirectoryModelToMetadata,
   mergeModelOverride,
@@ -224,10 +223,12 @@ function mapDirectoryModels(
 }
 
 function mapProviderModels(
-  idPrefix: string,
-  provider: { id: string; name: string; models: ProviderModelMetadata[] },
-  createModel: (modelId: string) => LanguageModel,
+  idPrefix: "custom" | "local",
+  provider: CustomProvider | LocalProvider,
+  apiKey = "",
 ): ModelLists {
+  const getInstance = lazy(() => createCustomProvider(provider, apiKey));
+
   return toModelLists(
     provider.models.map(normalizeProviderModelMetadata).map((model) => ({
       supportsText: model.supportsText,
@@ -236,7 +237,7 @@ function mapProviderModels(
         name: model.name || model.id,
         provider: provider.name,
         providerId: provider.id,
-        getLanguageModel: lazy(() => createModel(model.id)),
+        getLanguageModel: lazy(() => getInstance().languageModel(model.id)),
         supportsToolUse: model.supportsTools,
         supportsImageInput: model.supportsImageInput ?? false,
         supportsAttachments: model.supportsAttachments ?? false,
@@ -246,16 +247,6 @@ function mapProviderModels(
       },
     })),
   );
-}
-
-function mapCustomProviderModels(provider: CustomProvider, apiKey: string): ModelLists {
-  const getInstance = lazy(() => createCustomProvider(provider, apiKey));
-  return mapProviderModels("custom", provider, (modelId) => getInstance().languageModel(modelId));
-}
-
-function mapLocalProviderModels(provider: LocalProvider, apiKey: string): ModelLists {
-  const getInstance = lazy(() => createLocalProvider(provider, apiKey));
-  return mapProviderModels("local", provider, (modelId) => getInstance().languageModel(modelId));
 }
 
 const providerHasApiKeyAtom = atom((get) => {
@@ -298,12 +289,10 @@ const availableModelListsAtom = atom((get): ModelLists => {
     ...PROVIDER_REGISTRY.map((provider) => get(directoryProviderModelsAtomFamily(provider.id))),
     ...get(normalizedLocalProvidersAtom)
       .filter((provider) => provider.enabled)
-      .map((provider) => mapLocalProviderModels(provider, localProviderApiKeys[provider.id] ?? "")),
+      .map((provider) => mapProviderModels("local", provider, localProviderApiKeys[provider.id])),
     ...get(normalizedCustomProvidersAtom)
       .filter((provider) => provider.enabled)
-      .map((provider) =>
-        mapCustomProviderModels(provider, customProviderApiKeys[provider.id] ?? ""),
-      ),
+      .map((provider) => mapProviderModels("custom", provider, customProviderApiKeys[provider.id])),
   ];
 
   return {
@@ -328,10 +317,10 @@ export const modelPricingAtom = atom(
       [
         ...PROVIDER_REGISTRY.map((provider) => get(directoryProviderModelsAtomFamily(provider.id))),
         ...get(normalizedLocalProvidersAtom).map((provider) =>
-          mapLocalProviderModels(provider, ""),
+          mapProviderModels("local", provider),
         ),
         ...get(normalizedCustomProvidersAtom).map((provider) =>
-          mapCustomProviderModels(provider, ""),
+          mapProviderModels("custom", provider),
         ),
       ].flatMap(({ models }) =>
         models.flatMap(({ id, pricing }) => (pricing ? [[id, pricing] as const] : [])),

@@ -1,4 +1,5 @@
-import { atom, getDefaultStore, type Atom } from "jotai";
+import { atom, getDefaultStore } from "jotai";
+import { atomFamily } from "jotai-family";
 import { atomWithStorage } from "jotai/utils";
 
 import {
@@ -80,21 +81,9 @@ export const hasEnabledCustomProviderAtom = atom((get) =>
   get(customProvidersAtom).some((provider) => provider.enabled),
 );
 
-const customProviderAtomCache = new Map<string, Atom<CustomProvider | undefined>>();
-
-export function getCustomProviderAtom(providerId: string) {
-  const cachedAtom = customProviderAtomCache.get(providerId);
-  if (cachedAtom) {
-    return cachedAtom;
-  }
-
-  const providerAtom = atom((get) =>
-    get(customProvidersAtom).find((provider) => provider.id === providerId),
-  );
-
-  customProviderAtomCache.set(providerId, providerAtom);
-  return providerAtom;
-}
+export const getCustomProviderAtom = atomFamily((providerId: string) =>
+  atom((get) => get(customProvidersAtom).find((provider) => provider.id === providerId)),
+);
 
 function parseSyncedProvider(id: string, value: unknown): CustomProvider | null {
   if (!value || typeof value !== "object") return null;

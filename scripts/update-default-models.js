@@ -232,10 +232,12 @@ function newestModel(models) {
 
 function readRegistryProviderIds() {
   const source = fs.readFileSync(registryPath, "utf8");
-  const start = source.indexOf("export const PROVIDER_REGISTRY = [");
+  const start = source.indexOf("const PROVIDERS = [");
   const end = source.indexOf("] as const satisfies", start);
-  if (start === -1 || end === -1) throw new Error("Could not find PROVIDER_REGISTRY");
-  return [...source.slice(start, end).matchAll(/^ {4}id: "([^"]+)",$/gm)].map((match) => match[1]);
+  if (start === -1 || end === -1) throw new Error("Could not find PROVIDERS");
+  return [...source.slice(start, end).matchAll(/^ +(?:\{ )?id: "([^"]+)"/gm)].map(
+    (match) => match[1],
+  );
 }
 
 function median(values) {

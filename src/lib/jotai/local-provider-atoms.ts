@@ -1,4 +1,5 @@
-import { atom, type Atom } from "jotai";
+import { atom } from "jotai";
+import { atomFamily } from "jotai-family";
 import { atomWithStorage } from "jotai/utils";
 
 import {
@@ -137,18 +138,6 @@ export const updateLocalProviderAtom = atom(
   },
 );
 
-const localProviderAtomCache = new Map<string, Atom<LocalProvider | undefined>>();
-
-export function getLocalProviderAtom(providerId: string) {
-  const cachedAtom = localProviderAtomCache.get(providerId);
-  if (cachedAtom) {
-    return cachedAtom;
-  }
-
-  const providerAtom = atom((get) =>
-    get(normalizedLocalProvidersAtom).find((provider) => provider.id === providerId),
-  );
-
-  localProviderAtomCache.set(providerId, providerAtom);
-  return providerAtom;
-}
+export const getLocalProviderAtom = atomFamily((providerId: string) =>
+  atom((get) => get(normalizedLocalProvidersAtom).find((provider) => provider.id === providerId)),
+);
