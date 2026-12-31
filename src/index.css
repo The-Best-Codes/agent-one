@@ -891,6 +891,18 @@
   animation: settings-target-fade-out 1000ms ease-out forwards;
 }
 
+@property --spinner-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes spinner-spin {
+  to {
+    --spinner-angle: 360deg;
+  }
+}
+
 @keyframes progress-indeterminate {
   0% {
     transform: translateX(-100%);
