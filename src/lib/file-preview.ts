@@ -1,4 +1,4 @@
-import { readFile, stat } from "@tauri-apps/plugin-fs";
+import { open, readFile, stat } from "@tauri-apps/plugin-fs";
 import { atom, getDefaultStore } from "jotai";
 
 import { type FileKind, getFileKind, getMediaType, isTextContent } from "@/lib/attachments";
@@ -33,6 +33,16 @@ export async function getFileVersion(path: string): Promise<string | null> {
   }
 }
 
+async function readFileStart(path: string, length: number) {
+  const file = await open(path);
+  try {
+    const bytes = new Uint8Array(length);
+    return bytes.subarray(0, (await file.read(bytes)) ?? 0);
+  } finally {
+    await file.close();
+  }
+}
+
 export async function loadFilePreview(
   path: string,
   isInline: boolean,
@@ -42,21 +52,19 @@ export async function loadFilePreview(
     if (isDirectory) return { status: "folder" };
     const mediaType = getMediaType(path);
     const kind = getFileKind(mediaType);
-    if (size > MAX_PREVIEW_BYTES || (isInline && kind !== "image")) {
-      return { status: "none", size };
-    }
-    const bytes = await readFile(path);
+    if (isInline && kind !== "image") return { status: "none", size };
     if (kind !== "other") {
+      if (size > MAX_PREVIEW_BYTES) return { status: "none", size };
+      const bytes = await readFile(path);
       const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mediaType }));
       return { status: "media", size, kind, url };
     }
+    const bytes = await readFileStart(path, Math.min(size, MAX_TEXT_CHARS * 4));
     if (!isTextContent(bytes)) return { status: "none", size };
     return {
       status: "text",
       size,
-      text: new TextDecoder()
-        .decode(bytes.subarray(0, MAX_TEXT_CHARS * 4))
-        .slice(0, MAX_TEXT_CHARS),
+      text: new TextDecoder().decode(bytes).slice(0, MAX_TEXT_CHARS),
     };
   } catch (error) {
     logger.warn("Failed to load file preview", error);

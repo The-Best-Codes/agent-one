@@ -1,4 +1,4 @@
-import type { MouseEvent } from "react";
+import { type MouseEvent, useState } from "react";
 
 import { ChatLink } from "@/components/chat/chat-link";
 import { MentionChip } from "@/components/chat/mention-chip";
@@ -28,13 +28,14 @@ function getFileDescription(path: string, content: FilePreviewContent | null) {
 function LocalFile({ path, alt, title }: { path: string; alt?: string; title?: string }) {
   const chatId = useSidePanelChatId();
   const content = useFilePreview(path, { isInline: true });
+  const [isBroken, setIsBroken] = useState(false);
   const name = getFileName(path);
   const open = (event: MouseEvent) => {
     event.preventDefault();
     openFilePreview(path, chatId);
   };
 
-  if (content?.status === "media") {
+  if (content?.status === "media" && !isBroken) {
     return (
       <button
         type="button"
@@ -45,7 +46,12 @@ function LocalFile({ path, alt, title }: { path: string; alt?: string; title?: s
           getMediaType(path) === "image/svg+xml" ? "w-full max-w-sm" : "max-w-full",
         )}
       >
-        <img src={content.url} alt={alt || name} className={IMAGE_CLASS} />
+        <img
+          src={content.url}
+          alt={alt || name}
+          onError={() => setIsBroken(true)}
+          className={IMAGE_CLASS}
+        />
       </button>
     );
   }
@@ -94,8 +100,13 @@ export function MarkdownImage({
   const mention = parseChatMentionHref(src, alt);
   if (mention) return <MentionChip mention={mention} />;
 
-  const kind = getFileKind(getMediaType(src));
-  if (kind !== "image" && kind !== "other") return <ChatLink href={src}>{alt || src}</ChatLink>;
+  const kind = getFileKind(getMediaType(src.split(/[?#]/)[0]));
+  if (kind !== "image" && kind !== "other")
+    return (
+      <ChatLink href={src} className="inline-link">
+        {alt || src}
+      </ChatLink>
+    );
   return (
     <img src={src} alt={alt ?? ""} title={title} className={cn("inline-block", IMAGE_CLASS)} />
   );

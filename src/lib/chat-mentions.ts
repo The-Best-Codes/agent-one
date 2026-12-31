@@ -6,6 +6,7 @@ export type ChatMention =
   | { kind: "attachment"; path: string };
 
 const MENTION_SCHEME = "mention://";
+const LINE_SUFFIX = /(?::\d+(?:[:-]\d+)?|#L\d+(?:-L?\d+)?)$/;
 
 export const MENTION_CHIP_CLASS =
   "bg-primary/15 text-foreground inline-flex max-w-64 items-baseline gap-1 rounded-sm px-1 align-baseline leading-tight font-medium";
@@ -111,7 +112,7 @@ export function parseChatMentionHref(
     ? /^(?:mention:\/\/(file|skill|chat)\/|attachment:\/\/)(\S+)$/.exec(href)
     : null;
   if (match) return toChatMention(label, match[1], match[2]);
-  const path = href ? parseLocalPath(href) : undefined;
+  const path = href ? parseLocalPath(href)?.replace(LINE_SUFFIX, "") : undefined;
   return path ? { kind: "attachment", path } : undefined;
 }
 

@@ -10,7 +10,7 @@ import {
 import { invoke } from "@tauri-apps/api/core";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { openPath, revealItemInDir } from "@tauri-apps/plugin-opener";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -45,6 +45,8 @@ function runFileAction(action: Promise<unknown>, errorMessage: string) {
 }
 
 function PreviewBody({ content, name }: { content: FilePreviewContent; name: string }) {
+  const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
+
   if (content.status === "text") {
     return (
       <pre className="size-full overflow-auto p-3 font-mono text-xs wrap-anywhere whitespace-pre-wrap">
@@ -52,10 +54,17 @@ function PreviewBody({ content, name }: { content: FilePreviewContent; name: str
       </pre>
     );
   }
-  if (content.status === "media") {
+  if (content.status === "media" && content.url !== brokenUrl) {
     switch (content.kind) {
       case "image":
-        return <img src={content.url} alt={name} className="size-full object-contain p-3" />;
+        return (
+          <img
+            src={content.url}
+            alt={name}
+            onError={() => setBrokenUrl(content.url)}
+            className="size-full object-contain p-3"
+          />
+        );
       case "video":
         return <video src={content.url} controls className="size-full" />;
       case "audio":
