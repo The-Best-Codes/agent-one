@@ -1,4 +1,4 @@
-import { type MouseEvent, useState } from "react";
+import { type MouseEvent, useLayoutEffect, useRef, useState } from "react";
 
 import { ChatLink } from "@/components/chat/chat-link";
 import { MentionChip } from "@/components/chat/mention-chip";
@@ -15,6 +15,8 @@ import { cn } from "@/lib/utils";
 
 const IMAGE_CLASS = "not-prose max-h-96 max-w-full rounded-md";
 
+const imageSizes = new Map<string, { width: number; aspectRatio: number }>();
+
 function getFileDescription(path: string, content: FilePreviewContent | null) {
   if (!content) return "Loading…";
   if (content.status === "missing") return "File not found";
@@ -28,12 +30,24 @@ function getFileDescription(path: string, content: FilePreviewContent | null) {
 function LocalFile({ path, alt, title }: { path: string; alt?: string; title?: string }) {
   const chatId = useSidePanelChatId();
   const content = useFilePreview(path, { isInline: true });
+  const imageRef = useRef<HTMLImageElement>(null);
+  const [isLoaded, setIsLoaded] = useState(false);
   const [isBroken, setIsBroken] = useState(false);
+  const size = imageSizes.get(path);
   const name = getFileName(path);
   const open = (event: MouseEvent) => {
     event.preventDefault();
     openFilePreview(path, chatId);
   };
+
+  useLayoutEffect(() => {
+    const image = imageRef.current;
+    if (!isLoaded || !image?.offsetHeight) return;
+    imageSizes.set(path, {
+      width: image.offsetWidth,
+      aspectRatio: image.offsetWidth / image.offsetHeight,
+    });
+  }, [isLoaded, path]);
 
   if (content?.status === "media" && !isBroken) {
     return (
@@ -47,8 +61,11 @@ function LocalFile({ path, alt, title }: { path: string; alt?: string; title?: s
         )}
       >
         <img
+          ref={imageRef}
           src={content.url}
           alt={alt || name}
+          style={isLoaded ? undefined : size}
+          onLoad={() => setIsLoaded(true)}
           onError={() => setIsBroken(true)}
           className={IMAGE_CLASS}
         />
@@ -57,7 +74,7 @@ function LocalFile({ path, alt, title }: { path: string; alt?: string; title?: s
   }
 
   if (!content && getFileKind(getMediaType(path)) === "image") {
-    return <Skeleton className="h-48 w-full max-w-sm" />;
+    return <Skeleton className={size ? "max-w-full" : "h-48 w-full max-w-sm"} style={size} />;
   }
 
   return (

@@ -122,8 +122,10 @@ const ALERTS: Record<string, { title: string; icon: Icon; variant?: "destructive
   CAUTION: { title: "Caution", icon: IconAlertOctagon, variant: "destructive" },
 };
 
-function isImage(node: MarkdownToJSX.ASTNode) {
-  return node.type === RuleType.image;
+function isImage(node: MarkdownToJSX.ASTNode): boolean {
+  return (
+    node.type === RuleType.image || (node.type === RuleType.link && node.children.some(isImage))
+  );
 }
 
 function isBlank(node: MarkdownToJSX.ASTNode) {
