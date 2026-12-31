@@ -142,8 +142,8 @@ function createMarkdownOptions(
     disableParsingRawHTML: true,
     forceBlock: true,
     wrapper: null,
-    sanitizer(value) {
-      return parseLocalPath(value) ? value : sanitizer(value);
+    sanitizer(value, tag, attribute) {
+      return parseLocalPath(value) ? value : sanitizer(value, tag, attribute);
     },
     slugify(input, defaultSlugify) {
       const slug = defaultSlugify(input);

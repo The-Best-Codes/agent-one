@@ -31,7 +31,8 @@ const MEDIA_TYPES: Record<string, string> = {
 
 export function getMediaType(name: string): string | undefined {
   const dot = name.lastIndexOf(".");
-  return dot > 0 ? MEDIA_TYPES[name.slice(dot + 1).toLowerCase()] : undefined;
+  const extension = name.slice(dot + 1).toLowerCase();
+  return dot > 0 && Object.hasOwn(MEDIA_TYPES, extension) ? MEDIA_TYPES[extension] : undefined;
 }
 
 export function getFileKind(mediaType: string | undefined): FileKind {
