@@ -312,6 +312,14 @@ export const SETTINGS = {
     description: "Use your primary color for the messages you send.",
     default: true,
   }),
+  GROUP_STEPS: toggle({
+    keywords: ["tools", "collapse", "combine", "actions", "activity", "compact", "reasoning"],
+    ai: "write",
+    label: "Group Steps",
+    description:
+      'Combine steps that happen in a row into one line, like "Edited 4 files, ran 6 commands". Approval requests and interactive extension views always stay visible.',
+    default: true,
+  }),
   SHOW_MESSAGE_ACTION_ROW: select({
     keywords: ["copy", "edit", "buttons", "toolbar", "hover", "actions", "retry", "time"],
     ai: "write",

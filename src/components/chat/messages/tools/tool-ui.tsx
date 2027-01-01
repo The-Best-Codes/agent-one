@@ -6,7 +6,7 @@ import {
   IconX,
 } from "@tabler/icons-react";
 import type { DynamicToolUIPart, ToolUIPart } from "ai";
-import { Fragment, type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, useContext, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -28,6 +28,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { useChatApprovalHandler } from "@/contexts/chat/chat-hooks";
 import { TOOL_CANCELLED_BY_USER_SYMBOL } from "@/lib/constants";
 import { cn } from "@/lib/utils";
+
+import { ToolTitleOnlyContext } from "./tool-title-context";
 
 const TONE_CLASS_NAMES = {
   default: "text-foreground",
@@ -230,6 +232,16 @@ export function ToolUI({
   approveLabel = "Approve",
   denyLabel = "Deny",
 }: ToolUIProps) {
+  const isTitleOnly = useContext(ToolTitleOnlyContext);
+
+  if (isTitleOnly) {
+    return (
+      <span className="block min-w-0 truncate">
+        {part.state === "input-streaming" ? withPrefix("Preparing to", ask) : running}
+      </span>
+    );
+  }
+
   if (part.state === "approval-requested") {
     return (
       <ToolApproval

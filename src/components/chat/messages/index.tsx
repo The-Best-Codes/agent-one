@@ -5,7 +5,7 @@ import { useNavigate, useParams } from "react-router";
 
 // When these imports are updates, check if ./src/components/a1/messages/parts/subagent-transcript.tsx needs to be updated as well!
 import { MessageLoadingIndicator } from "@/components/chat/message-loading-indicator";
-import { useGetChatMessages } from "@/contexts/chat/chat-hooks";
+import { useChatStatus, useGetChatMessages } from "@/contexts/chat/chat-hooks";
 import { usePersistence } from "@/contexts/persistence/persistence-hooks";
 import { isCompactionPart } from "@/lib/ai/compaction";
 import { getToolDisplayName } from "@/lib/ai/tools/mcp";
@@ -21,6 +21,8 @@ import { MessagePartReasoning } from "./parts/reasoning";
 import { MessagePartSteering } from "./parts/steering";
 import { MessagePartStepStart } from "./parts/step-start";
 import { MessagePartText } from "./parts/text";
+import { MessagePartList } from "./step-group";
+import { getPartKey } from "./steps";
 import { MessageToolHandler } from "./tool-handler";
 import { UserMessageEditor } from "./user-message-editor";
 
@@ -40,6 +42,8 @@ const MessagePartsInternal = ({
   const { id: activeChatId } = useParams<{ id: string }>();
   const { branchChat } = usePersistence();
   const getMessages = useGetChatMessages();
+  const { status } = useChatStatus();
+  const isStreaming = isLastMessage && status === "streaming";
 
   const handleEdit = useCallback(() => {
     setMessageEditing({ isEditing: true, messageId: message.id });
@@ -117,11 +121,8 @@ const MessagePartsInternal = ({
   }, [message.parts]);
 
   const renderedParts = useMemo(() => {
-    return message.parts.map((part, i) => {
-      const key =
-        "toolCallId" in part && (part as ToolUIPart).toolCallId
-          ? (part as ToolUIPart).toolCallId!
-          : `${message.id}-${i}`;
+    const renderPart = (part: UIMessage["parts"][number], i: number) => {
+      const key = getPartKey(message, i);
 
       switch (part.type) {
         case "text":
@@ -165,8 +166,10 @@ const MessagePartsInternal = ({
 
           return <MessagePartFallback key={key} {...part} />;
       }
-    });
-  }, [isLastMessage, message.id, message.parts, message.role]);
+    };
+
+    return <MessagePartList message={message} isBusy={isStreaming} renderPart={renderPart} />;
+  }, [isLastMessage, isStreaming, message]);
 
   const content = (
     <>

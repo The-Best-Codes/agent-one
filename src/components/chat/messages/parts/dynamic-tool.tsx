@@ -1,6 +1,7 @@
 import { IconTool } from "@tabler/icons-react";
 import type { DynamicToolUIPart } from "ai";
 import { useAtomValue } from "jotai";
+import { useContext } from "react";
 
 import { PerformantMarkdown } from "@/components/markdown/performant-markdown";
 import { hideAutomaticApprovalRequest } from "@/lib/ai/tools/approval";
@@ -13,6 +14,7 @@ import {
 import { formatNumber } from "@/lib/intl";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 
+import { ToolTitleOnlyContext } from "../tools/tool-title-context";
 import { ToolBlock, ToolMeta, ToolUI } from "../tools/tool-ui";
 import { AutoModeVerdict } from "./auto-mode-verdict";
 import { MessagePartMcpApp } from "./mcp-app";
@@ -31,17 +33,19 @@ interface DynamicToolFallbackProps extends DynamicToolPartProps {
 }
 
 export const MessagePartDynamicTool = ({ part }: DynamicToolPartProps) => {
+  const isTitleOnly = useContext(ToolTitleOnlyContext);
   const { input } = splitActionLabel(part.input);
   const toolLabels = getActionLabels(part.input);
   const visiblePart = hideAutomaticApprovalRequest(
     input === part.input ? part : { ...part, input },
   );
+  const fallback = <MessagePartDynamicToolFallback part={visiblePart} labels={toolLabels} />;
+
+  if (isTitleOnly) return fallback;
+
   return (
     <>
-      <MessagePartMcpApp
-        part={visiblePart}
-        fallback={<MessagePartDynamicToolFallback part={visiblePart} labels={toolLabels} />}
-      />
+      <MessagePartMcpApp part={visiblePart} fallback={fallback} />
       <AutoModeVerdict part={part} />
     </>
   );
