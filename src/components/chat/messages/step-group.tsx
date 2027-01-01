@@ -10,7 +10,6 @@ import {
   AccordionTrigger,
 } from "@/components/ui/native/accordion";
 import { Spinner } from "@/components/ui/spinner";
-import { useChatStatus } from "@/contexts/chat/chat-hooks";
 import { backgroundTasksAtom } from "@/lib/ai/background-tasks";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 
@@ -44,10 +43,7 @@ function StepGroup({
   children: ReactNode;
 }) {
   const [isOpen, setIsOpen] = useState(false);
-  const { status } = useChatStatus();
-  const activeStep = steps
-    .filter((part) => isActiveStep(part, isBusy && status === "streaming"))
-    .at(-1);
+  const activeStep = steps.filter((part) => isActiveStep(part, isBusy)).at(-1);
   const backgroundTasks = useAtomValue(backgroundTasksAtom);
   const backgroundCount = steps.filter((part) => {
     const task = "toolCallId" in part ? backgroundTasks.get(part.toolCallId) : undefined;

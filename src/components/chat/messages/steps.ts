@@ -167,12 +167,13 @@ function getOutcome(part: ToolPart) {
       return output.isError ? "failed" : undefined;
     case "tool-executeCommand":
       if (output.skipped) return "skipped";
-      return !output.stopped &&
-        (output.exitCode || output.signal || output.timedOut || output.error)
+      if (output.stopped) return "stopped";
+      return output.exitCode || output.signal || output.timedOut || output.error
         ? "failed"
         : undefined;
     case "tool-subAgent":
-      return !output.stopped && output.error ? "failed" : undefined;
+      if (output.stopped) return "stopped";
+      return output.error ? "failed" : undefined;
     case "tool-getUrlContent":
       return Array.isArray(output.results) && output.results.some((result) => result?.error)
         ? "failed"
@@ -209,7 +210,7 @@ function describeStep(part: ToolPart): { kind: StepKind; targets: string[] } {
 
 export function summarizeSteps(steps: MessagePart[], backgroundCount: number) {
   const actions = new Map<StepKind, { count: number; targets: Set<string> }>();
-  const outcomes = { failed: 0, denied: 0, cancelled: 0, skipped: 0 };
+  const outcomes = { failed: 0, denied: 0, cancelled: 0, skipped: 0, stopped: 0 };
 
   const addAction = (kind: StepKind, targets: string[]) => {
     const action = actions.get(kind) ?? { count: 0, targets: new Set() };

@@ -5,7 +5,7 @@ import { useNavigate, useParams } from "react-router";
 
 // When these imports are updates, check if ./src/components/a1/messages/parts/subagent-transcript.tsx needs to be updated as well!
 import { MessageLoadingIndicator } from "@/components/chat/message-loading-indicator";
-import { useGetChatMessages } from "@/contexts/chat/chat-hooks";
+import { useChatStatus, useGetChatMessages } from "@/contexts/chat/chat-hooks";
 import { usePersistence } from "@/contexts/persistence/persistence-hooks";
 import { isCompactionPart } from "@/lib/ai/compaction";
 import { getToolDisplayName } from "@/lib/ai/tools/mcp";
@@ -42,6 +42,8 @@ const MessagePartsInternal = ({
   const { id: activeChatId } = useParams<{ id: string }>();
   const { branchChat } = usePersistence();
   const getMessages = useGetChatMessages();
+  const { status } = useChatStatus();
+  const isStreaming = isLastMessage && status === "streaming";
 
   const handleEdit = useCallback(() => {
     setMessageEditing({ isEditing: true, messageId: message.id });
@@ -166,8 +168,8 @@ const MessagePartsInternal = ({
       }
     };
 
-    return <MessagePartList message={message} isBusy={isLastMessage} renderPart={renderPart} />;
-  }, [isLastMessage, message]);
+    return <MessagePartList message={message} isBusy={isStreaming} renderPart={renderPart} />;
+  }, [isLastMessage, isStreaming, message]);
 
   const content = (
     <>
