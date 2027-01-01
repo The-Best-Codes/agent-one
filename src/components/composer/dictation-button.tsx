@@ -1,4 +1,5 @@
 import { IconMicrophone } from "@tabler/icons-react";
+import { useSetAtom } from "jotai";
 
 import { ShortcutKbd } from "@/components/common/shortcut-kbd";
 import {
@@ -7,8 +8,16 @@ import {
   AdaptiveTooltipTrigger,
 } from "@/components/ui/adaptive-tooltip";
 import { Button } from "@/components/ui/button";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuGroup,
+  ContextMenuItem,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
 import { Spinner } from "@/components/ui/spinner";
 import type { useDictation } from "@/hooks/use-dictation";
+import { settingAtoms } from "@/lib/jotai/settings-atoms";
 import { cn } from "@/lib/utils";
 
 type Dictation = ReturnType<typeof useDictation>;
@@ -29,6 +38,7 @@ export function DictationButton({
   disabled: boolean;
 }) {
   const { status, isActive, downloadPercent, setLevelElement, toggle } = dictation;
+  const setIsEnabled = useSetAtom(settingAtoms.DICTATION_ENABLED);
   const isRecording = status === "recording";
   const isBusy = isActive && !isRecording;
   const label = isRecording ? "Finish dictating" : "Dictate a message";
@@ -44,43 +54,54 @@ export function DictationButton({
       >
         {getStatusText(dictation)}
       </span>
-      <AdaptiveTooltip>
-        <AdaptiveTooltipTrigger asChild>
-          <Button
-            type="button"
-            size="icon"
-            className="bg-clip-border"
-            variant={isRecording ? "default" : "outline"}
-            disabled={isBusy || (disabled && !isRecording)}
-            aria-label={label}
-            onClick={toggle}
-          >
-            {isBusy ? (
-              <Spinner />
-            ) : isRecording ? (
-              <span
-                ref={setLevelElement}
-                aria-hidden
-                className="flex size-4 items-center justify-center gap-0.5"
+      <ContextMenu>
+        <ContextMenuTrigger className="flex">
+          <AdaptiveTooltip>
+            <AdaptiveTooltipTrigger asChild>
+              <Button
+                type="button"
+                size="icon"
+                className="bg-clip-border"
+                variant={isRecording ? "default" : "outline"}
+                disabled={isBusy || (disabled && !isRecording)}
+                aria-label={label}
+                onClick={toggle}
               >
-                {LEVEL_BAR_HEIGHTS.map((height) => (
+                {isBusy ? (
+                  <Spinner />
+                ) : isRecording ? (
                   <span
-                    key={height}
-                    className="w-0.5 rounded-full bg-current transition-[height] duration-100 motion-reduce:transition-none"
-                    style={{ height: `calc(20% + 80% * var(--level, 0) * ${height})` }}
-                  />
-                ))}
-              </span>
-            ) : (
-              <IconMicrophone />
-            )}
-          </Button>
-        </AdaptiveTooltipTrigger>
-        <AdaptiveTooltipContent>
-          {label}
-          <ShortcutKbd id="toggleDictation" />
-        </AdaptiveTooltipContent>
-      </AdaptiveTooltip>
+                    ref={setLevelElement}
+                    aria-hidden
+                    className="flex size-4 items-center justify-center gap-0.5"
+                  >
+                    {LEVEL_BAR_HEIGHTS.map((height) => (
+                      <span
+                        key={height}
+                        className="w-0.5 rounded-full bg-current transition-[height] duration-100 motion-reduce:transition-none"
+                        style={{ height: `calc(20% + 80% * var(--level, 0) * ${height})` }}
+                      />
+                    ))}
+                  </span>
+                ) : (
+                  <IconMicrophone />
+                )}
+              </Button>
+            </AdaptiveTooltipTrigger>
+            <AdaptiveTooltipContent>
+              {label}
+              <ShortcutKbd id="toggleDictation" />
+            </AdaptiveTooltipContent>
+          </AdaptiveTooltip>
+        </ContextMenuTrigger>
+        <ContextMenuContent>
+          <ContextMenuGroup>
+            <ContextMenuItem variant="destructive" onSelect={() => setIsEnabled(false)}>
+              Turn off dictation
+            </ContextMenuItem>
+          </ContextMenuGroup>
+        </ContextMenuContent>
+      </ContextMenu>
     </>
   );
 }
