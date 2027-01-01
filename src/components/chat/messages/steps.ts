@@ -23,6 +23,9 @@ interface StepOutput {
   signal?: number | null;
   timedOut?: boolean;
   stopped?: boolean;
+  skipped?: boolean;
+  changed?: boolean;
+  status?: string;
   results?: unknown;
 }
 
@@ -39,6 +42,7 @@ const LABELS = {
   webSearch: { one: "searched the web", other: "searched the web # times" },
   getUrlContent: { one: "browsed # website", other: "browsed # websites" },
   memory: same("updated memory"),
+  checkMemory: same("checked memory"),
   dateTime: same("checked the date and time"),
   settings: same("looked at your settings"),
   updateSetting: { one: "changed # setting", other: "changed # settings" },
@@ -162,6 +166,7 @@ function getOutcome(part: ToolPart) {
     case "dynamic-tool":
       return output.isError ? "failed" : undefined;
     case "tool-executeCommand":
+      if (output.skipped) return "skipped";
       return !output.stopped &&
         (output.exitCode || output.signal || output.timedOut || output.error)
         ? "failed"
@@ -179,14 +184,19 @@ function getOutcome(part: ToolPart) {
 
 function describeStep(part: ToolPart): { kind: StepKind; targets: string[] } {
   const input = (part.input ?? {}) as StepInput;
+  const output = (part.output ?? {}) as StepOutput;
   if (part.type === "dynamic-tool") return { kind: "tool", targets: [part.toolName] };
 
   const name = part.type.slice("tool-".length);
   if (name === "backgroundTasks") {
     return {
-      kind: input.action === "stop" ? "stopTask" : "checkTasks",
+      kind: input.action === "stop" && output.status !== "finished" ? "stopTask" : "checkTasks",
       targets: [part.toolCallId],
     };
+  }
+
+  if (name === "memory" && output.changed === false) {
+    return { kind: "checkMemory", targets: [part.toolCallId] };
   }
 
   const kind = SHARED_KINDS[name] ?? (Object.hasOwn(LABELS, name) ? (name as StepKind) : "tool");
@@ -199,7 +209,7 @@ function describeStep(part: ToolPart): { kind: StepKind; targets: string[] } {
 
 export function summarizeSteps(steps: MessagePart[], backgroundCount: number) {
   const actions = new Map<StepKind, { count: number; targets: Set<string> }>();
-  const outcomes = { failed: 0, denied: 0, cancelled: 0 };
+  const outcomes = { failed: 0, denied: 0, cancelled: 0, skipped: 0 };
 
   const addAction = (kind: StepKind, targets: string[]) => {
     const action = actions.get(kind) ?? { count: 0, targets: new Set() };
@@ -212,11 +222,11 @@ export function summarizeSteps(steps: MessagePart[], backgroundCount: number) {
     if (part.type === "steering-message") {
       addAction("finishedTask", [part.id]);
     } else if (isToolUIPart(part)) {
-      if (part.state === "output-available") {
+      const outcome = getOutcome(part);
+      if (part.state === "output-available" && outcome !== "skipped") {
         const { kind, targets } = describeStep(part);
         addAction(kind, targets);
       }
-      const outcome = getOutcome(part);
       if (outcome) outcomes[outcome]++;
     }
   }

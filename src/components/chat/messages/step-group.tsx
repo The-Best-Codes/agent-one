@@ -73,7 +73,10 @@ function StepGroup({
             {activeStep && <Spinner />}
             {activeStep ? (
               <span className="min-w-0 truncate">
-                <ActiveStepTitle part={activeStep} />
+                <ActiveStepTitle
+                  key={"toolCallId" in activeStep ? activeStep.toolCallId : undefined}
+                  part={activeStep}
+                />
               </span>
             ) : (
               <span className="flex min-w-0" title={summary + notes}>
