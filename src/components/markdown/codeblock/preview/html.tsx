@@ -19,7 +19,7 @@ export const HtmlPreview = ({ content, complete = true }: HtmlPreviewProps) => {
       srcDoc={content}
       title="HTML Preview"
       className="block h-96 w-full bg-white"
-      sandbox="allow-scripts allow-forms allow-popups allow-modals allow-same-origin"
+      sandbox="allow-scripts allow-forms allow-popups allow-modals"
     />
   );
 };
