@@ -462,7 +462,7 @@ export function closeSidePanelTab(chatId: string, tabId: string) {
       panel.activeTabId === tabId
         ? (tabs[index]?.id ?? tabs[index - 1]?.id ?? null)
         : panel.activeTabId;
-    return { ...panel, tabs, activeTabId };
+    return { ...panel, open: panel.open && tabs.length > 0, tabs, activeTabId };
   });
   if (lastBrowserTabIds.get(chatId) === tabId) lastBrowserTabIds.delete(chatId);
   destroyWebview(tabId);
