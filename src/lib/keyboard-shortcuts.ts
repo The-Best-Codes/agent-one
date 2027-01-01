@@ -50,6 +50,12 @@ export const keyboardShortcutDefinitions = [
     defaultShortcut: "mod+alt+b",
   },
   {
+    id: "toggleDictation",
+    label: "Dictate a message",
+    description: "Start or finish dictating in the composer.",
+    defaultShortcut: "mod+shift+d",
+  },
+  {
     id: "stopResponse",
     label: "Stop response",
     description: "Stop the current AI response.",

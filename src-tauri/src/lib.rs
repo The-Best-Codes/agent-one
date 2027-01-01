@@ -24,6 +24,8 @@ fn log_level() -> LevelFilter {
 mod browser;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 mod computer_use;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+mod dictation;
 mod encrypted_sync;
 mod keyring;
 mod mcp_auth;
@@ -78,6 +80,8 @@ pub fn run() {
     {
         builder = builder
             .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+            .on_permission_request(dictation::handle_permission_request)
+            .manage(dictation::live::LiveDictation::default())
             .manage(utils::mcpb::OpenedBundles::default());
     }
 
@@ -219,6 +223,9 @@ pub fn run() {
             keyring::initialize_keyring_store(app.handle())?;
             utils::cron::configure_native_cron();
 
+            #[cfg(target_os = "linux")]
+            dictation::enable_microphone(app.handle());
+
             #[cfg(any(target_os = "linux", windows))]
             {
                 if let Err(e) = app.deep_link().register_all() {
@@ -326,6 +333,10 @@ pub fn run() {
                     computer_use::computer_use_search_installed_apps,
                     computer_use::computer_use_get_state,
                     computer_use::computer_use_act,
+                    dictation::dictation_transcribe,
+                    dictation::live::dictation_live,
+                    dictation::live::dictation_live_push,
+                    dictation::live::dictation_live_stop,
                     utils::mcpb::mcpb_read,
                     utils::mcpb::mcpb_install,
                     utils::mcpb::mcpb_remove,

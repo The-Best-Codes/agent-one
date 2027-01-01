@@ -34,12 +34,19 @@ import { ToolsSettings } from "@/components/settings/tools/tools-settings";
 import { ChatSyncStatus } from "@/components/sync/chat-sync-status";
 import { PROVIDER_REGISTRY } from "@/lib/ai/providers/registry";
 import { SYSTEM_TTS_OPTION, TTS_PROVIDER_OPTIONS } from "@/lib/ai/tts";
+import { IS_DICTATION_SUPPORTED } from "@/lib/dictation";
 import { updatesManagedExternallyAtom } from "@/lib/jotai/atoms";
 import { debugModeEnabledAtom } from "@/lib/jotai/device-atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 import { chatSyncAvailableAtom } from "@/lib/jotai/sync-atoms";
 import { composerShortcutSettings, keyboardShortcutDefinitions } from "@/lib/keyboard-shortcuts";
 import { SETTINGS, type SettingKey } from "@/lib/settings/definitions";
+
+const isDictationSupportedAtom = atom(IS_DICTATION_SUPPORTED);
+
+const isDictationEnabledAtom = atom(
+  (get) => get(isDictationSupportedAtom) && get(settingAtoms.DICTATION_ENABLED),
+);
 
 const updatesAutoInstallableAtom = atom((get) => !get(updatesManagedExternallyAtom));
 
@@ -366,6 +373,18 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
               "If notifications don't show up, make sure AgentOne is allowed to send them in your system settings.",
             keywords: ["notification", "permission", "system settings", "alert", "privacy"],
             control: NotificationSettingsButton,
+          },
+        ],
+      },
+      {
+        title: "Dictation",
+        visible: isDictationSupportedAtom,
+        items: [
+          { id: "dictation", key: "DICTATION_ENABLED" },
+          {
+            id: "dictation-auto-send",
+            key: "DICTATION_AUTO_SEND",
+            visible: isDictationEnabledAtom,
           },
         ],
       },

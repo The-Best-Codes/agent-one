@@ -27,11 +27,13 @@ import {
 } from "@/components/ui/adaptive-tooltip";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
+import { Spinner } from "@/components/ui/spinner";
 import { useChatFunctions, useChatLoading, useChatStatus } from "@/contexts/chat/chat-hooks";
 import { useModel } from "@/contexts/model/model-hooks";
 import { usePersistence } from "@/contexts/persistence/persistence-hooks";
 import { useSidePanelChatId } from "@/contexts/side-panel/side-panel-hooks";
 import { getToolBehavior, useModelCatalog } from "@/hooks/ai/use-model-catalog";
+import { useDictation } from "@/hooks/use-dictation";
 import { useKeyboardShortcut } from "@/hooks/use-keyboard-shortcut";
 import useMobileDetection from "@/hooks/use-mobile-detection";
 import { useNativeFileDrop } from "@/hooks/use-native-file-drop";
@@ -57,6 +59,8 @@ import {
   markAttachmentSaved,
   savingAttachmentPaths,
 } from "./composer-mentions";
+import { DictationButton } from "./dictation-button";
+import { dictationPreview } from "./dictation-preview";
 import { ModelSelector } from "./model-selector";
 import { ComposerErrorNotice } from "./notices/error-notice";
 import { ComposerIncompleteNotice } from "./notices/incomplete-notice";
@@ -278,15 +282,15 @@ export const MainMessageComposer = ({
     if (savingPaths.length > 0) {
       setSavingPaths((paths) => paths.filter((path) => newValue.includes(getAttachmentText(path))));
     }
-    const newIsEmpty = !newValue.trim();
-    if (newIsEmpty !== isEmpty) {
-      setIsEmpty(newIsEmpty);
-      logger.verbose("Editor content changed, isEmpty:", newIsEmpty);
-    }
+    setIsEmpty(!newValue.trim());
   };
 
   const submitMessage = async () => {
     if (disabled || isSubmittingRef.current) {
+      return;
+    }
+    if (dictation.isActive) {
+      dictation.finishAndSend();
       return;
     }
     if (isModelCatalogLoading || !hasAvailableModels || !currentModel) {
@@ -355,6 +359,21 @@ export const MainMessageComposer = ({
       });
     }
   };
+
+  const isSendBlocked =
+    disabled ||
+    savingPaths.length > 0 ||
+    isModelCatalogLoading ||
+    !hasAvailableModels ||
+    !currentModel ||
+    hasPendingApproval;
+
+  const dictation = useDictation({
+    editorRef: editorViewRef,
+    disabled,
+    canSend: status === "ready" && !isSendBlocked,
+    onSend: () => void submitMessage(),
+  });
 
   const handleSubmit = (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -610,6 +629,7 @@ export const MainMessageComposer = ({
       ...(markdownHighlighting ? [markdown({ base: markdownLanguage })] : []),
       editorTheme,
       mentions.extension,
+      dictationPreview,
       createChatMentionChips(sidePanelChatId),
       EditorView.lineWrapping,
       EditorView.updateListener.of((update) => {
@@ -761,6 +781,9 @@ export const MainMessageComposer = ({
             />
           </div>
           <div className="flex min-w-0 items-center gap-2">
+            {(dictation.isEnabled || dictation.isActive) && (
+              <DictationButton dictation={dictation} disabled={disabled} />
+            )}
             <div
               data-a1-focus-ring-anchor
               className={cn(
@@ -810,20 +833,17 @@ export const MainMessageComposer = ({
                       aria-hidden={showStopButton && !showInterruptButton}
                       inert={showStopButton && !showInterruptButton}
                       disabled={
-                        disabled ||
+                        isSendBlocked ||
+                        dictation.status === "starting" ||
+                        dictation.isSendQueued ||
                         (status !== "ready" && !showInterruptButton) ||
-                        isEmpty ||
-                        savingPaths.length > 0 ||
-                        isModelCatalogLoading ||
-                        !hasAvailableModels ||
-                        !currentModel ||
-                        hasPendingApproval
+                        (isEmpty && !dictation.isActive)
                       }
                       aria-label={
                         showInterruptButton ? "Interrupt and send message" : "Send message"
                       }
                     >
-                      <IconArrowUp />
+                      {dictation.isSendQueued ? <Spinner /> : <IconArrowUp />}
                     </Button>
                   </AdaptiveTooltipTrigger>
                   <AdaptiveTooltipContent>

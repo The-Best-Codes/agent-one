@@ -59,6 +59,7 @@
       }
     ],
     "macOS": {
+      "entitlements": "Entitlements.plist",
       "dmg": {
         "background": "dmg/background.png",
         "windowSize": { "width": 660, "height": 400 },

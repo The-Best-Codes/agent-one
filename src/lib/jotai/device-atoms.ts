@@ -21,6 +21,15 @@ export const skipPlanChecksAtom = atomWithStorage<boolean>(
   { getOnInit: true },
 );
 
+export const dictationLanguageAtom = atomWithStorage(
+  "agent-one-dictation-language",
+  "",
+  undefined,
+  {
+    getOnInit: true,
+  },
+);
+
 export const globalAgentsFilesAtom = atomWithStorage<string[]>(
   "agent-one-agents-files",
   ["~/AGENTS.md"],
