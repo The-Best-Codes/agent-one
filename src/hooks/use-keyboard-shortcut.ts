@@ -21,6 +21,7 @@ export function useKeyboardShortcut(id: KeyboardShortcutId, callback: () => void
   useHotkeys(
     config.shortcut,
     (event) => {
+      if (event.repeat) return;
       if (!enableOnFormTags && isTypingTarget(event.target)) return;
       callback();
     },

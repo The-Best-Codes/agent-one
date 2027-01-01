@@ -294,6 +294,7 @@ pub async fn ensure_model<R: Runtime>(
     .await
     .map_err(|error| {
         log::error!("Couldn't download speech model {}: {error}", file.name);
+        let _ = app.emit_to("main", "dictation-download", None::<u64>);
         "Couldn't download the speech model. Check your internet connection.".to_string()
     })?;
 
