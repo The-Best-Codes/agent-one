@@ -1,21 +1,14 @@
-import { IconCircleCheck, IconCircleX, IconMessages, IconX } from "@tabler/icons-react";
+import { IconMessages } from "@tabler/icons-react";
 import type { ToolUIPart } from "ai";
 import { useAtomValue } from "jotai";
-import { useState } from "react";
 import { Link, useParams } from "react-router";
 
-import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
-import { useChatApprovalHandler } from "@/contexts/chat/chat-hooks";
 import { usePersistence } from "@/contexts/persistence/persistence-hooks";
-import { TOOL_CANCELLED_BY_USER_SYMBOL } from "@/lib/constants";
+import { formatNumber } from "@/lib/intl";
 import { chatIdsAtom } from "@/lib/jotai/atoms";
 
-import { ToolErrorAccordion } from "./tool-error-accordion";
-
-interface ReadChatInput {
-  chatId?: string;
-}
+import { getToolInput } from "./tool-input";
+import { ToolUI } from "./tool-ui";
 
 interface ReadChatOutput {
   chatId?: string;
@@ -26,152 +19,63 @@ interface ReadChatOutput {
   transcriptChars?: number;
 }
 
-const ReadChatApprovalTarget = ({ chatId }: { chatId?: string }) => {
+const ChatName = ({ chatId, savedTitle }: { chatId?: string; savedTitle?: string }) => {
   const { id: activeChatId } = useParams<{ id: string }>();
   const chatIds = useAtomValue(chatIdsAtom);
   const { loadChatMetadata } = usePersistence();
 
-  if (!chatId) return <span>AgentOne wants to read a past chat</span>;
-  if (chatId === activeChatId) return <span>AgentOne wants to read this chat</span>;
-  if (!chatIds.includes(chatId))
-    return (
-      <span className="max-w-2xl truncate">{`AgentOne wants to read unknown chat "${chatId}"`}</span>
-    );
+  if (!chatId) return savedTitle ?? "a past chat";
+  if (chatId === activeChatId) return "this chat";
+  if (!savedTitle && !chatIds.includes(chatId)) return `unknown chat "${chatId}"`;
 
   return (
-    <span className="flex max-w-2xl min-w-0 gap-1">
-      <span className="shrink-0">AgentOne wants to read</span>
-      <Link to={`/chat/${chatId}`} className="inline-link truncate">
-        {loadChatMetadata(chatId).title}
-      </Link>
-    </span>
+    <Link
+      to={`/chat/${chatId}`}
+      className="inline-link"
+      onClick={(event) => event.stopPropagation()}
+    >
+      {savedTitle || loadChatMetadata(chatId).title || "Untitled chat"}
+    </Link>
   );
 };
 
 export const MessagePartToolReadChat = ({ part }: { part: ToolUIPart }) => {
-  const callId = part.toolCallId;
-  const input = part.input as ReadChatInput | undefined;
-  const approvalHandler = useChatApprovalHandler();
-  const [isErrorOpen, setIsErrorOpen] = useState<boolean | undefined>();
+  const { chatId } = getToolInput<{ chatId: string }>(part);
+  const output = part.output as ReadChatOutput | undefined;
+  const { start = 0, end = 0, transcriptChars: total = 0 } = output ?? {};
+  const isWholeChat = start === 0 && end >= total;
 
-  switch (part.state) {
-    case "approval-requested":
-      return (
-        <div
-          key={callId}
-          className="border-border flex w-fit max-w-full flex-col gap-2 rounded-md border p-2"
-        >
-          <div className="flex items-center gap-1 text-sm font-bold">
-            <IconMessages className="text-foreground size-4 shrink-0" />
-            <ReadChatApprovalTarget chatId={input?.chatId} />
-          </div>
-          <div className="flex items-center justify-end gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => approvalHandler?.({ id: part.approval.id, approved: false })}
-            >
-              <IconX data-icon="inline-start" />
-              Deny
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => approvalHandler?.({ id: part.approval.id, approved: true })}
-            >
-              <IconCircleCheck data-icon="inline-start" />
-              Approve
-            </Button>
-          </div>
-        </div>
-      );
-    case "output-denied":
-      return (
-        <div
-          key={callId}
-          className="text-muted-foreground flex items-center gap-1 text-sm font-bold"
-        >
-          <IconCircleX className="size-4 shrink-0" />
-          Read chat denied
-        </div>
-      );
-    case "input-streaming":
-    case "approval-responded":
-    case "input-available": {
-      if (part.approval?.approved === false)
-        return (
-          <div
-            key={callId}
-            className="text-muted-foreground flex items-center gap-1 text-sm font-bold"
-          >
-            <IconCircleX className="size-4 shrink-0" />
-            Read chat denied
-          </div>
-        );
-      return (
-        <div key={callId} className="flex items-center gap-1 text-sm font-bold">
-          <Spinner />
-          <span>Reading chat</span>
-        </div>
-      );
-    }
-    case "output-available": {
-      const output = part.output as ReadChatOutput | undefined;
-      const chatId = output?.chatId ?? input?.chatId;
-      const title = output?.title || "Untitled chat";
-      const start = output?.start ?? 0;
-      const end = output?.end ?? 0;
-      const total = output?.transcriptChars ?? 0;
-      const rangeLabel =
-        start === 0 && end >= total
-          ? "Read all of"
-          : `Read characters ${start.toLocaleString()}–${end.toLocaleString()} of ${total.toLocaleString()} from`;
-      return (
-        <div key={callId} className="flex items-center gap-1 text-sm font-bold">
-          <IconMessages className="size-4 shrink-0" />
-          <span className="max-w-2xl truncate tabular-nums">
-            {rangeLabel}{" "}
-            {output?.isCurrent ? (
-              "this chat"
-            ) : chatId ? (
-              <Link to={`/chat/${chatId}`} className="inline-link">
-                {title}
-              </Link>
-            ) : (
-              title
-            )}
-          </span>
-        </div>
-      );
-    }
-    case "output-error":
-      if (part.errorText === TOOL_CANCELLED_BY_USER_SYMBOL)
-        return (
-          <div
-            key={callId}
-            className="text-muted-foreground flex items-center gap-1 text-sm font-bold"
-          >
-            <IconCircleX className="size-4 shrink-0" />
-            Cancelled
-          </div>
-        );
-      return (
-        <ToolErrorAccordion
-          callId={callId}
-          errorText={part.errorText}
-          isOpen={isErrorOpen}
-          onOpenChange={setIsErrorOpen}
-          title="Error reading chat"
-        />
-      );
-    default:
-      return (
-        <div key={callId} className="flex items-center gap-1 text-sm font-bold">
-          <IconMessages className="size-4 shrink-0" />
-          Read chat accessed
-        </div>
-      );
-  }
+  return (
+    <ToolUI
+      part={part}
+      icon={IconMessages}
+      ask={
+        <>
+          read <ChatName chatId={chatId} />
+        </>
+      }
+      running={
+        <>
+          Reading <ChatName chatId={chatId} />
+        </>
+      }
+      done={
+        <>
+          Read{" "}
+          {output?.isCurrent ? (
+            "this chat"
+          ) : (
+            <ChatName
+              chatId={output?.chatId ?? chatId}
+              savedTitle={output && (output.title || "Untitled chat")}
+            />
+          )}
+          {!isWholeChat &&
+            ` (characters ${formatNumber(start)}–${formatNumber(end)} of ${formatNumber(total)})`}
+        </>
+      }
+    />
+  );
 };
 
 MessagePartToolReadChat.displayName = "MessagePartToolReadChat";

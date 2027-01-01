@@ -9,7 +9,7 @@ import { AutoModeVerdict } from "./parts/auto-mode-verdict";
 import { MessagePartFallback } from "./parts/fallback";
 import { MessagePartToolAnalyzeFile } from "./tools/tool-analyzeFile";
 import { MessagePartToolBackgroundTasks } from "./tools/tool-backgroundTasks";
-import { MessagePartToolBrowserAct, MessagePartToolBrowserObserve } from "./tools/tool-browser";
+import { MessagePartToolBrowser } from "./tools/tool-browser";
 import { MessagePartToolCall } from "./tools/tool-call";
 import { MessagePartToolComputerUseAct } from "./tools/tool-computerUseAct";
 import { MessagePartToolComputerUseObserve } from "./tools/tool-computerUseObserve";
@@ -19,6 +19,7 @@ import { MessagePartToolDateTime } from "./tools/tool-dateTime";
 import { MessagePartToolDeleteFile } from "./tools/tool-deleteFile";
 import { MessagePartToolDeleteScheduledAgent } from "./tools/tool-deleteScheduledAgent";
 import { MessagePartToolEditFile } from "./tools/tool-editFile";
+import { ToolErrorBoundary } from "./tools/tool-error-boundary";
 import { MessagePartToolExecuteCommand } from "./tools/tool-executeCommand";
 import { MessagePartToolGetAccountDetails } from "./tools/tool-getAccountDetails";
 import { MessagePartToolGetSetting } from "./tools/tool-getSetting";
@@ -97,9 +98,8 @@ function ToolPart({ part }: MessageToolHandlerProps) {
     case "tool-computerUseAct":
       return <MessagePartToolComputerUseAct part={part} />;
     case "tool-browserObserve":
-      return <MessagePartToolBrowserObserve part={part} />;
     case "tool-browserAct":
-      return <MessagePartToolBrowserAct part={part} />;
+      return <MessagePartToolBrowser part={part} />;
     case "tool-getAccountDetails":
       return <MessagePartToolGetAccountDetails part={part} />;
     case "tool-backgroundTasks":
@@ -122,9 +122,21 @@ export const MessageToolHandler = memo(
       return null;
     }
 
+    const visiblePart = hideAutomaticApprovalRequest(part as ToolUIPart);
+
     return (
       <>
-        <ToolPart part={hideAutomaticApprovalRequest(part as ToolUIPart)} />
+        <ToolErrorBoundary
+          fallback={
+            visiblePart.state === "output-error" ? (
+              <ToolPart part={{ ...visiblePart, input: undefined }} />
+            ) : (
+              <MessagePartToolCall part={visiblePart} />
+            )
+          }
+        >
+          <ToolPart part={visiblePart} />
+        </ToolErrorBoundary>
         <AutoModeVerdict part={part as ToolUIPart} />
       </>
     );

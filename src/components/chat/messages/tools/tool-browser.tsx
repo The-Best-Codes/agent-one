@@ -1,33 +1,20 @@
-import {
-  IconAppWindow,
-  IconChevronDown,
-  IconCircleCheck,
-  IconCircleX,
-  IconX,
-} from "@tabler/icons-react";
+import { IconAppWindow } from "@tabler/icons-react";
 import type { ToolUIPart } from "ai";
-import { useState } from "react";
 
 import { ChatLink } from "@/components/chat/chat-link";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/native/accordion";
-import { Spinner } from "@/components/ui/spinner";
-import { useChatApprovalHandler } from "@/contexts/chat/chat-hooks";
+import { useSidePanelChatId } from "@/contexts/side-panel/side-panel-hooks";
+import { useChatSidePanel } from "@/hooks/use-chat-side-panel";
 import type { BrowserActOutput } from "@/lib/ai/tools/browserAct";
 import type { BrowserObserveOutput } from "@/lib/ai/tools/browserObserve";
 import type { BrowserTabInfo } from "@/lib/ai/tools/utils/browser";
 import { isWebUrl } from "@/lib/browser";
-import { TOOL_CANCELLED_BY_USER_SYMBOL } from "@/lib/constants";
 import { getFileName } from "@/lib/file-icons";
-import { cn } from "@/lib/utils";
+import { lowercaseFirst } from "@/lib/intl";
+import { getDefaultBrowserTabId, getSidePanelTabTitle } from "@/lib/side-panel";
 
-import { ToolErrorAccordion } from "./tool-error-accordion";
+import { getToolInput } from "./tool-input";
+import { ToolBlock, ToolList, ToolListItem, ToolMeta, ToolUI } from "./tool-ui";
 
 interface BrowserToolInput {
   summary?: string;
@@ -39,6 +26,12 @@ interface BrowserToolInput {
   key?: string;
   ref?: number;
   enabled?: boolean;
+  tabId?: string;
+  submit?: boolean;
+  clickCount?: number;
+  modifiers?: string[];
+  direction?: string;
+  siteMode?: "auto" | "mobile" | "desktop";
 }
 
 function tabName(tab: BrowserTabInfo | undefined) {
@@ -51,31 +44,110 @@ function tabName(tab: BrowserTabInfo | undefined) {
   }
 }
 
-function describeObserve(input: BrowserToolInput, output?: BrowserObserveOutput) {
-  if (input.action === "listTabs") return "Looked at the browser tabs";
-  if (input.action === "screenshot") {
-    return output ? `Took a screenshot of ${tabName(output.tab)}` : "Taking a screenshot";
+function describeObserve(input: BrowserToolInput, page: string) {
+  switch (input.action) {
+    case "listTabs":
+      return {
+        plain: "look at the browser tabs",
+        running: "Looking at the browser tabs",
+        done: "Looked at the browser tabs",
+      };
+    case "screenshot":
+      return {
+        plain: `take a screenshot of ${page}`,
+        running: `Taking a screenshot of ${page}`,
+        done: `Took a screenshot of ${page}`,
+      };
+    case "readText":
+      return { plain: `read ${page}`, running: `Reading ${page}`, done: `Read ${page}` };
+    default:
+      return { plain: `look at ${page}`, running: `Looking at ${page}`, done: `Looked at ${page}` };
   }
-  if (!output) return input.action === "readText" ? "Reading the page" : "Looking at the page";
-  return `${input.action === "readText" ? "Read" : "Looked at"} ${tabName(output.tab)}`;
 }
 
-function describeAct(input: BrowserToolInput) {
-  if (input.summary?.trim()) return input.summary.trim();
+function describeAction(input: BrowserToolInput) {
+  const element = input.ref === undefined ? "the page" : `element ${input.ref}`;
   switch (input.action) {
     case "openTab":
       return input.url ? `Open ${input.url}` : "Open a tab";
     case "openFile":
       return input.path ? `Open ${getFileName(input.path)}` : "Open a file";
+    case "closeTab":
+      return "Close the tab";
+    case "activateTab":
+      return "Switch to the tab";
+    case "moveTab":
+      return "Move the tab";
     case "navigate":
       return input.url ? `Go to ${input.url}` : "Navigate";
+    case "back":
+      return "Go back";
+    case "forward":
+      return "Go forward";
+    case "reload":
+      return "Reload the page";
+    case "stop":
+      return "Stop loading the page";
+    case "click":
+      return `${input.clickCount === 2 ? "Double-click" : "Click"} ${element}`;
+    case "hover":
+      return `Point at ${element}`;
+    case "type":
+      return `Type into ${element}${input.submit ? " and press Enter" : ""}`;
+    case "select":
+      return `Choose "${input.text ?? ""}" in ${element}`;
+    case "check":
+      return `Check ${element}`;
+    case "uncheck":
+      return `Uncheck ${element}`;
+    case "pressKey":
+      return `Press ${[...(input.modifiers ?? []), input.key ?? input.text ?? "a key"].join("+")}`;
+    case "scroll":
+      return input.direction ? `Scroll ${element} ${input.direction}` : `Scroll to ${element}`;
     case "runScript":
       return "Run a script on the page";
+    case "wait":
+      return "Wait";
     case "setAdBlocking":
-      return `Turn ad blocking ${input.enabled === false ? "off" : "on"}${input.url ? ` for ${input.url}` : ""}`;
+      return `Turn ad blocking ${input.enabled === false ? "off" : "on"}${input.url ? ` for ${input.url}` : " for all sites"}`;
+    case "setSiteMode":
+      return input.siteMode === "auto"
+        ? "Choose mobile or desktop sites automatically"
+        : `Load the ${input.siteMode ?? "other"} version of sites`;
+    case "cancelDownload":
+      return input.url ? `Cancel the download from ${input.url}` : "Cancel a download";
+    case "openPanel":
+      return "Show the side panel";
+    case "closePanel":
+      return "Hide the side panel";
     default:
       return "Use the browser";
   }
+}
+
+const ACTIONS_WITHOUT_TAB = new Set([
+  "listTabs",
+  "openTab",
+  "openFile",
+  "setAdBlocking",
+  "setSiteMode",
+  "cancelDownload",
+  "openPanel",
+  "closePanel",
+]);
+
+const ACTIONS_WITH_FILE_TABS = new Set(["closeTab", "activateTab", "moveTab"]);
+
+function useTargetTab(input: BrowserToolInput, isEnabled: boolean) {
+  const chatId = useSidePanelChatId();
+  const panel = useChatSidePanel((isEnabled && chatId) || "");
+  if (!isEnabled || !chatId || !input.action || ACTIONS_WITHOUT_TAB.has(input.action)) return;
+  const activeFileTab =
+    panel.open && ACTIONS_WITH_FILE_TABS.has(input.action)
+      ? panel.tabs.find((tab) => tab.id === panel.activeTabId && tab.filePath)
+      : undefined;
+  const tabId = input.tabId ?? activeFileTab?.id ?? getDefaultBrowserTabId(chatId);
+  return panel.tabs.find((tab) => tab.id === tabId);
 }
 
 const DOWNLOAD_STATUS_LABELS = {
@@ -85,221 +157,99 @@ const DOWNLOAD_STATUS_LABELS = {
   canceled: "Canceled",
 } as const;
 
-function CodeBlock({ children }: { children: string }) {
+export const MessagePartToolBrowser = ({ part }: { part: ToolUIPart }) => {
+  const input = getToolInput<BrowserToolInput>(part);
+  const output = (part.state === "output-available" ? part.output : undefined) as
+    | Partial<BrowserActOutput & BrowserObserveOutput>
+    | undefined;
+  const targetTab = useTargetTab(input, part.state === "approval-requested");
+
+  const isObserve = part.type === "tool-browserObserve";
+  const action = describeAction(input);
+  const summary = input.summary?.trim() || action;
+  const labels = isObserve
+    ? describeObserve(
+        input,
+        !output?.tab && targetTab ? getSidePanelTabTitle(targetTab) : tabName(output?.tab),
+      )
+    : { plain: lowercaseFirst(summary), running: summary, done: summary };
+
+  const typedText = input.action === "type" ? input.text : undefined;
+  const url = output?.tab?.url ?? input.url ?? targetTab?.url;
+  const isUrlVisible = url && isWebUrl(url) && !summary.includes(url) && !action.includes(url);
+  const exactAction = !isObserve && summary !== action && action;
+  const openTabs = input.action === "listTabs" ? output?.tabs : undefined;
+
   return (
-    <pre className="bg-muted max-h-64 overflow-auto rounded-md p-2 font-mono text-xs whitespace-pre-wrap">
-      {children}
-    </pre>
-  );
-}
-
-function Details({ input, output }: { input: BrowserToolInput; output?: unknown }) {
-  const act = output as BrowserActOutput | undefined;
-  const observe = output as BrowserObserveOutput | undefined;
-  const typed = input.action === "type" ? input.text : undefined;
-  const pageUrl = act?.tab?.url ?? observe?.tab?.url ?? input.url;
-  const downloads = act?.downloads ?? observe?.downloads;
-
-  return (
-    <div className="flex flex-col gap-2">
-      {act?.message ? <p>{act.message}</p> : null}
-      {input.path ? <CodeBlock>{input.path}</CodeBlock> : null}
-      {typed ? <CodeBlock>{typed}</CodeBlock> : null}
-      {input.script ? <CodeBlock>{input.script}</CodeBlock> : null}
-      {act?.result ? <CodeBlock>{act.result}</CodeBlock> : null}
-      {observe?.content ? <CodeBlock>{observe.content}</CodeBlock> : null}
-      {observe?.screenshotPath ? <CodeBlock>{observe.screenshotPath}</CodeBlock> : null}
-      {downloads?.length ? (
-        <ul className="flex flex-col gap-1">
-          {downloads.map((download) => (
-            <li
-              key={`${download.url}-${download.path}`}
-              className="flex min-w-0 items-center gap-2"
-            >
-              <span className="truncate">{download.path ?? download.url}</span>
-              <Badge variant="secondary">{DOWNLOAD_STATUS_LABELS[download.status]}</Badge>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {input.action === "listTabs" && observe?.tabs ? (
-        observe.tabs.length === 0 ? (
-          <p className="text-muted-foreground">No tabs are open.</p>
-        ) : (
-          <ul className="flex flex-col gap-1">
-            {observe.tabs.map((tab) => (
-              <li key={tab.tabId} className="flex min-w-0 items-center gap-2">
-                <span className="truncate">{tabName(tab)}</span>
-                {tab.active ? <Badge variant="secondary">Active</Badge> : null}
-              </li>
-            ))}
-          </ul>
+    <ToolUI
+      part={part}
+      icon={IconAppWindow}
+      ask={labels.plain}
+      running={labels.running}
+      done={`${labels.done}${output?.tab?.loadError ? " (page didn't load)" : ""}`}
+      details={
+        (exactAction || isUrlVisible || input.path || typedText || input.script) && (
+          <>
+            <ToolMeta
+              items={[
+                exactAction,
+                isUrlVisible && (
+                  <ChatLink href={url} className="inline-link break-all">
+                    {url}
+                  </ChatLink>
+                ),
+              ]}
+            />
+            {input.path && <ToolBlock isCode>{input.path}</ToolBlock>}
+            {typedText && <ToolBlock>{typedText}</ToolBlock>}
+            {input.script && <ToolBlock isCode>{input.script}</ToolBlock>}
+          </>
         )
-      ) : null}
-      {pageUrl && isWebUrl(pageUrl) ? (
-        <ChatLink
-          href={pageUrl}
-          className="text-muted-foreground hover:text-link w-fit max-w-full truncate text-xs hover:underline"
-        >
-          {pageUrl}
-        </ChatLink>
-      ) : null}
-    </div>
-  );
-}
-
-function BrowserToolPart({ part, kind }: { part: ToolUIPart; kind: "observe" | "act" }) {
-  const callId = part.toolCallId;
-  const input = (part.input ?? {}) as BrowserToolInput;
-  const approvalHandler = useChatApprovalHandler();
-  const [isMainOpen, setIsMainOpen] = useState<boolean | undefined>();
-  const [isErrorOpen, setIsErrorOpen] = useState<boolean | undefined>();
-
-  const summary =
-    kind === "observe"
-      ? describeObserve(
-          input,
-          part.state === "output-available" ? (part.output as BrowserObserveOutput) : undefined,
-        )
-      : describeAct(input);
-
-  const denied = (
-    <div key={callId} className="text-muted-foreground flex items-center gap-1 text-sm font-bold">
-      <IconCircleX className="size-4 shrink-0" />
-      Browser action denied
-    </div>
-  );
-
-  switch (part.state) {
-    case "approval-requested":
-      return (
-        <div
-          key={callId}
-          className="border-border flex w-full max-w-2xl flex-col gap-2 rounded-md border p-2"
-        >
-          <div className="flex items-center gap-1 text-sm font-bold">
-            <IconAppWindow className="text-foreground size-4 shrink-0" />
-            <span className="truncate">
-              {kind === "observe"
-                ? "AgentOne wants to read a browser tab"
-                : `AgentOne wants to: ${summary}`}
-            </span>
-          </div>
-          <div className="text-sm">
-            <Details input={input} />
-          </div>
-          <div className="flex items-center justify-end gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => approvalHandler?.({ id: part.approval.id, approved: false })}
-            >
-              <IconX data-icon="inline-start" />
-              Deny
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => approvalHandler?.({ id: part.approval.id, approved: true })}
-            >
-              <IconCircleCheck data-icon="inline-start" />
-              Approve
-            </Button>
-          </div>
-        </div>
-      );
-    case "output-denied":
-      return denied;
-    case "input-streaming":
-    case "approval-responded":
-    case "input-available":
-      if (part.approval?.approved === false) return denied;
-      return (
-        <div key={callId} className="flex items-center gap-1 text-sm font-bold">
-          <Spinner />
-          <span className="truncate">{summary}</span>
-        </div>
-      );
-    case "output-available":
-      return (
-        <Accordion
-          key={callId}
-          type="single"
-          collapsible
-          value={isMainOpen ? callId : ""}
-          onValueChange={(value) => setIsMainOpen(value === callId)}
-          className="flex flex-row bg-transparent p-0 text-sm"
-        >
-          <AccordionItem
-            value={callId}
-            className={cn(
-              "group/browser-tool border-border w-fit max-w-full rounded-md border-0 transition-[padding] duration-200",
-              isMainOpen && "border border-b! w-full max-w-2xl p-2",
+      }
+      result={
+        output && (
+          <>
+            <ToolMeta
+              items={[
+                output.message,
+                output.tab?.loadError,
+                output.truncated && "Only part of the page was read",
+                openTabs?.length === 0 && "No tabs are open",
+              ]}
+            />
+            {output.result && <ToolBlock isCode>{output.result}</ToolBlock>}
+            {output.content && <ToolBlock>{output.content}</ToolBlock>}
+            {output.screenshotPath && <ToolBlock isCode>{output.screenshotPath}</ToolBlock>}
+            {openTabs && openTabs.length > 0 && (
+              <ToolList>
+                {openTabs.map((tab) => (
+                  <ToolListItem
+                    key={tab.tabId}
+                    title={tabName(tab)}
+                    badge={tab.active && <Badge variant="secondary">Active</Badge>}
+                    description={tab.url}
+                  />
+                ))}
+              </ToolList>
             )}
-          >
-            <AccordionTrigger
-              icon={
-                <div className="relative">
-                  <IconAppWindow
-                    className={cn(
-                      "text-foreground absolute inset-0 size-4 shrink-0 transition-[opacity,scale] duration-200 group-hover/browser-tool:scale-0 group-hover/browser-tool:opacity-0",
-                      isMainOpen && "scale-0 opacity-0",
-                    )}
+            {output.downloads && output.downloads.length > 0 && (
+              <ToolList>
+                {output.downloads.map((download) => (
+                  <ToolListItem
+                    key={`${download.url}-${download.path}`}
+                    title={download.path ?? download.url}
+                    badge={
+                      <Badge variant="secondary">{DOWNLOAD_STATUS_LABELS[download.status]}</Badge>
+                    }
                   />
-                  <IconChevronDown
-                    className={cn(
-                      "text-foreground size-4 shrink-0 scale-0 opacity-0 transition-[opacity,scale] duration-200 group-hover/browser-tool:scale-100 group-hover/browser-tool:opacity-100",
-                      isMainOpen && "scale-100 opacity-100",
-                    )}
-                  />
-                </div>
-              }
-              iconPosition="left"
-              shouldRotateIcon={true}
-              className="justify-start gap-1 p-0 font-bold hover:no-underline"
-            >
-              <span className="max-w-2xl truncate">{summary}</span>
-            </AccordionTrigger>
-            <AccordionContent className="p-0 pt-2">
-              <Details input={input} output={part.output} />
-            </AccordionContent>
-          </AccordionItem>
-        </Accordion>
-      );
-    case "output-error":
-      if (part.errorText === TOOL_CANCELLED_BY_USER_SYMBOL)
-        return (
-          <div
-            key={callId}
-            className="text-muted-foreground flex items-center gap-1 text-sm font-bold"
-          >
-            <IconCircleX className="size-4 shrink-0" />
-            Cancelled
-          </div>
-        );
-      return (
-        <ToolErrorAccordion
-          callId={callId}
-          errorText={part.errorText}
-          isOpen={isErrorOpen}
-          onOpenChange={setIsErrorOpen}
-          title={`Couldn't ${summary.charAt(0).toLowerCase()}${summary.slice(1)}`}
-        />
-      );
-    default:
-      return (
-        <div key={callId} className="flex items-center gap-1 text-sm font-bold">
-          <IconAppWindow className="size-4 shrink-0" />
-          Browser tool accessed
-        </div>
-      );
-  }
-}
+                ))}
+              </ToolList>
+            )}
+          </>
+        )
+      }
+    />
+  );
+};
 
-export const MessagePartToolBrowserObserve = ({ part }: { part: ToolUIPart }) => (
-  <BrowserToolPart part={part} kind="observe" />
-);
-
-export const MessagePartToolBrowserAct = ({ part }: { part: ToolUIPart }) => (
-  <BrowserToolPart part={part} kind="act" />
-);
+MessagePartToolBrowser.displayName = "MessagePartToolBrowser";

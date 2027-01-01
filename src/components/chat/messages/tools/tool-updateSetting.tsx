@@ -1,155 +1,52 @@
-import {
-  IconCircleX,
-  IconCircleCheck,
-  IconSettings,
-  IconSettingsCheck,
-  IconX,
-} from "@tabler/icons-react";
+import { IconSettings } from "@tabler/icons-react";
 import type { ToolUIPart } from "ai";
-import { useState } from "react";
+import { useAtomValue } from "jotai";
 
-import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
-import { useChatApprovalHandler } from "@/contexts/chat/chat-hooks";
-import { TOOL_CANCELLED_BY_USER_SYMBOL } from "@/lib/constants";
+import { truncateText } from "@/lib/intl";
+import { type SettingAtom, settingAtoms } from "@/lib/jotai/settings-atoms";
+import { SETTINGS, type SettingKey } from "@/lib/settings/definitions";
 
-import { ToolErrorAccordion } from "./tool-error-accordion";
+import { getToolInput } from "./tool-input";
+import { ToolBlock, ToolUI } from "./tool-ui";
 
-interface UpdateSettingInput {
-  key: string;
-  value: unknown;
-}
+const MAX_INLINE_VALUE_LENGTH = 60;
 
-interface UpdateSettingOutput {
-  key: string;
-  value: unknown;
-  success: boolean;
-}
+const CurrentValue = ({ settingKey }: { settingKey: SettingKey }) => {
+  const value = useAtomValue(settingAtoms[settingKey] as SettingAtom<unknown>);
+  return truncateText(JSON.stringify(value) ?? "nothing", MAX_INLINE_VALUE_LENGTH);
+};
+
+const isReadableSetting = (key: string): key is SettingKey =>
+  Object.hasOwn(SETTINGS, key) && Boolean(SETTINGS[key as SettingKey].ai);
 
 export const MessagePartToolUpdateSetting = ({ part }: { part: ToolUIPart }) => {
-  const callId = part.toolCallId;
-  const input = part.input as UpdateSettingInput;
-  const approvalHandler = useChatApprovalHandler();
-  const [isErrorAccordionOpen, setIsErrorAccordionOpen] = useState<boolean | undefined>();
+  const input = getToolInput<{ key: string; value: unknown }>(part);
+  const output = part.output as { value?: unknown } | undefined;
 
-  const key = input?.key || "unknown setting";
-  const value = input?.value !== undefined ? JSON.stringify(input.value) : "undefined";
+  const target = input.key ? `the "${input.key}" setting` : "a setting";
+  const value = JSON.stringify(output?.value ?? input.value);
+  const isLongValue = value !== undefined && value.length > MAX_INLINE_VALUE_LENGTH;
+  const newValue = value === undefined ? "" : ` to ${truncateText(value, MAX_INLINE_VALUE_LENGTH)}`;
 
-  switch (part.state) {
-    case "approval-requested":
-      return (
-        <div
-          key={callId}
-          className="border-border flex w-fit max-w-full flex-col gap-2 rounded-md border p-2"
-        >
-          <div className="flex items-center gap-1">
-            <IconSettings className="text-foreground size-4 shrink-0" />
-            <span className="text-foreground text-sm font-bold">
-              {`AgentOne wants to update "${key}" setting to ${value}`}
-            </span>
-          </div>
-          <div className="flex items-center justify-end gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => approvalHandler?.({ id: part.approval.id, approved: false })}
-            >
-              <IconX data-icon="inline-start" />
-              Deny
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => approvalHandler?.({ id: part.approval.id, approved: true })}
-            >
-              <IconCircleCheck data-icon="inline-start" />
-              Approve
-            </Button>
-          </div>
-        </div>
-      );
-
-    case "output-denied":
-      return (
-        <div key={callId} className="flex items-center gap-1">
-          <IconCircleX className="text-muted-foreground size-4 shrink-0" />
-          <span className="text-muted-foreground text-sm font-bold">
-            {`Update "${key}" setting denied`}
-          </span>
-        </div>
-      );
-
-    case "input-streaming":
-    case "approval-responded":
-    case "input-available": {
-      if (part.approval?.approved === false) {
-        return (
-          <div key={callId} className="flex items-center gap-1">
-            <IconCircleX className="text-muted-foreground size-4 shrink-0" />
-            <span className="text-muted-foreground text-sm font-bold">
-              {`Update "${key}" setting denied`}
-            </span>
-          </div>
-        );
+  return (
+    <ToolUI
+      part={part}
+      icon={IconSettings}
+      ask={
+        part.state === "approval-requested" && input.key && isReadableSetting(input.key) ? (
+          <>
+            change {target} from <CurrentValue settingKey={input.key} />
+            {newValue}
+          </>
+        ) : (
+          `change ${target}${newValue}`
+        )
       }
-      return (
-        <div
-          key={callId}
-          className="text-foreground flex flex-row items-center gap-1 text-sm font-bold"
-        >
-          <Spinner />
-          <span className="max-w-2xl truncate">{`Updating "${key}" setting to ${value}...`}</span>
-        </div>
-      );
-    }
-
-    case "output-available": {
-      const output = part.output as UpdateSettingOutput;
-
-      return (
-        <div
-          key={callId}
-          className="text-foreground flex flex-row items-center gap-1.5 text-sm font-bold"
-        >
-          <IconSettingsCheck className="size-4 shrink-0" />
-          <span className="max-w-2xl truncate">
-            {`Updated "${key}" setting to ${JSON.stringify(output?.value)}`}
-          </span>
-        </div>
-      );
-    }
-
-    case "output-error": {
-      if (part.errorText === TOOL_CANCELLED_BY_USER_SYMBOL) {
-        return (
-          <div key={callId} className="flex items-center gap-1">
-            <IconCircleX className="text-muted-foreground size-4 shrink-0" />
-            <span className="text-muted-foreground text-sm font-bold">
-              Updating setting was cancelled
-            </span>
-          </div>
-        );
-      }
-
-      return (
-        <ToolErrorAccordion
-          callId={callId}
-          errorText={part.errorText}
-          isOpen={isErrorAccordionOpen}
-          onOpenChange={setIsErrorAccordionOpen}
-          title="Error updating setting"
-        />
-      );
-    }
-
-    default:
-      return (
-        <div key={callId} className="flex items-center gap-1">
-          <IconSettings className="text-foreground size-4 shrink-0" />
-          <span className="text-foreground text-sm font-bold">Update setting accessed</span>
-        </div>
-      );
-  }
+      running={`Changing ${target}${newValue}`}
+      done={`Changed ${target}${newValue}`}
+      details={isLongValue && <ToolBlock isCode>{value}</ToolBlock>}
+    />
+  );
 };
 
 MessagePartToolUpdateSetting.displayName = "MessagePartToolUpdateSetting";

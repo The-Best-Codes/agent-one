@@ -1,27 +1,11 @@
-import {
-  IconChevronDown,
-  IconBrain,
-  IconCircleCheck,
-  IconCircleX,
-  IconX,
-} from "@tabler/icons-react";
+import { IconBrain } from "@tabler/icons-react";
 import type { ToolUIPart } from "ai";
-import { useState } from "react";
 
-import { Button } from "@/components/ui/button";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/native/accordion";
-import { Spinner } from "@/components/ui/spinner";
-import { useChatApprovalHandler } from "@/contexts/chat/chat-hooks";
-import { TOOL_CANCELLED_BY_USER_SYMBOL } from "@/lib/constants";
-import { formatCount } from "@/lib/intl";
-import { cn } from "@/lib/utils";
+import { formatCount, truncateText } from "@/lib/intl";
 
-import { ToolErrorAccordion } from "./tool-error-accordion";
+import { ToolCodeView } from "./tool-code-view";
+import { getToolInput } from "./tool-input";
+import { ToolBlock, ToolMeta, ToolUI } from "./tool-ui";
 
 interface MemoryToolInput {
   operation: "add" | "edit" | "rewrite" | "remove" | "replace";
@@ -46,28 +30,26 @@ interface LegacyMemoryToolOutput {
   summary?: string;
 }
 
-interface MemoryToolPartProps {
-  part: ToolUIPart;
+const LABELS = {
+  update: { ask: "update memory", running: "Updating memory", done: "Updated memory" },
+  rewrite: { ask: "rewrite memory", running: "Rewriting memory", done: "Rewrote memory" },
+  remove: {
+    ask: "remove something from memory",
+    running: "Removing from memory",
+    done: "Removed from memory",
+  },
+};
+
+function getLabels({ operation, newText }: Partial<MemoryToolInput>) {
+  if (operation === "rewrite") return LABELS.rewrite;
+  return operation === "edit" && newText === "" ? LABELS.remove : LABELS.update;
 }
 
-function getActionLabel(input: MemoryToolInput) {
-  switch (input.operation) {
-    case "rewrite":
-      return "Rewriting memory...";
-    default:
-      return "Updating memory...";
-  }
-}
-
-function formatInput(input: MemoryToolInput) {
-  if (input.newText === undefined) return JSON.stringify(input, null, 2);
-  if (input.operation === "rewrite") return `New memory:\n${input.newText}`;
-  return [
-    input.oldText && `Old:\n${input.oldText}`,
-    input.newText ? `New:\n${input.newText}` : "This text will be removed.",
-  ]
-    .filter(Boolean)
-    .join("\n\n");
+function MemoryChange({ input }: { input: Partial<MemoryToolInput> }) {
+  const { operation, oldText = "", newText } = input;
+  if (newText === undefined) return <ToolBlock isCode>{JSON.stringify(input, null, 2)}</ToolBlock>;
+  if (operation === "rewrite") return <ToolBlock>{newText}</ToolBlock>;
+  return <ToolCodeView path="memory.md" original={oldText} content={newText} />;
 }
 
 function isLegacyOutput(
@@ -76,15 +58,7 @@ function isLegacyOutput(
   return "action" in output;
 }
 
-function formatOutput(input: MemoryToolInput, output: MemoryToolOutput | LegacyMemoryToolOutput) {
-  if (!isLegacyOutput(output)) {
-    const details =
-      input.operation === "edit" && !input.newText
-        ? `Removed:\n${input.oldText}`
-        : formatInput(input);
-    return `${details}\n\n${output.summary}`;
-  }
-
+function formatLegacyOutput(output: LegacyMemoryToolOutput) {
   const details: string[] = [];
 
   if (output.added?.length) {
@@ -115,12 +89,7 @@ ${output.removed.map((entry) => `- ${entry}`).join("\n")}`);
   return details.join("\n\n") || "Memory updated.";
 }
 
-function getCompletedLabel(output: MemoryToolOutput | LegacyMemoryToolOutput) {
-  if (!isLegacyOutput(output)) {
-    if (!output.changed) return "Memory unchanged";
-    return output.operation === "rewrite" ? "Rewrote memory" : "Updated memory";
-  }
-
+function getLegacyLabel(output: LegacyMemoryToolOutput) {
   switch (output.action) {
     case "add":
       return output.added?.length
@@ -137,164 +106,38 @@ function getCompletedLabel(output: MemoryToolOutput | LegacyMemoryToolOutput) {
   }
 }
 
-export const MessagePartToolMemory = ({ part }: MemoryToolPartProps) => {
-  const callId = part.toolCallId;
-  const input = part.input as MemoryToolInput;
-  const output = part.output as MemoryToolOutput | LegacyMemoryToolOutput;
-  const approvalHandler = useChatApprovalHandler();
-  const [isMainAccordionOpen, setIsMainAccordionOpen] = useState<boolean | undefined>();
-  const [isErrorAccordionOpen, setIsErrorAccordionOpen] = useState<boolean | undefined>();
+export const MessagePartToolMemory = ({ part }: { part: ToolUIPart }) => {
+  const input = getToolInput<MemoryToolInput>(part);
+  const output = part.output as MemoryToolOutput | LegacyMemoryToolOutput | undefined;
+  const labels = getLabels(input);
+  const legacyOutput = output && isLegacyOutput(output) ? output : undefined;
 
-  switch (part.state) {
-    case "approval-requested":
-      return (
-        <div
-          key={callId}
-          className="border-border flex w-full max-w-2xl flex-col gap-2 rounded-md border p-2"
-        >
-          <div className="flex items-center gap-1">
-            <IconBrain className="text-foreground size-4 shrink-0" />
-            <span className="text-foreground text-sm font-bold">
-              AgentOne wants to update memory
-            </span>
-          </div>
-          <pre className="text-muted-foreground max-h-64 overflow-auto rounded-sm text-xs whitespace-pre-wrap">
-            {formatInput(input)}
-          </pre>
-          <div className="flex items-center justify-end gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => approvalHandler?.({ id: part.approval.id, approved: false })}
-            >
-              <IconX data-icon="inline-start" />
-              Deny
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => approvalHandler?.({ id: part.approval.id, approved: true })}
-            >
-              <IconCircleCheck data-icon="inline-start" />
-              Approve
-            </Button>
-          </div>
-        </div>
-      );
+  const changedText = (input.newText || input.oldText)?.replace(/\s+/g, " ").trim();
+  const preview = changedText ? `: "${truncateText(changedText, 80)}"` : "";
+  const isUnchanged = output && !isLegacyOutput(output) && !output.changed;
 
-    case "output-denied":
-      return (
-        <div key={callId} className="flex items-center gap-1">
-          <IconCircleX className="text-muted-foreground size-4 shrink-0" />
-          <span className="text-muted-foreground text-sm font-bold">Memory update denied</span>
-        </div>
-      );
-
-    case "input-streaming":
-      return (
-        <div key={callId} className="flex items-center gap-1">
-          <Spinner />
-          <span className="text-foreground text-sm font-bold">Preparing memory update...</span>
-        </div>
-      );
-
-    case "approval-responded":
-    case "input-available": {
-      if (part.approval?.approved === false) {
-        return (
-          <div key={callId} className="flex items-center gap-1">
-            <IconCircleX className="text-muted-foreground size-4 shrink-0" />
-            <span className="text-muted-foreground text-sm font-bold">Memory update denied</span>
-          </div>
-        );
+  return (
+    <ToolUI
+      part={part}
+      icon={IconBrain}
+      ask={labels.ask}
+      running={`${labels.running}${preview}`}
+      done={
+        legacyOutput
+          ? getLegacyLabel(legacyOutput)
+          : `${isUnchanged ? "Memory unchanged" : labels.done}${preview}`
       }
-      return (
-        <div
-          key={callId}
-          className="text-foreground flex flex-row items-center gap-1 text-sm font-bold"
-        >
-          <Spinner />
-          <span className="max-w-2xl truncate">{getActionLabel(input)}</span>
-        </div>
-      );
-    }
-
-    case "output-available":
-      return (
-        <Accordion
-          type="single"
-          collapsible
-          onValueChange={(value) => setIsMainAccordionOpen(value === callId)}
-          className="text-foreground flex w-full flex-row bg-transparent p-0 text-sm"
-        >
-          <AccordionItem
-            value={callId}
-            className={cn(
-              "group/memory-tool-accordion border-border w-full rounded-md border-0 transition-[padding] duration-200",
-              isMainAccordionOpen && "border border-b! p-2",
-            )}
-          >
-            <AccordionTrigger
-              icon={
-                <div className="relative">
-                  <IconBrain
-                    className={cn(
-                      "text-foreground absolute inset-0 size-4 shrink-0 scale-100 opacity-100 transition-[opacity,scale] duration-200 group-hover/memory-tool-accordion:scale-0 group-hover/memory-tool-accordion:opacity-0",
-                      isMainAccordionOpen && "scale-0 opacity-0",
-                    )}
-                  />
-
-                  <IconChevronDown
-                    className={cn(
-                      "text-foreground absolute inset-0 size-4 shrink-0 scale-0 opacity-0 transition-[opacity,scale] duration-200 group-hover/memory-tool-accordion:scale-100 group-hover/memory-tool-accordion:opacity-100",
-                      isMainAccordionOpen && "scale-100 opacity-100",
-                    )}
-                  />
-                </div>
-              }
-              iconPosition="left"
-              shouldRotateIcon={true}
-              className="justify-start gap-1 p-0 font-bold hover:no-underline"
-            >
-              <span className="max-w-2xl truncate">{getCompletedLabel(output)}</span>
-            </AccordionTrigger>
-            <AccordionContent className="p-0 pt-2">
-              <div className="text-muted-foreground text-sm whitespace-pre-wrap">
-                {formatOutput(input, output)}
-              </div>
-            </AccordionContent>
-          </AccordionItem>
-        </Accordion>
-      );
-
-    case "output-error":
-      if (part.errorText === TOOL_CANCELLED_BY_USER_SYMBOL) {
-        return (
-          <div key={callId} className="flex items-center gap-1">
-            <IconCircleX className="text-muted-foreground size-4 shrink-0" />
-            <span className="text-muted-foreground text-sm font-bold">Memory update cancelled</span>
-          </div>
-        );
+      failed={`Couldn't ${labels.ask}${preview}`}
+      details={!legacyOutput && input.operation && <MemoryChange input={input} />}
+      result={
+        legacyOutput ? (
+          <ToolBlock>{formatLegacyOutput(legacyOutput)}</ToolBlock>
+        ) : (
+          <ToolMeta items={[output?.summary]} />
+        )
       }
-
-      return (
-        <ToolErrorAccordion
-          callId={callId}
-          errorText={part.errorText}
-          isOpen={isErrorAccordionOpen}
-          onOpenChange={setIsErrorAccordionOpen}
-          title="Memory update failed"
-        />
-      );
-
-    default:
-      return (
-        <div key={callId} className="flex items-center gap-1">
-          <IconBrain className="text-foreground size-4 shrink-0" />
-          <span className="text-foreground text-sm font-bold">Memory updated</span>
-        </div>
-      );
-  }
+    />
+  );
 };
 
 MessagePartToolMemory.displayName = "MessagePartToolMemory";

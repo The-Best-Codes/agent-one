@@ -1,81 +1,45 @@
-import { IconCircleX, IconTool } from "@tabler/icons-react";
+import { IconTool } from "@tabler/icons-react";
 import type { ToolUIPart } from "ai";
-import { useState } from "react";
 
-import { Spinner } from "@/components/ui/spinner";
-import { TOOL_CANCELLED_BY_USER_SYMBOL } from "@/lib/constants";
-import { formatCount } from "@/lib/intl";
+import { getToolDisplayName } from "@/lib/ai/tools/mcp";
+import { formatCount, formatList } from "@/lib/intl";
 
-import { ToolErrorAccordion } from "./tool-error-accordion";
+import { getToolInput } from "./tool-input";
+import { ToolMeta, ToolUI } from "./tool-ui";
 
-interface ToolCatalogInput {
-  action?: "search" | "load";
-}
+const MAX_INLINE_NAMES = 3;
 
 interface ToolCatalogOutput {
-  tools?: unknown[];
+  tools?: { name: string }[];
+  notFound?: string[];
 }
 
 export const MessagePartToolToolCatalog = ({ part }: { part: ToolUIPart }) => {
-  const callId = part.toolCallId;
-  const [isErrorAccordionOpen, setIsErrorAccordionOpen] = useState<boolean | undefined>();
-  const isLoad = (part.input as ToolCatalogInput | undefined)?.action === "load";
+  const input = getToolInput<{ action: "search" | "load"; terms: string[] }>(part);
+  const output = part.output as ToolCatalogOutput | undefined;
+  const isLoad = input.action === "load";
 
-  switch (part.state) {
-    case "input-streaming":
-    case "input-available":
-      return (
-        <div key={callId} className="flex items-center gap-1">
-          <Spinner />
-          <span className="text-foreground text-sm font-bold">
-            {isLoad ? "Loading tools..." : "Searching for tools..."}
-          </span>
-        </div>
-      );
+  const terms = input.terms?.filter(Boolean) ?? [];
+  const termList = formatList(
+    terms.map((term) => (isLoad ? getToolDisplayName(term) : `"${term}"`)),
+  );
+  const target = isLoad ? termList || "tools" : `tools${termList && ` matching ${termList}`}`;
 
-    case "output-available": {
-      const count = (part.output as ToolCatalogOutput | undefined)?.tools?.length ?? 0;
-      return (
-        <div key={callId} className="flex items-center gap-1">
-          <IconTool className="text-foreground size-4 shrink-0" />
-          <span className="text-foreground text-sm font-bold">
-            {isLoad ? "Loaded" : "Found"} {formatCount(count, { one: "tool", other: "tools" })}
-          </span>
-        </div>
-      );
-    }
+  const names = output?.tools?.map((tool) => getToolDisplayName(tool.name)) ?? [];
+  const isShort = names.length > 0 && names.length <= MAX_INLINE_NAMES;
+  const count = formatCount(names.length, { one: "tool", other: "tools" });
+  const notFound = output?.notFound?.length ? formatList(output.notFound) : "";
 
-    case "output-error":
-      if (part.errorText === TOOL_CANCELLED_BY_USER_SYMBOL) {
-        return (
-          <div key={callId} className="flex items-center gap-1">
-            <IconCircleX className="text-muted-foreground size-4 shrink-0" />
-            <span className="text-muted-foreground text-sm font-bold">
-              {isLoad ? "Loading tools cancelled" : "Tool search cancelled"}
-            </span>
-          </div>
-        );
-      }
-      return (
-        <ToolErrorAccordion
-          callId={callId}
-          errorText={part.errorText}
-          isOpen={isErrorAccordionOpen}
-          onOpenChange={setIsErrorAccordionOpen}
-          title={isLoad ? "Couldn't load tools" : "Couldn't search for tools"}
-        />
-      );
-
-    default:
-      return (
-        <div key={callId} className="flex items-center gap-1">
-          <IconTool className="text-foreground size-4 shrink-0" />
-          <span className="text-foreground text-sm font-bold">
-            {isLoad ? "Loaded tools" : "Searched for tools"}
-          </span>
-        </div>
-      );
-  }
+  return (
+    <ToolUI
+      part={part}
+      icon={IconTool}
+      ask={isLoad ? `load ${target}` : `search for ${target}`}
+      running={isLoad ? `Loading ${target}` : `Searching for ${target}`}
+      done={`${isLoad ? "Loaded" : "Found"} ${isShort ? formatList(names) : count}${notFound && `, couldn't find ${notFound}`}`}
+      result={!isShort && names.length > 0 && <ToolMeta items={names} />}
+    />
+  );
 };
 
 MessagePartToolToolCatalog.displayName = "MessagePartToolToolCatalog";

@@ -1,41 +1,79 @@
 import { IconStack2 } from "@tabler/icons-react";
 import type { ToolUIPart } from "ai";
+import { useAtomValue } from "jotai";
 
-import { Spinner } from "@/components/ui/spinner";
+import { Badge } from "@/components/ui/badge";
+import { backgroundTasksAtom } from "@/lib/ai/background-tasks";
+import { formatNumber } from "@/lib/intl";
 
-import { MessagePartToolCall } from "./tool-call";
+import { getToolInput } from "./tool-input";
+import { ToolBlock, ToolList, ToolListItem, ToolUI } from "./tool-ui";
 
-const LABELS = {
-  list: { running: "Checking background tasks...", done: "Checked background tasks" },
-  read: { running: "Checking a background task...", done: "Checked a background task" },
-  stop: { running: "Stopping a background task...", done: "Stopped a background task" },
-};
+interface BackgroundTasksInput {
+  action: "list" | "read" | "stop";
+  taskId: string;
+}
+
+interface BackgroundTasksOutput {
+  title?: string;
+  status?: "running" | "finished" | "stopped";
+  output?: string;
+  tasks?: { taskId: string; title?: string; status?: "running" | "finished" }[];
+}
+
+function describeResult(
+  action: BackgroundTasksInput["action"] | undefined,
+  target: string,
+  { status, tasks = [] }: BackgroundTasksOutput,
+) {
+  if (action === "stop") {
+    return status === "finished"
+      ? `Tried to stop ${target}, but it had already finished`
+      : `Stopped ${target}`;
+  }
+  if (action === "read") return `Checked ${target}${status ? ` (${status})` : ""}`;
+  const runningCount = tasks.filter((task) => task.status === "running").length;
+  return `Checked ${target} (${runningCount > 0 ? formatNumber(runningCount) : "none"} running)`;
+}
 
 export const MessagePartToolBackgroundTasks = ({ part }: { part: ToolUIPart }) => {
-  const action = (part.input as { action?: keyof typeof LABELS } | undefined)?.action;
-  const labels = LABELS[action ?? "list"] ?? LABELS.list;
+  const { action, taskId = "" } = getToolInput<BackgroundTasksInput>(part);
+  const output = (part.output ?? {}) as BackgroundTasksOutput;
+  const tasks = useAtomValue(backgroundTasksAtom);
 
-  switch (part.state) {
-    case "input-streaming":
-    case "input-available":
-      return (
-        <div className="flex items-center gap-1">
-          <Spinner />
-          <span className="text-foreground text-sm font-bold">{labels.running}</span>
-        </div>
-      );
+  const title = output.title ?? tasks.get(taskId)?.title;
+  const isSingle = action === "read" || action === "stop";
+  const target = isSingle
+    ? title
+      ? `background task "${title}"`
+      : "a background task"
+    : "background tasks";
+  const isStop = action === "stop";
 
-    case "output-available":
-      return (
-        <div className="flex items-center gap-1">
-          <IconStack2 className="text-foreground size-4 shrink-0" />
-          <span className="text-foreground text-sm font-bold">{labels.done}</span>
-        </div>
-      );
-
-    default:
-      return <MessagePartToolCall part={part} />;
-  }
+  return (
+    <ToolUI
+      part={part}
+      icon={IconStack2}
+      ask={`${isStop ? "stop" : "check"} ${target}`}
+      running={`${isStop ? "Stopping" : "Checking"} ${target}`}
+      done={describeResult(action, target, output)}
+      result={
+        output.tasks?.length ? (
+          <ToolList>
+            {output.tasks.map((task) => (
+              <ToolListItem
+                key={task.taskId}
+                title={task.title ?? "Untitled task"}
+                badge={task.status === "running" && <Badge variant="secondary">Running</Badge>}
+              />
+            ))}
+          </ToolList>
+        ) : (
+          output.output && <ToolBlock isCode>{output.output}</ToolBlock>
+        )
+      }
+    />
+  );
 };
 
 MessagePartToolBackgroundTasks.displayName = "MessagePartToolBackgroundTasks";

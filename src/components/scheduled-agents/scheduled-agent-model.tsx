@@ -5,19 +5,6 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { useModelCatalog } from "@/hooks/ai/use-model-catalog";
 
-export function ScheduledAgentModel({ modelId }: { modelId?: string | null }) {
-  const { getModelById } = useModelCatalog();
-
-  return (
-    <div className="flex flex-col gap-0.5">
-      <span className="text-muted-foreground text-sm">Model</span>
-      <span className="text-foreground text-sm wrap-break-word">
-        {modelId ? (getModelById(modelId)?.name ?? modelId) : "Same as new chats"}
-      </span>
-    </div>
-  );
-}
-
 export function ScheduledAgentModelField({
   id,
   value,

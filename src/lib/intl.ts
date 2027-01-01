@@ -107,6 +107,13 @@ export function formatCount(count: number, forms: PluralForms): string {
   return `${formatNumber(count)} ${selectPlural(count, forms)}`;
 }
 
+export function formatDurationInWords(milliseconds: number): string {
+  const seconds = Math.max(1, Math.round(milliseconds / 1000));
+  return seconds >= 60 && seconds % 60 === 0
+    ? formatCount(seconds / 60, { one: "minute", other: "minutes" })
+    : formatCount(seconds, { one: "second", other: "seconds" });
+}
+
 export function truncateText(text: string, maxLength: number, ellipsis = "…"): string {
   if (text.length <= maxLength) return text;
   let result = "";
@@ -115,6 +122,10 @@ export function truncateText(text: string, maxLength: number, ellipsis = "…"):
     result += segment;
   }
   return result + ellipsis;
+}
+
+export function lowercaseFirst(text: string): string {
+  return text.charAt(0).toLowerCase() + text.slice(1);
 }
 
 function foldText(text: string): string {

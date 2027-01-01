@@ -1,31 +1,24 @@
-import { IconCircleCheck, IconCircleX, IconHierarchy3, IconX } from "@tabler/icons-react";
+import { IconHierarchy3 } from "@tabler/icons-react";
 import type { ToolUIPart } from "ai";
-import { useState } from "react";
 
 import { RunControls } from "@/components/chat/messages/parts/run-controls";
-import { SubagentModel } from "@/components/chat/messages/parts/subagent-model";
 import { SubagentTranscript } from "@/components/chat/messages/parts/subagent-transcript";
-import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
 import { ChatApprovalHandlerContext } from "@/contexts/chat/chat-context";
-import { useChatApprovalHandler } from "@/contexts/chat/chat-hooks";
 import { useSidePanelChatId } from "@/contexts/side-panel/side-panel-hooks";
+import { useModelCatalog } from "@/hooks/ai/use-model-catalog";
 import { useSubagentRun } from "@/hooks/use-subagent-run";
-import { TOOL_CANCELLED_BY_USER_SYMBOL } from "@/lib/constants";
+import type { SubAgentInput } from "@/lib/ai/tools/subAgent";
 import { truncateText } from "@/lib/intl";
 import { openSubagentTab } from "@/lib/side-panel";
 
-import { ToolErrorAccordion } from "./tool-error-accordion";
+import { getToolInput } from "./tool-input";
 import { ToolSidePanelButton, ToolSidePanelIconButton } from "./tool-side-panel-button";
+import { ToolBlock, ToolMeta, ToolUI } from "./tool-ui";
 
-interface SubAgentToolPartProps {
-  part: ToolUIPart;
-}
-
-export const MessagePartToolSubAgent = ({ part }: SubAgentToolPartProps) => {
-  const callId = part.toolCallId;
+export const MessagePartToolSubAgent = ({ part }: { part: ToolUIPart }) => {
   const chatId = useSidePanelChatId();
-  const approvalHandler = useChatApprovalHandler();
+  const input = getToolInput<SubAgentInput>(part);
+  const { getModelById } = useModelCatalog();
   const {
     task,
     modelId,
@@ -36,139 +29,76 @@ export const MessagePartToolSubAgent = ({ part }: SubAgentToolPartProps) => {
     controls,
     handleApproval,
   } = useSubagentRun(part);
-  const [isErrorAccordionOpen, setIsErrorAccordionOpen] = useState<boolean | undefined>();
 
-  const truncatedTask = truncateText(task, 96, "...");
-  const pendingApprovalParts =
-    message?.parts.filter(
-      (candidate) =>
-        "approval" in candidate &&
-        candidate.approval &&
-        pendingApprovalIds.includes(candidate.approval.id),
-    ) ?? [];
+  const shortTask = truncateText(task, 96);
+  const describe = (status: string) => (input.task ? `${status}: ${shortTask}` : status);
+  const openTab = () => {
+    if (chatId) openSubagentTab(chatId, part.toolCallId, shortTask);
+  };
 
-  switch (part.state) {
-    case "approval-requested":
-      return (
-        <div className="border-border flex w-full max-w-2xl flex-col gap-2 rounded-md border p-2">
-          <div className="flex items-center gap-1">
-            <IconHierarchy3 className="text-foreground size-4 shrink-0" />
-            <span className="text-foreground text-sm font-bold">
-              AgentOne wants to spawn a subagent
-            </span>
-          </div>
-          <div className="bg-secondary rounded-sm px-2 py-1 text-xs wrap-break-word">{task}</div>
-          {modelId && <SubagentModel modelId={modelId} />}
-          <div className="flex items-center justify-end gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => approvalHandler?.({ id: part.approval.id, approved: false })}
-            >
-              <IconX data-icon="inline-start" />
-              Deny
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => approvalHandler?.({ id: part.approval.id, approved: true })}
-            >
-              <IconCircleCheck data-icon="inline-start" />
-              Approve
-            </Button>
-          </div>
+  const hasStarted =
+    part.state === "input-available" ||
+    part.state === "output-available" ||
+    (part.state === "approval-responded" && part.approval.approved);
+
+  if (hasStarted) {
+    const pendingApprovalParts =
+      message?.parts.filter(
+        (candidate) =>
+          "approval" in candidate &&
+          candidate.approval &&
+          pendingApprovalIds.includes(candidate.approval.id),
+      ) ?? [];
+
+    return (
+      <div className="flex w-full max-w-3xl flex-col gap-2">
+        <div className="flex w-full items-center gap-1">
+          <ToolSidePanelButton
+            icon={IconHierarchy3}
+            isRunning={isRunning}
+            title="Open transcript in side panel"
+            disabled={!chatId}
+            onClick={openTab}
+          >
+            {describe(statusText)}
+          </ToolSidePanelButton>
+          {controls && <RunControls {...controls} />}
         </div>
-      );
-
-    case "output-denied":
-      return (
-        <div className="flex items-center gap-1">
-          <IconCircleX className="text-muted-foreground size-4 shrink-0" />
-          <span className="text-muted-foreground text-sm font-bold">Subagent denied</span>
-        </div>
-      );
-
-    case "input-streaming":
-      return (
-        <div className="flex items-center gap-1">
-          <Spinner />
-          <span className="text-foreground text-sm font-bold">Preparing subagent...</span>
-        </div>
-      );
-
-    case "approval-responded":
-    case "input-available":
-    case "output-available": {
-      if (part.approval?.approved === false) {
-        return (
-          <div className="flex items-center gap-1">
-            <IconCircleX className="text-muted-foreground size-4 shrink-0" />
-            <span className="text-muted-foreground text-sm font-bold">Subagent denied</span>
-          </div>
-        );
-      }
-      return (
-        <div className="flex w-full max-w-3xl flex-col gap-2">
-          <div className="flex w-full items-center gap-1">
-            <ToolSidePanelButton
-              icon={IconHierarchy3}
-              isRunning={isRunning}
-              title="Open transcript in side panel"
-              disabled={!chatId}
-              onClick={() => chatId && openSubagentTab(chatId, callId, truncatedTask)}
-            >
-              {statusText}: <code className="text-xs">{truncatedTask}</code>
-            </ToolSidePanelButton>
-            {controls && <RunControls {...controls} />}
-          </div>
-          {message && pendingApprovalParts.length > 0 && (
-            <ChatApprovalHandlerContext.Provider value={handleApproval}>
-              <SubagentTranscript
-                message={{ ...message, parts: pendingApprovalParts }}
-                isBusy={false}
-              />
-            </ChatApprovalHandlerContext.Provider>
-          )}
-        </div>
-      );
-    }
-
-    case "output-error":
-      return (
-        <div className="flex w-full items-start gap-1">
-          <div className="min-w-0">
-            {part.errorText === TOOL_CANCELLED_BY_USER_SYMBOL ? (
-              <div className="flex items-center gap-1">
-                <IconCircleX className="text-muted-foreground size-4 shrink-0" />
-                <span className="text-muted-foreground text-sm font-bold">Subagent cancelled</span>
-              </div>
-            ) : (
-              <ToolErrorAccordion
-                callId={callId}
-                errorText={part.errorText}
-                isOpen={isErrorAccordionOpen}
-                onOpenChange={setIsErrorAccordionOpen}
-                title="Subagent error"
-              />
-            )}
-          </div>
-          {chatId && message && (
-            <ToolSidePanelIconButton
-              title="Open transcript in side panel"
-              onClick={() => openSubagentTab(chatId, callId, truncatedTask)}
+        {message && pendingApprovalParts.length > 0 && (
+          <ChatApprovalHandlerContext.Provider value={handleApproval}>
+            <SubagentTranscript
+              message={{ ...message, parts: pendingApprovalParts }}
+              isBusy={false}
             />
-          )}
-        </div>
-      );
-
-    default:
-      return (
-        <div className="flex items-center gap-1">
-          <IconHierarchy3 className="text-foreground size-4 shrink-0" />
-          <span className="text-foreground text-sm font-bold">Subagent executed</span>
-        </div>
-      );
+          </ChatApprovalHandlerContext.Provider>
+        )}
+      </div>
+    );
   }
+
+  return (
+    <div className="flex w-full items-start gap-1">
+      <ToolUI
+        part={part}
+        icon={IconHierarchy3}
+        ask={input.runInBackground ? "run a subagent in the background" : "run a subagent"}
+        running={describe("Subagent")}
+        done={describe("Subagent finished")}
+        failed={describe("Subagent failed")}
+        details={
+          input.task && (
+            <>
+              <ToolBlock>{input.task}</ToolBlock>
+              <ToolMeta items={[modelId && (getModelById(modelId)?.name ?? modelId)]} />
+            </>
+          )
+        }
+      />
+      {chatId && message && part.state === "output-error" && (
+        <ToolSidePanelIconButton title="Open transcript in side panel" onClick={openTab} />
+      )}
+    </div>
+  );
 };
 
 MessagePartToolSubAgent.displayName = "MessagePartToolSubAgent";
