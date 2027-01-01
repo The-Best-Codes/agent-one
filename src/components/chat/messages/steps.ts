@@ -23,7 +23,7 @@ interface StepOutput {
   signal?: number | null;
   timedOut?: boolean;
   stopped?: boolean;
-  results?: { error?: string }[];
+  results?: unknown;
 }
 
 const same = (label: string): StepLabel => ({ one: label, other: label });
@@ -169,7 +169,9 @@ function getOutcome(part: ToolPart) {
     case "tool-subAgent":
       return !output.stopped && output.error ? "failed" : undefined;
     case "tool-getUrlContent":
-      return output.results?.some((result) => result.error) ? "failed" : undefined;
+      return Array.isArray(output.results) && output.results.some((result) => result?.error)
+        ? "failed"
+        : undefined;
     default:
       return undefined;
   }
@@ -195,7 +197,7 @@ function describeStep(part: ToolPart): { kind: StepKind; targets: string[] } {
   return { kind, targets: [path || part.toolCallId] };
 }
 
-export function summarizeSteps(steps: MessagePart[]) {
+export function summarizeSteps(steps: MessagePart[], backgroundCount: number) {
   const actions = new Map<StepKind, { count: number; targets: Set<string> }>();
   const outcomes = { failed: 0, denied: 0, cancelled: 0 };
 
@@ -210,8 +212,10 @@ export function summarizeSteps(steps: MessagePart[]) {
     if (part.type === "steering-message") {
       addAction("finishedTask", [part.id]);
     } else if (isToolUIPart(part)) {
-      const { kind, targets } = describeStep(part);
-      addAction(kind, targets);
+      if (part.state === "output-available") {
+        const { kind, targets } = describeStep(part);
+        addAction(kind, targets);
+      }
       const outcome = getOutcome(part);
       if (outcome) outcomes[outcome]++;
     }
@@ -230,10 +234,13 @@ export function summarizeSteps(steps: MessagePart[]) {
   }
 
   const summary = labels.join(", ");
-  const problems = Object.entries(outcomes)
+  const notes = Object.entries({ "in background": backgroundCount, ...outcomes })
     .filter(([, count]) => count > 0)
-    .map(([outcome, count]) => `, ${formatNumber(count)} ${outcome}`)
-    .join("");
+    .map(([note, count]) => `${formatNumber(count)} ${note}`)
+    .join(", ");
 
-  return { summary: summary.charAt(0).toUpperCase() + summary.slice(1), problems };
+  return {
+    summary: summary.charAt(0).toUpperCase() + summary.slice(1),
+    notes: summary && notes ? `, ${notes}` : notes,
+  };
 }

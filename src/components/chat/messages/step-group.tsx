@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/native/accordion";
 import { Spinner } from "@/components/ui/spinner";
 import { useChatStatus } from "@/contexts/chat/chat-hooks";
+import { backgroundTasksAtom } from "@/lib/ai/background-tasks";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 
 import { MessagePartDynamicTool } from "./parts/dynamic-tool";
@@ -47,7 +48,12 @@ function StepGroup({
   const activeStep = steps
     .filter((part) => isActiveStep(part, isBusy && status === "streaming"))
     .at(-1);
-  const { summary, problems } = summarizeSteps(steps);
+  const backgroundTasks = useAtomValue(backgroundTasksAtom);
+  const backgroundCount = steps.filter((part) => {
+    const task = "toolCallId" in part ? backgroundTasks.get(part.toolCallId) : undefined;
+    return task && !task.result;
+  }).length;
+  const { summary, notes } = summarizeSteps(steps, backgroundCount);
 
   return (
     <>
@@ -70,9 +76,9 @@ function StepGroup({
                 <ActiveStepTitle part={activeStep} />
               </span>
             ) : (
-              <span className="flex min-w-0" title={summary + problems}>
+              <span className="flex min-w-0" title={summary + notes}>
                 <span className="truncate">{summary}</span>
-                <span className="shrink-0 whitespace-pre">{problems}</span>
+                <span className="shrink-0 whitespace-pre">{notes}</span>
               </span>
             )}
           </AccordionTrigger>
