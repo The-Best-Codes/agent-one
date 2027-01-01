@@ -2,6 +2,7 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import { platform } from "@tauri-apps/plugin-os";
 
 import { getLogger } from "@/lib/logger";
+import recorderWorkletUrl from "@/workers/recorder.worklet?worker&url";
 
 const logger = getLogger(import.meta.url);
 
@@ -111,7 +112,7 @@ export async function startRecording(
 
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    await context.audioWorklet.addModule("/recorder-worklet.js");
+    await context.audioWorklet.addModule(recorderWorkletUrl);
     await context.resume();
 
     const chunks: Float32Array[] = [];
