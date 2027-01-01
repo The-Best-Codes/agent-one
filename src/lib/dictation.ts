@@ -107,7 +107,9 @@ export async function startRecording(
 
   const release = async () => {
     stream?.getTracks().forEach((track) => track.stop());
-    await context.close();
+    await context
+      .close()
+      .catch((error: unknown) => logger.error("Failed to close the audio recorder", error));
   };
 
   try {

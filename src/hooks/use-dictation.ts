@@ -159,6 +159,7 @@ export function useDictation({
     const shouldSend = isSendQueuedRef.current;
     flushSync(() => {
       queueSend(false);
+      setDownloadPercent(null);
       setStatus("idle");
     });
     if (shouldSend) handlersRef.current.onSend();

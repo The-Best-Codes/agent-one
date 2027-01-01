@@ -13,9 +13,7 @@ use models::{LANGUAGE_DETECTOR, SPEECH_MODELS, SpeechModel, VOICE_DETECTOR, ensu
 
 const LANGUAGES_HEADER: &str = "dictation-languages";
 const SAMPLES_PER_SECOND: usize = SAMPLE_RATE as usize;
-const MIN_CONFIDENCE: f32 = 0.4;
-const SHORT_SPEECH_MIN_CONFIDENCE: f32 = 0.85;
-const SHORT_SPEECH_SAMPLES: usize = 2 * SAMPLES_PER_SECOND;
+const MIN_CONFIDENCE: f32 = 0.7;
 const DETECTION_SAMPLES: usize = 60 * SAMPLES_PER_SECOND;
 const MIN_SEGMENT_SAMPLES: usize = 8 * SAMPLES_PER_SECOND;
 const MAX_SEGMENT_SAMPLES: usize = 15 * SAMPLES_PER_SECOND;
@@ -94,14 +92,9 @@ fn detect_language(
                 speech_model(language).map(|model| (language.to_string(), model, probability))
             })
     };
-    let min_confidence = if speech.len() < SHORT_SPEECH_SAMPLES {
-        SHORT_SPEECH_MIN_CONFIDENCE
-    } else {
-        MIN_CONFIDENCE
-    };
     let probabilities = detector.predict_parallel(&speech, Mode::Fast);
     let best = best_supported(&probabilities)
-        .filter(|(_, _, probability)| *probability >= min_confidence)
+        .filter(|(_, _, probability)| *probability >= MIN_CONFIDENCE)
         .or_else(|| {
             let preferred: Vec<&str> = preferred.iter().map(|tag| base_language(tag)).collect();
             best_supported(&detector.restrict(&probabilities, &preferred))
