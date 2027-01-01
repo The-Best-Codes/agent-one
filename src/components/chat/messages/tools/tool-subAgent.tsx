@@ -1,5 +1,6 @@
 import { IconHierarchy3 } from "@tabler/icons-react";
 import type { ToolUIPart } from "ai";
+import { useContext } from "react";
 
 import { RunControls } from "@/components/chat/messages/parts/run-controls";
 import { SubagentTranscript } from "@/components/chat/messages/parts/subagent-transcript";
@@ -13,22 +14,34 @@ import { openSubagentTab } from "@/lib/side-panel";
 
 import { getToolInput } from "./tool-input";
 import { ToolSidePanelButton, ToolSidePanelIconButton } from "./tool-side-panel-button";
+import { ToolTitleOnlyContext } from "./tool-title-context";
 import { ToolBlock, ToolMeta, ToolUI } from "./tool-ui";
 
+export const SubAgentApprovals = ({ part }: { part: ToolUIPart }) => {
+  const { message, pendingApprovalIds, handleApproval } = useSubagentRun(part);
+  const pendingApprovalParts =
+    message?.parts.filter(
+      (candidate) =>
+        "approval" in candidate &&
+        candidate.approval &&
+        pendingApprovalIds.includes(candidate.approval.id),
+    ) ?? [];
+
+  if (!message || pendingApprovalParts.length === 0) return null;
+
+  return (
+    <ChatApprovalHandlerContext.Provider value={handleApproval}>
+      <SubagentTranscript message={{ ...message, parts: pendingApprovalParts }} isBusy={false} />
+    </ChatApprovalHandlerContext.Provider>
+  );
+};
+
 export const MessagePartToolSubAgent = ({ part }: { part: ToolUIPart }) => {
+  const isTitleOnly = useContext(ToolTitleOnlyContext);
   const chatId = useSidePanelChatId();
   const input = getToolInput<SubAgentInput>(part);
   const { getModelById } = useModelCatalog();
-  const {
-    task,
-    modelId,
-    message,
-    pendingApprovalIds,
-    isRunning,
-    statusText,
-    controls,
-    handleApproval,
-  } = useSubagentRun(part);
+  const { task, modelId, message, isRunning, statusText, controls } = useSubagentRun(part);
 
   const shortTask = truncateText(task, 96);
   const describe = (status: string) => (input.task ? `${status}: ${shortTask}` : status);
@@ -41,15 +54,7 @@ export const MessagePartToolSubAgent = ({ part }: { part: ToolUIPart }) => {
     part.state === "output-available" ||
     (part.state === "approval-responded" && part.approval.approved);
 
-  if (hasStarted) {
-    const pendingApprovalParts =
-      message?.parts.filter(
-        (candidate) =>
-          "approval" in candidate &&
-          candidate.approval &&
-          pendingApprovalIds.includes(candidate.approval.id),
-      ) ?? [];
-
+  if (hasStarted && !isTitleOnly) {
     return (
       <div className="flex w-full max-w-3xl flex-col gap-2">
         <div className="flex w-full items-center gap-1">
@@ -64,14 +69,7 @@ export const MessagePartToolSubAgent = ({ part }: { part: ToolUIPart }) => {
           </ToolSidePanelButton>
           {controls && <RunControls {...controls} />}
         </div>
-        {message && pendingApprovalParts.length > 0 && (
-          <ChatApprovalHandlerContext.Provider value={handleApproval}>
-            <SubagentTranscript
-              message={{ ...message, parts: pendingApprovalParts }}
-              isBusy={false}
-            />
-          </ChatApprovalHandlerContext.Provider>
-        )}
+        <SubAgentApprovals part={part} />
       </div>
     );
   }
@@ -82,7 +80,7 @@ export const MessagePartToolSubAgent = ({ part }: { part: ToolUIPart }) => {
         part={part}
         icon={IconHierarchy3}
         ask={input.runInBackground ? "run a subagent in the background" : "run a subagent"}
-        running={describe("Subagent")}
+        running={describe(isTitleOnly ? statusText : "Subagent")}
         done={describe("Subagent finished")}
         failed={describe("Subagent failed")}
         details={
@@ -101,4 +99,5 @@ export const MessagePartToolSubAgent = ({ part }: { part: ToolUIPart }) => {
   );
 };
 
+SubAgentApprovals.displayName = "SubAgentApprovals";
 MessagePartToolSubAgent.displayName = "MessagePartToolSubAgent";

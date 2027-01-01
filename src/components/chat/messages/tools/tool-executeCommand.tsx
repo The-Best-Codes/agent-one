@@ -1,5 +1,6 @@
 import { IconTerminal2 } from "@tabler/icons-react";
 import type { ToolUIPart } from "ai";
+import { useContext } from "react";
 
 import { RunControls } from "@/components/chat/messages/parts/run-controls";
 import { useSidePanelChatId } from "@/contexts/side-panel/side-panel-hooks";
@@ -10,9 +11,11 @@ import { openCommandTab } from "@/lib/side-panel";
 
 import { getToolInput } from "./tool-input";
 import { ToolSidePanelButton, ToolSidePanelIconButton } from "./tool-side-panel-button";
+import { ToolTitleOnlyContext } from "./tool-title-context";
 import { ToolBlock, ToolMeta, ToolUI } from "./tool-ui";
 
 export const MessagePartToolExecuteCommand = ({ part }: { part: ToolUIPart }) => {
+  const isTitleOnly = useContext(ToolTitleOnlyContext);
   const chatId = useSidePanelChatId();
   const input = getToolInput<ExecuteCommandInput>(part);
   const { command, actionLabel, output, controls, isBackgrounded, isRunning, statusText } =
@@ -37,7 +40,7 @@ export const MessagePartToolExecuteCommand = ({ part }: { part: ToolUIPart }) =>
     part.state === "output-available" ||
     (part.state === "approval-responded" && part.approval.approved);
 
-  if (hasStarted) {
+  if (hasStarted && !isTitleOnly) {
     const showStatus = statusText !== "Running" && statusText !== "Finished";
     return (
       <div className="flex w-full max-w-3xl items-center gap-1">
