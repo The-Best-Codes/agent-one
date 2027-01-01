@@ -32,14 +32,14 @@ const describeTarget = (urls: string[]) => {
   return urls.length === 1 ? formatUrl(urls[0]) : `${urls.length} websites`;
 };
 
-const describeResult = ({ title, format, length, truncated, error }: UrlResult) => {
+const describeResult = ({ url, title, format, length, truncated, error }: UrlResult) => {
   if (error) return <span className="text-destructive">{error}</span>;
   const count =
     length === undefined
       ? undefined
       : formatCount(length, { one: "character", other: "characters" });
   return [
-    title,
+    title && formatUrl(url),
     count && (truncated ? `Only the first ${count} were read` : count),
     (format === "raw" || format === "text") && "Raw content",
   ]
@@ -54,7 +54,7 @@ const UrlList = ({ results }: { results: UrlResult[] }) => (
         key={index}
         title={
           <ChatLink href={result.url} className="inline-link" title={result.url}>
-            {result.url}
+            {result.title || formatUrl(result.url)}
           </ChatLink>
         }
         badge={result.pending && <Spinner />}

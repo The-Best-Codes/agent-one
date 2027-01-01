@@ -2,12 +2,13 @@ import { IconSettings } from "@tabler/icons-react";
 import type { ToolUIPart } from "ai";
 
 import { getToolInput } from "./tool-input";
+import { describeSetting, formatSettingValue } from "./tool-setting";
 import { ToolUI } from "./tool-ui";
 
 export const MessagePartToolGetSetting = ({ part }: { part: ToolUIPart }) => {
   const { key } = getToolInput<{ key: string }>(part);
   const output = part.output as { value?: unknown } | undefined;
-  const target = key ? `the "${key}" setting` : "a setting";
+  const target = describeSetting(key);
 
   return (
     <ToolUI
@@ -18,7 +19,7 @@ export const MessagePartToolGetSetting = ({ part }: { part: ToolUIPart }) => {
       done={
         output?.value === undefined
           ? `Read ${target}`
-          : `Read ${target}: ${JSON.stringify(output.value)}`
+          : `Read ${target}: ${formatSettingValue(key, output.value)}`
       }
     />
   );

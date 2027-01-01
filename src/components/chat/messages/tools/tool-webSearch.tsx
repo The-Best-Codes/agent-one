@@ -46,7 +46,14 @@ export const MessagePartToolWebSearch = ({ part }: { part: ToolUIPart }) => {
                         {result.title}
                       </ChatLink>
                     }
-                    description={[result.display_url, result.snippet].filter(Boolean).join(" · ")}
+                    description={
+                      <>
+                        <div className="truncate">{result.display_url}</div>
+                        {result.snippet && (
+                          <div className="text-foreground/80 line-clamp-2">{result.snippet}</div>
+                        )}
+                      </>
+                    }
                   />
                 ))}
               </ToolList>

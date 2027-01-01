@@ -7,13 +7,14 @@ import { type SettingAtom, settingAtoms } from "@/lib/jotai/settings-atoms";
 import { SETTINGS, type SettingKey } from "@/lib/settings/definitions";
 
 import { getToolInput } from "./tool-input";
+import { describeSetting, formatSettingValue } from "./tool-setting";
 import { ToolBlock, ToolUI } from "./tool-ui";
 
 const MAX_INLINE_VALUE_LENGTH = 60;
 
 const CurrentValue = ({ settingKey }: { settingKey: SettingKey }) => {
   const value = useAtomValue(settingAtoms[settingKey] as SettingAtom<unknown>);
-  return truncateText(JSON.stringify(value) ?? "nothing", MAX_INLINE_VALUE_LENGTH);
+  return truncateText(formatSettingValue(settingKey, value) ?? "nothing", MAX_INLINE_VALUE_LENGTH);
 };
 
 const isReadableSetting = (key: string): key is SettingKey =>
@@ -23,8 +24,8 @@ export const MessagePartToolUpdateSetting = ({ part }: { part: ToolUIPart }) => 
   const input = getToolInput<{ key: string; value: unknown }>(part);
   const output = part.output as { value?: unknown } | undefined;
 
-  const target = input.key ? `the "${input.key}" setting` : "a setting";
-  const value = JSON.stringify(output?.value ?? input.value);
+  const target = describeSetting(input.key);
+  const value = formatSettingValue(input.key, output?.value ?? input.value);
   const isLongValue = value !== undefined && value.length > MAX_INLINE_VALUE_LENGTH;
   const newValue = value === undefined ? "" : ` to ${truncateText(value, MAX_INLINE_VALUE_LENGTH)}`;
 

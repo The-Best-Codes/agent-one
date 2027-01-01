@@ -2,6 +2,7 @@ import { IconMessageSearch } from "@tabler/icons-react";
 import type { ToolUIPart } from "ai";
 import { Link } from "react-router";
 
+import { Badge } from "@/components/ui/badge";
 import { formatCount } from "@/lib/intl";
 
 import { getLongTitleText, getToolInput } from "./tool-input";
@@ -42,9 +43,9 @@ export const MessagePartToolSearchChats = ({ part }: { part: ToolUIPart }) => {
                 title={
                   <Link to={`/chat/${result.chatId}`} className="inline-link">
                     {result.title || "Untitled chat"}
-                    {result.isCurrent && " (this chat)"}
                   </Link>
                 }
+                badge={result.isCurrent && <Badge variant="secondary">This chat</Badge>}
                 description={result.snippet}
               />
             ))}
