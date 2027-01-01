@@ -80,6 +80,8 @@ tauri-plugin-window-state = "2"
 computer-use-rs = "0.3.3"
 portable-pty = "0.9.0"
 arboard = { version = "3.7", features = ["wayland-data-control"] }
+tinyasr = "0.1.0"
+flate2 = "1.1.11"
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
 apple-native-keyring-store = { version = "1.0.3", features = ["keychain", "protected"] }
@@ -136,3 +138,7 @@ objc2-web-kit = { version = "0.3.2", features = [
   "block2",
   "objc2-app-kit",
 ] }
+
+[profile.dev.package.tinyasr]
+opt-level = 3
+overflow-checks = false

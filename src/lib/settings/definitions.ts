@@ -211,6 +211,22 @@ export const SETTINGS = {
     description: "Suggest skills when typing / in the composer.",
     default: true,
   }),
+  DICTATION_ENABLED: toggle({
+    keywords: ["voice", "speech", "microphone", "mic", "talk", "transcribe", "composer", "input"],
+    ai: "write",
+    label: "Dictate messages",
+    description:
+      "Show a microphone button in the composer so you can talk instead of type. Your voice stays on this device.",
+    default: true,
+  }),
+  DICTATION_AUTO_SEND: toggle({
+    keywords: ["voice", "speech", "microphone", "talk", "hands-free", "auto", "submit", "pause"],
+    ai: "write",
+    label: "Send when done talking",
+    description:
+      "When you stop talking for a couple of seconds, finish dictating and send your message.",
+    default: false,
+  }),
   FILE_ANALYSIS_ENABLED: toggle({
     keywords: ["attachments", "images", "video", "audio", "pdf", "vision", "files", "tool"],
     ai: "write",

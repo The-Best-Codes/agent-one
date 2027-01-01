@@ -22,6 +22,7 @@ apps:
       - network-bind
       - home
       - audio-playback
+      - audio-record
       - single-instance-plug
 
 slots:
