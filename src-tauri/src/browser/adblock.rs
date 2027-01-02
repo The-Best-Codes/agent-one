@@ -251,6 +251,33 @@ fn rule_lists(
         .collect()
 }
 
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+fn manifest_key(version: &str, lists: &[String], allowed_sites: &BTreeSet<String>) -> String {
+    use sha2::{Digest, Sha256};
+
+    let mut hasher = Sha256::new();
+    hasher.update(format!(
+        "{version}\n{RULES_PER_LIST}\n{allowed_sites:?}\n{}\n",
+        lists.len()
+    ));
+    for list in lists {
+        hasher.update((list.len() as u64).to_le_bytes());
+        hasher.update(list.as_bytes());
+    }
+    hasher
+        .finalize()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+async fn read_manifest(path: &Path, key: &str) -> Option<Vec<String>> {
+    let text = tokio::fs::read_to_string(path).await.ok()?;
+    let (saved_key, identifiers) = serde_json::from_str::<(String, Vec<String>)>(&text).ok()?;
+    (saved_key == key && !identifiers.is_empty()).then_some(identifiers)
+}
+
 async fn prepare<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
     let mut prepared = PREPARED.lock().await;
     let lists = match &prepared.lists {
@@ -272,14 +299,38 @@ async fn prepare<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
         if prepared.allowed_sites.as_ref() == Some(&allowed_sites) {
             return Ok(());
         }
-        let sites = allowed_sites.clone();
-        let chunks = tokio::task::spawn_blocking(move || rule_lists(&lists, &sites))
-            .await
-            .map_err(|e| e.to_string())??;
-        let store_dir = lists_dir(app)?.join("compiled");
-        platform::install(app, store_dir, chunks)
-            .await
-            .map_err(|_| "The ad blocker stopped while loading.".to_string())??;
+        let dir = lists_dir(app)?;
+        let store_dir = dir.join("compiled");
+        let manifest = dir.join("compiled.json");
+        let version = app.package_info().version.to_string();
+        let key = manifest_key(&version, &lists, &allowed_sites);
+        let installed = match read_manifest(&manifest, &key).await {
+            Some(identifiers) => {
+                let chunks = identifiers
+                    .into_iter()
+                    .map(|identifier| (identifier, String::new()))
+                    .collect();
+                matches!(
+                    platform::install(app, store_dir.clone(), chunks).await,
+                    Ok(Ok(()))
+                )
+            }
+            None => false,
+        };
+        if !installed {
+            let sites = allowed_sites.clone();
+            let chunks = tokio::task::spawn_blocking(move || rule_lists(&lists, &sites))
+                .await
+                .map_err(|e| e.to_string())??;
+            let identifiers: Vec<String> = chunks.iter().map(|(id, _)| id.clone()).collect();
+            platform::install(app, store_dir, chunks)
+                .await
+                .map_err(|_| "The ad blocker stopped while loading.".to_string())??;
+            let saved = serde_json::to_string(&(key, identifiers)).map_err(|e| e.to_string())?;
+            if let Err(error) = tokio::fs::write(&manifest, saved).await {
+                log::warn!("Couldn't save the ad blocking manifest: {error}");
+            }
+        }
         prepared.allowed_sites = Some(allowed_sites);
     }
 
