@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
+use std::sync::mpsc::{Receiver, Sender, channel};
 
 use serde::Serialize;
 use tauri::ipc::Channel;
@@ -23,6 +23,12 @@ pub enum LiveEvent {
     DoneTalking,
 }
 
+#[derive(Serialize)]
+pub struct Dictation {
+    text: String,
+    language: String,
+}
+
 #[derive(Default)]
 pub struct LiveDictation(Mutex<Option<Sender<Vec<f32>>>>);
 
@@ -34,13 +40,8 @@ impl LiveDictation {
 
 fn receive(receiver: &Receiver<Vec<f32>>) -> Option<Vec<f32>> {
     let mut audio = receiver.recv().ok()?;
-    loop {
-        match receiver.try_recv() {
-            Ok(samples) => audio.extend(samples),
-            Err(TryRecvError::Empty) => return Some(audio),
-            Err(TryRecvError::Disconnected) => return None,
-        }
-    }
+    audio.extend(receiver.try_iter().flatten());
+    Some(audio)
 }
 
 fn transcribe_live(
@@ -50,20 +51,22 @@ fn transcribe_live(
     receiver: &Receiver<Vec<f32>>,
     speech_model_path: impl Fn(&'static SpeechModel) -> Result<PathBuf, String>,
     on_event: impl Fn(LiveEvent),
-) -> Result<(), String> {
+) -> Result<Option<Dictation>, String> {
     let detect =
         |audio: &[f32]| detect_language(voice_detector, language_detector, audio, preferred);
     let mut audio = Vec::new();
     let mut detected = loop {
-        let Some(samples) = receive(receiver) else {
-            return Ok(());
-        };
-        audio.extend(samples);
-        if audio.len() < FIRST_DETECTION_SAMPLES {
+        let samples = receive(receiver);
+        let is_last = samples.is_none();
+        audio.extend(samples.unwrap_or_default());
+        if !is_last && audio.len() < FIRST_DETECTION_SAMPLES {
             continue;
         }
         if let Some(detected) = detect(&audio)? {
             break detected;
+        }
+        if is_last {
+            return Ok(None);
         }
         audio.drain(..audio.len() - FIRST_DETECTION_SAMPLES / 2);
     };
@@ -79,10 +82,16 @@ fn transcribe_live(
         let mut next_detection = audio.len() * 2;
         let mut samples = audio.clone();
         let mut quiet_samples = None;
+        let mut is_last = false;
         loop {
             let mut text = None;
             quiet_samples = quiet_samples.map(|count| count + samples.len());
-            for event in session.push(&samples) {
+            let events = if is_last {
+                session.finish()
+            } else {
+                session.push(&samples)
+            };
+            for event in events {
                 match event {
                     Event::Commit(words) => committed.extend(words),
                     Event::Replace(words) => committed = words,
@@ -97,6 +106,10 @@ fn transcribe_live(
                     _ => {}
                 }
             }
+            if is_last {
+                let text = join_words(committed);
+                return Ok((!text.is_empty()).then_some(Dictation { text, language }));
+            }
             if let Some(text) = text {
                 on_event(LiveEvent::Text(text));
             }
@@ -105,15 +118,14 @@ fn transcribe_live(
                 on_event(LiveEvent::DoneTalking);
             }
 
-            let Some(next) = receive(receiver) else {
-                return Ok(());
-            };
-            samples = next;
+            let next = receive(receiver);
+            is_last = next.is_none();
+            samples = next.unwrap_or_default();
             if next_detection > LAST_DETECTION_SAMPLES {
                 continue;
             }
             audio.extend_from_slice(&samples);
-            if audio.len() >= next_detection {
+            if is_last || audio.len() >= next_detection {
                 next_detection = audio.len() * 2;
                 if let Some(next) = detect(&audio)?
                     && next.0 != language
@@ -132,7 +144,7 @@ pub async fn dictation_live<R: Runtime>(
     live: State<'_, LiveDictation>,
     languages: Vec<String>,
     on_event: Channel<LiveEvent>,
-) -> Result<(), String> {
+) -> Result<Option<Dictation>, String> {
     let (sender, receiver) = channel();
     live.replace(Some(sender));
 

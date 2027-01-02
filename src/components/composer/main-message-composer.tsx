@@ -748,7 +748,7 @@ export const MainMessageComposer = ({
             value={editorInitialValue}
             minHeight="40px"
             maxHeight="160px"
-            placeholder="Ask anything..."
+            placeholder={dictation.status === "recording" ? "Listening..." : "Ask anything..."}
             className={cn(
               "[&_.cm-scroller]:no-scrollbar bg-transparent text-sm",
               isEditorOverflowing &&

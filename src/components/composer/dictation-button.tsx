@@ -18,17 +18,10 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import type { useDictation } from "@/hooks/use-dictation";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
-import { cn } from "@/lib/utils";
 
 type Dictation = ReturnType<typeof useDictation>;
 
 const LEVEL_BAR_HEIGHTS = [0.5, 1, 0.7, 0.4];
-
-function getStatusText({ status, downloadPercent }: Dictation) {
-  if (status !== "recording" && status !== "transcribing") return "";
-  if (downloadPercent !== null) return `Downloading speech model… ${downloadPercent}%`;
-  return status === "recording" ? "Listening…" : "Finishing…";
-}
 
 export function DictationButton({
   dictation,
@@ -37,7 +30,7 @@ export function DictationButton({
   dictation: Dictation;
   disabled: boolean;
 }) {
-  const { status, isActive, downloadPercent, setLevelElement, toggle } = dictation;
+  const { status, isActive, setLevelElement, toggle } = dictation;
   const setIsEnabled = useSetAtom(settingAtoms.DICTATION_ENABLED);
   const isRecording = status === "recording";
   const isBusy = isActive && !isRecording;
@@ -45,14 +38,9 @@ export function DictationButton({
 
   return (
     <>
-      <span
-        role="status"
-        className={cn(
-          "text-muted-foreground min-w-0 truncate text-xs",
-          downloadPercent === null && "sr-only",
-        )}
-      >
-        {getStatusText(dictation)}
+      <span role="status" className="sr-only">
+        {isRecording && "Listening…"}
+        {status === "transcribing" && "Finishing…"}
       </span>
       <ContextMenu>
         <ContextMenuTrigger className="flex">

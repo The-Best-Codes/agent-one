@@ -12,8 +12,14 @@ const LEVEL_INTERVAL_SAMPLES = 1024;
 
 export const IS_DICTATION_SUPPORTED = !["android", "ios"].includes(platform());
 
+interface Dictation {
+  text: string;
+  language: string;
+}
+
 export interface Recording {
-  stop: () => Promise<Float32Array<ArrayBuffer>>;
+  result: Promise<Dictation | null>;
+  stop: () => Promise<void>;
 }
 
 export interface RecordingHandlers {
@@ -57,44 +63,51 @@ function getPreferredLanguages(lastLanguage: string) {
   return [lastLanguage, ...languages].filter(Boolean);
 }
 
-function startLiveText(
+function startLiveDictation(
   chunks: Float32Array[],
   lastLanguage: string,
   { onLiveText, onDoneTalking }: RecordingHandlers,
 ) {
   let isStopped = false;
-  let isSending = false;
-  let sentCount = 0;
+  let isFinished = false;
+  let sending = Promise.resolve();
 
-  invoke("dictation_live", {
+  const result = invoke<Dictation | null>("dictation_live", {
     languages: getPreferredLanguages(lastLanguage),
     onEvent: new Channel<LiveEvent>((event) => {
-      if (isStopped) return;
+      if (isFinished) return;
       if (event.type === "text") onLiveText(event.text);
-      else onDoneTalking();
+      else if (!isStopped) onDoneTalking();
     }),
-  }).catch((error: unknown) => logger.error("Live dictation failed", error));
+  }).finally(() => {
+    isFinished = true;
+  });
 
-  const sendAudio = async () => {
-    if (isSending || sentCount === chunks.length) return;
-    isSending = true;
-    const audio = joinAudio(chunks.slice(sentCount));
-    sentCount = chunks.length;
-    try {
-      await invoke("dictation_live_push", audio.buffer);
-    } catch (error) {
-      logger.error("Failed to send live dictation audio", error);
-    }
-    isSending = false;
+  const sendAudio = () => {
+    sending = sending.then(async () => {
+      if (chunks.length === 0) return;
+      try {
+        await invoke("dictation_live_push", joinAudio(chunks.splice(0)).buffer);
+      } catch (error) {
+        logger.error("Failed to send dictation audio", error);
+      }
+    });
+    return sending;
   };
   const interval = setInterval(() => void sendAudio(), LIVE_INTERVAL_MS);
 
-  return () => {
-    isStopped = true;
-    clearInterval(interval);
-    invoke("dictation_live_stop").catch((error: unknown) =>
-      logger.error("Failed to stop live dictation", error),
-    );
+  return {
+    result,
+    stop: async (release: () => Promise<void>) => {
+      isStopped = true;
+      clearInterval(interval);
+      await release();
+      if (isFinished) return;
+      await sendAudio();
+      await invoke("dictation_live_stop").catch((error: unknown) =>
+        logger.error("Failed to stop dictation", error),
+      );
+    },
   };
 }
 
@@ -129,23 +142,11 @@ export async function startRecording(
       measureLevel(data);
     };
     context.createMediaStreamSource(stream).connect(recorder);
-    const stopLiveText = startLiveText(chunks, lastLanguage, handlers);
+    const { result, stop } = startLiveDictation(chunks, lastLanguage, handlers);
 
-    return {
-      stop: async () => {
-        stopLiveText();
-        await release();
-        return joinAudio(chunks);
-      },
-    };
+    return { result, stop: () => stop(release) };
   } catch (error) {
     await release();
     throw error;
   }
-}
-
-export function transcribeRecording(audio: Float32Array<ArrayBuffer>, lastLanguage: string) {
-  return invoke<{ text: string; language: string } | null>("dictation_transcribe", audio.buffer, {
-    headers: { "dictation-languages": getPreferredLanguages(lastLanguage).join(",") },
-  });
 }

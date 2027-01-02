@@ -3,28 +3,16 @@ mod models;
 
 use std::path::Path;
 
-use serde::Serialize;
 use tauri::webview::{PermissionKind, PermissionResponse};
-use tauri::{AppHandle, Runtime, Webview};
+use tauri::{Runtime, Webview};
 use tinyasr::lid::{self, Mode};
-use tinyasr::{DEFAULT_BEAM, Files, Models, SAMPLE_RATE, Transcription, Word};
+use tinyasr::{Files, Models, SAMPLE_RATE, Word};
 
-use models::{LANGUAGE_DETECTOR, SPEECH_MODELS, SpeechModel, VOICE_DETECTOR, ensure_model};
+use models::{SPEECH_MODELS, SpeechModel};
 
-const LANGUAGES_HEADER: &str = "dictation-languages";
 const SAMPLES_PER_SECOND: usize = SAMPLE_RATE as usize;
 const MIN_CONFIDENCE: f32 = 0.7;
-const DETECTION_SAMPLES: usize = 60 * SAMPLES_PER_SECOND;
-const MIN_SEGMENT_SAMPLES: usize = 8 * SAMPLES_PER_SECOND;
-const MAX_SEGMENT_SAMPLES: usize = 15 * SAMPLES_PER_SECOND;
-const PAUSE_SAMPLES: usize = SAMPLES_PER_SECOND / 5;
 const MAX_THREADS: usize = 4;
-
-#[derive(Serialize)]
-pub struct Dictation {
-    text: String,
-    language: String,
-}
 
 pub fn handle_permission_request<R: Runtime>(
     webview: Webview<R>,
@@ -37,7 +25,7 @@ pub fn handle_permission_request<R: Runtime>(
 }
 
 #[cfg(target_os = "linux")]
-pub fn enable_microphone<R: Runtime>(app: &AppHandle<R>) {
+pub fn enable_microphone<R: Runtime>(app: &tauri::AppHandle<R>) {
     use tauri::Manager;
     use tauri_plugin_log::log;
     use webkit2gtk::{SettingsExt, WebViewExt};
@@ -129,27 +117,6 @@ fn language_variant<'a>(
         .or_else(|| matches().next())
 }
 
-fn split_at_pauses(mut audio: &[f32]) -> Vec<&[f32]> {
-    let mut segments = Vec::new();
-    while audio.len() > MAX_SEGMENT_SAMPLES {
-        let energy = |start: &usize| -> f32 {
-            audio[*start..*start + PAUSE_SAMPLES]
-                .iter()
-                .map(|sample| sample * sample)
-                .sum()
-        };
-        let pause = (MIN_SEGMENT_SAMPLES..MAX_SEGMENT_SAMPLES - PAUSE_SAMPLES)
-            .step_by(PAUSE_SAMPLES / 4)
-            .min_by(|a, b| energy(a).total_cmp(&energy(b)))
-            .unwrap_or(MIN_SEGMENT_SAMPLES);
-        let (segment, rest) = audio.split_at(pause + PAUSE_SAMPLES / 2);
-        segments.push(segment);
-        audio = rest;
-    }
-    segments.push(audio);
-    segments
-}
-
 fn load_models(voice_detector: &Path, speech_model: &Path) -> Result<Models, String> {
     let read = |path: &Path| std::fs::read(path).map_err(|error| error.to_string());
     let mut models = Models::load(Files {
@@ -181,65 +148,4 @@ fn parse_audio(request: &tauri::ipc::Request<'_>) -> Result<Vec<f32>, String> {
         .iter()
         .map(|sample| f32::from_le_bytes(*sample))
         .collect())
-}
-
-fn transcribe(
-    voice_detector: &Path,
-    speech_model: &Path,
-    audio: &[f32],
-    language: &str,
-    preferred: &[String],
-) -> Result<String, String> {
-    let models = load_models(voice_detector, speech_model)?;
-    let code = language_variant(&models.langs(), language, preferred)
-        .ok_or("The speech model doesn't support this language.")?;
-    Ok(join_words(split_at_pauses(audio).into_iter().flat_map(
-        |segment| Transcription::new(&models, segment, &[code], DEFAULT_BEAM).flatten(),
-    )))
-}
-
-#[tauri::command]
-pub async fn dictation_transcribe<R: Runtime>(
-    app: AppHandle<R>,
-    request: tauri::ipc::Request<'_>,
-) -> Result<Option<Dictation>, String> {
-    let audio = parse_audio(&request)?;
-    let preferred: Vec<String> = request
-        .headers()
-        .get(LANGUAGES_HEADER)
-        .and_then(|value| value.to_str().ok())
-        .unwrap_or_default()
-        .split(',')
-        .map(String::from)
-        .collect();
-
-    let voice_detector = ensure_model(&app, &VOICE_DETECTOR).await?;
-    let language_detector = ensure_model(&app, &LANGUAGE_DETECTOR).await?;
-    let detected = {
-        let voice_detector = voice_detector.clone();
-        let audio = audio[..audio.len().min(DETECTION_SAMPLES)].to_vec();
-        let preferred = preferred.clone();
-        tauri::async_runtime::spawn_blocking(move || {
-            detect_language(&voice_detector, &language_detector, &audio, &preferred)
-        })
-        .await
-        .map_err(|error| error.to_string())??
-    };
-    let Some((language, model)) = detected else {
-        return Ok(None);
-    };
-
-    let speech_model = ensure_model(&app, &model.file).await?;
-    tauri::async_runtime::spawn_blocking(move || {
-        let text = transcribe(
-            &voice_detector,
-            &speech_model,
-            &audio,
-            &language,
-            &preferred,
-        )?;
-        Ok((!text.is_empty()).then_some(Dictation { text, language }))
-    })
-    .await
-    .map_err(|error| error.to_string())?
 }

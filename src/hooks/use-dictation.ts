@@ -10,12 +10,7 @@ import {
   showDictationPreview,
 } from "@/components/composer/dictation-preview";
 import { useKeyboardShortcut } from "@/hooks/use-keyboard-shortcut";
-import {
-  IS_DICTATION_SUPPORTED,
-  type Recording,
-  startRecording,
-  transcribeRecording,
-} from "@/lib/dictation";
+import { IS_DICTATION_SUPPORTED, type Recording, startRecording } from "@/lib/dictation";
 import { dictationLanguageAtom } from "@/lib/jotai/device-atoms";
 import { settingAtoms } from "@/lib/jotai/settings-atoms";
 import { getLogger } from "@/lib/logger";
@@ -53,10 +48,8 @@ export function useDictation({
   const [status, setStatus] = useState<"idle" | "starting" | "recording" | "transcribing">("idle");
   const sendWhenDone = useAtomValue(settingAtoms.DICTATION_AUTO_SEND);
   const [isSendQueued, setIsSendQueued] = useState(false);
-  const [downloadPercent, setDownloadPercent] = useState<number | null>(null);
   const [lastLanguage, setLastLanguage] = useAtom(dictationLanguageAtom);
   const recordingRef = useRef<Recording | null>(null);
-  const liveTextRef = useRef("");
   const levelElementRef = useRef<HTMLSpanElement | null>(null);
   const isSendQueuedRef = useRef(false);
   const handlersRef = useRef({ onSend, onDoneTalking: () => {} });
@@ -85,41 +78,24 @@ export function useDictation({
 
   useEffect(() => {
     if (!isActive) return;
-    const unlisten = listen<number | null>("dictation-download", ({ payload }) =>
-      setDownloadPercent(payload === 100 ? null : payload),
-    );
-    return () => void unlisten.then((stop) => stop());
+    let toastId: string | number | undefined;
+    const dismissDownload = () => {
+      if (toastId !== undefined) toast.dismiss(toastId);
+      toastId = undefined;
+    };
+    const unlisten = listen<number | null>("dictation-download", ({ payload }) => {
+      if (payload === null || payload === 100) dismissDownload();
+      else toastId = toast.loading(`Downloading speech model… ${payload}%`, { id: toastId });
+    });
+    return () => {
+      void unlisten.then((stop) => stop());
+      dismissDownload();
+    };
   }, [isActive]);
 
   const queueSend = (isQueued: boolean) => {
     isSendQueuedRef.current = isQueued;
     setIsSendQueued(isQueued);
-  };
-
-  const start = async () => {
-    dismissToast();
-    liveTextRef.current = "";
-    setDownloadPercent(null);
-    setStatus("starting");
-    try {
-      const recording = await startRecording(lastLanguage, {
-        onLiveText: (text) => {
-          liveTextRef.current = text;
-          if (editorRef.current) showDictationPreview(editorRef.current, text);
-        },
-        onDoneTalking: () => handlersRef.current.onDoneTalking(),
-        onLevel: (level) => levelElementRef.current?.style.setProperty("--level", String(level)),
-      });
-      if (!isMountedRef.current) {
-        void recording.stop();
-        return;
-      }
-      recordingRef.current = recording;
-      setStatus("recording");
-    } catch (error) {
-      toastIdRef.current = showRecordingError(error);
-      setStatus("idle");
-    }
   };
 
   const finish = (text: string) => {
@@ -128,13 +104,46 @@ export function useDictation({
     editorRef.current.focus();
   };
 
-  const transcribe = async (audio: Float32Array<ArrayBuffer>) => {
+  const stop = () => {
+    const recording = recordingRef.current;
+    if (!recording) return;
+    recordingRef.current = null;
     setStatus("transcribing");
+    void recording.stop();
+  };
+
+  const start = async () => {
+    dismissToast();
+    setStatus("starting");
+    let liveText = "";
+    let recording: Recording;
     try {
-      const result = await transcribeRecording(audio, lastLanguage);
+      recording = await startRecording(lastLanguage, {
+        onLiveText: (text) => {
+          liveText = text;
+          if (editorRef.current) showDictationPreview(editorRef.current, text);
+        },
+        onDoneTalking: () => handlersRef.current.onDoneTalking(),
+        onLevel: (level) => levelElementRef.current?.style.setProperty("--level", String(level)),
+      });
+    } catch (error) {
+      toastIdRef.current = showRecordingError(error);
+      setStatus("idle");
+      return;
+    }
+
+    if (isMountedRef.current) {
+      recordingRef.current = recording;
+      setStatus("recording");
+    } else {
+      void recording.stop();
+    }
+
+    try {
+      const result = await recording.result.finally(stop);
       if (!isMountedRef.current) return;
       if (result) setLastLanguage(result.language);
-      const text = result?.text ?? liveTextRef.current;
+      const text = result?.text ?? "";
       finish(text);
       const hasMessage = !!editorRef.current?.state.doc.toString().trim();
       if (!text && !(isSendQueuedRef.current && hasMessage)) {
@@ -145,38 +154,27 @@ export function useDictation({
     } catch (error) {
       logger.error("Failed to transcribe dictation", error);
       if (!isMountedRef.current) return;
-      finish(liveTextRef.current);
-      if (!liveTextRef.current) {
-        queueSend(false);
-        toastIdRef.current = toast.error("Couldn't turn your speech into text", {
-          description: String(error),
-          duration: Infinity,
-          closeButton: true,
-          action: { label: "Try again", onClick: () => void transcribe(audio) },
-        });
-      }
+      finish(liveText);
+      queueSend(false);
+      toastIdRef.current = toast.error("Couldn't turn your speech into text", {
+        description: String(error),
+        duration: Infinity,
+        closeButton: true,
+      });
     }
+
     const shouldSend = isSendQueuedRef.current;
     flushSync(() => {
       queueSend(false);
-      setDownloadPercent(null);
       setStatus("idle");
     });
     if (shouldSend) handlersRef.current.onSend();
   };
 
-  const stop = async () => {
-    const recording = recordingRef.current;
-    if (!recording) return;
-    recordingRef.current = null;
-    setStatus("transcribing");
-    await transcribe(await recording.stop());
-  };
-
   const finishAndSend = () => {
     if (!recordingRef.current && status !== "transcribing") return;
     queueSend(true);
-    void stop();
+    stop();
   };
 
   useLayoutEffect(() => {
@@ -189,7 +187,7 @@ export function useDictation({
   });
 
   const toggle = () => {
-    if (status === "recording") void stop();
+    if (status === "recording") stop();
     else if (status === "idle" && isEnabled && !disabled) void start();
   };
 
@@ -200,7 +198,6 @@ export function useDictation({
     isActive,
     isSendQueued,
     status,
-    downloadPercent,
     setLevelElement,
     toggle,
     finishAndSend,

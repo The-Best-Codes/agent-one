@@ -333,7 +333,6 @@ pub fn run() {
                     computer_use::computer_use_search_installed_apps,
                     computer_use::computer_use_get_state,
                     computer_use::computer_use_act,
-                    dictation::dictation_transcribe,
                     dictation::live::dictation_live,
                     dictation::live::dictation_live_push,
                     dictation::live::dictation_live_stop,
