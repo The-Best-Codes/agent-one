@@ -47,13 +47,6 @@ export const createWebSearchTool = (config: WebSearchToolConfig) =>
         .default(5)
         .optional()
         .describe("Timeout in seconds for the search request"),
-      useWebview: z
-        .boolean()
-        .default(false)
-        .optional()
-        .describe(
-          "Whether to use webview to avoid bot detection, not recommended unless bot detection issues repeatedly occur",
-        ),
     }),
     execute: async (input, { abortSignal }) => {
       abortSignal?.throwIfAborted();
@@ -78,7 +71,6 @@ export const createWebSearchTool = (config: WebSearchToolConfig) =>
             maxResults: input.maxResults,
             maxPages: input.maxPages,
             timeoutSeconds: input.timeoutSeconds,
-            useWebview: input.useWebview,
           }),
           abortSignal,
         );

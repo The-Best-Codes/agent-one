@@ -29,6 +29,8 @@ export const BROWSER_GUIDANCE = `The browser lives in the side panel of this cha
 
 Typical flow: open or pick a tab with browserAct, read it with browserObserve (snapshot gives [ref=N] handles for interactive elements), act on refs with browserAct, then observe again to check the result. Refs only last until the next snapshot or page change.
 
+If webSearch or getUrlContent is blocked, fails, or returns nothing useful, open the page or a search engine in the side panel instead. If the site shows a CAPTCHA, ask the user to complete it there.
+
 When the user refers to "this page", "this form", or similar, they mean the tab they're looking at: the active tab while the side panel is open. Actions default to that tab, or to the last browser tab they looked at if something else is showing. The user can switch tabs, resize the side panel, and close it at any time, so ALWAYS check listTabs to confirm what they're looking at, even if you're sure they're referring to the same site as their previous messages were.
 
 The side panel can also show files from the user's computer, like images, PDFs, and text files, with browserAct openFile. Listed tabs with a filePath are files: you can close, switch to, and move them like other tabs, but use your file tools or analyzeFile to read them. An open file updates by itself when it changes.

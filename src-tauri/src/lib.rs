@@ -1,4 +1,4 @@
-use tauri::{Listener, Manager};
+use tauri::Manager;
 use tauri_plugin_log::{FileOpenStrategy, RotationStrategy, Target, TargetKind, log::LevelFilter};
 
 const LOG_FILE_NAME: &str = "agent-one-logs";
@@ -110,10 +110,7 @@ pub fn run() {
             .plugin(tauri_plugin_updater::Builder::new().build())
             .plugin(
                 tauri_plugin_window_state::Builder::new()
-                    .with_filter(|label| {
-                        !label.starts_with("headless-webview-")
-                            && !label.starts_with(browser::POPUP_LABEL_PREFIX)
-                    })
+                    .with_filter(|label| !label.starts_with(browser::POPUP_LABEL_PREFIX))
                     .build(),
             );
     }
@@ -275,26 +272,6 @@ pub fn run() {
                 tokio::sync::Mutex::new(std::collections::HashMap::new()),
             )));
 
-            #[cfg(not(any(target_os = "android", target_os = "ios")))]
-            app.listen_any("headless-webview-html", |event| {
-                #[derive(serde::Deserialize)]
-                #[serde(rename_all = "camelCase")]
-                struct Payload {
-                    webview_id: String,
-                    html: String,
-                }
-
-                match serde_json::from_str::<Payload>(event.payload()) {
-                    Ok(payload) => {
-                        tauri::async_runtime::spawn(utils::webview_html_callback(
-                            payload.webview_id,
-                            payload.html,
-                        ));
-                    }
-                    Err(error) => eprintln!("Invalid headless webview HTML event: {error}"),
-                }
-            });
-
             Ok(())
         })
         .invoke_handler(main_webview_only({
@@ -320,8 +297,6 @@ pub fn run() {
                     utils::update_scheduled_agent,
                     utils::set_scheduled_agent_enabled,
                     utils::delete_scheduled_agent,
-                    utils::list_webviews,
-                    utils::force_close_webview,
                     browser::browser_tab_create,
                     browser::browser_tab_set_bounds,
                     browser::browser_tab_set_visible,

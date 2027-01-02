@@ -1,6 +1,8 @@
 import { IconFile, IconFileText, IconFileTypePdf, IconPolaroid } from "@tabler/icons-react";
 import type { FileUIPart } from "ai";
 
+const PDF_DATA_URL = /^data:application\/pdf[;,]/i;
+
 export const MessagePartFile = ({ file }: { file: FileUIPart }) => {
   const isImage = file.mediaType?.startsWith("image/");
   const isPdf = file.mediaType === "application/pdf";
@@ -31,7 +33,7 @@ export const MessagePartFile = ({ file }: { file: FileUIPart }) => {
     );
   }
 
-  if (isPdf) {
+  if (isPdf && PDF_DATA_URL.test(file.url)) {
     return (
       <div className="max-w-48 overflow-hidden rounded-md border">
         <iframe

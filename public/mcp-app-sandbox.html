@@ -23,6 +23,18 @@
     <script>
       let appFrame;
 
+      function isParentApp() {
+        try {
+          return (
+            window.parent !== window &&
+            window.parent === window.top &&
+            window.parent.location.origin === window.location.origin
+          );
+        } catch (_) {
+          return false;
+        }
+      }
+
       function isJsonRpc(value) {
         return value && value.jsonrpc === "2.0";
       }
@@ -61,7 +73,7 @@
       function createAppFrame(params) {
         appFrame?.remove();
         appFrame = document.createElement("iframe");
-        appFrame.sandbox = params.sandbox || "allow-scripts allow-forms";
+        appFrame.sandbox = "allow-scripts allow-forms";
         if (params.allow) {
           appFrame.allow = params.allow;
         }
@@ -78,7 +90,8 @@
         if (
           isJsonRpc(data) &&
           data.method === "ui/notifications/sandbox-resource-ready" &&
-          event.source === window.parent
+          event.source === window.parent &&
+          isParentApp()
         ) {
           createAppFrame(data.params || {});
           return;
