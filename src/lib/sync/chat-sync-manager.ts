@@ -57,6 +57,8 @@ const UPLOAD_BATCH_MAX_CHATS = 25;
 const UPLOAD_BATCH_MAX_BYTES = 8 * 1024 * 1024;
 const MAX_FUTURE_SKEW_MS = 60_000;
 const REQUEST_TIMEOUT_MS = 10 * 60_000;
+const GZIP_WORKER_MIN_LENGTH = 128 * 1024;
+const GZIP_WORKER_TIMEOUT_MS = 60_000;
 
 type PassKind = "push" | "full";
 
@@ -225,7 +227,35 @@ function parseDevice(value: unknown): DeviceRef | null {
   return { id: device.id.slice(0, 64), name: device.name.slice(0, MAX_DEVICE_NAME_LENGTH) };
 }
 
+function gzipInWorker(text: string): Promise<ArrayBuffer | null> {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL("../../workers/gzip.worker.ts", import.meta.url), {
+      type: "module",
+    });
+    const finish = (settle: () => void) => {
+      clearTimeout(timeout);
+      worker.terminate();
+      settle();
+    };
+    const fail = (message: string) => finish(() => reject(new Error(message)));
+    const timeout = setTimeout(() => fail("Gzip worker timed out"), GZIP_WORKER_TIMEOUT_MS);
+    worker.onmessage = (event: MessageEvent<ArrayBuffer | null>) =>
+      finish(() => resolve(event.data));
+    worker.onerror = (event) => fail(event.message || "Gzip worker failed");
+    worker.onmessageerror = () => fail("Gzip worker sent an unreadable response");
+    worker.postMessage(text);
+  });
+}
+
 async function gzip(text: string): Promise<Blob> {
+  if (text.length >= GZIP_WORKER_MIN_LENGTH) {
+    try {
+      const compressed = await gzipInWorker(text);
+      if (compressed) return new Blob([compressed]);
+    } catch (error) {
+      logger.warn("Failed to compress a chat in the background:", error);
+    }
+  }
   const stream = new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"));
   return new Response(stream).blob();
 }
