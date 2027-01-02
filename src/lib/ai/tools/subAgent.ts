@@ -30,6 +30,7 @@ import {
   getBackgroundTask,
   startBackgroundTask,
 } from "@/lib/ai/background-tasks";
+import { batchToolInput } from "@/lib/ai/batch-tool-input";
 import { findAvailableModel } from "@/lib/ai/models/find-model";
 import { getPromptCachingOptions } from "@/lib/ai/prompt-caching";
 import { getAgentOneRequestHeaders } from "@/lib/ai/providers/agent-one-headers";
@@ -527,7 +528,7 @@ async function* streamSubAgentRun({
         tools: toolCatalog.tools,
         onError: getErrorMessage,
         redactToolErrors: false,
-      }),
+      }).pipeThrough(batchToolInput()),
       message: lastMessage?.role === "assistant" ? lastMessage : undefined,
       onError: (error) => {
         streamError = getErrorMessage(error);

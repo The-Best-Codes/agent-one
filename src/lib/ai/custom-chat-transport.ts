@@ -36,6 +36,7 @@ import {
   markSentBackgroundResults,
   stopOrphanedBackgroundTasks,
 } from "@/lib/ai/background-tasks";
+import { batchToolInput } from "@/lib/ai/batch-tool-input";
 import {
   addMessageTokenUsage,
   addModelTokenUsage,
@@ -654,7 +655,8 @@ export class CustomChatTransport implements ChatTransport<UIMessage> {
           },
         }),
       )
-      .pipeThrough(chunkInjector.transform);
+      .pipeThrough(chunkInjector.transform)
+      .pipeThrough(batchToolInput());
   }
 
   async reconnectToStream(
