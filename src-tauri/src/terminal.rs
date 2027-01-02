@@ -3,7 +3,7 @@ use std::{
     io::{Read, Write},
     sync::{
         LazyLock, Mutex,
-        mpsc::{Sender, channel},
+        mpsc::{Sender, channel, sync_channel},
     },
     thread,
 };
@@ -11,7 +11,9 @@ use std::{
 use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_system};
 use tauri::ipc::{Channel, InvokeResponseBody};
 
-const MAX_PENDING_CHUNKS: usize = 64;
+const MAX_PENDING_CHUNKS: usize = 2;
+const MAX_CHUNK_BYTES: usize = 256 * 1024;
+const MAX_QUEUED_READS: usize = 256;
 
 struct Session {
     input: Sender<Vec<u8>>,
@@ -88,15 +90,26 @@ pub fn terminal_open(
         }
     });
 
-    let on_output = on_event.clone();
+    let (output, pending_output) = sync_channel::<Vec<u8>>(MAX_QUEUED_READS);
     thread::spawn(move || {
         let mut buffer = [0; 16 * 1024];
-        let mut pending_chunks = 0;
         while let Ok(length @ 1..) = reader.read(&mut buffer) {
-            if on_output
-                .send(InvokeResponseBody::Raw(buffer[..length].to_vec()))
-                .is_err()
+            if output.send(buffer[..length].to_vec()).is_err() {
+                break;
+            }
+        }
+    });
+
+    let on_output = on_event.clone();
+    thread::spawn(move || {
+        let mut pending_chunks = 0;
+        while let Ok(mut chunk) = pending_output.recv() {
+            while chunk.len() < MAX_CHUNK_BYTES
+                && let Ok(data) = pending_output.try_recv()
             {
+                chunk.extend_from_slice(&data);
+            }
+            if on_output.send(InvokeResponseBody::Raw(chunk)).is_err() {
                 break;
             }
             pending_chunks += 1;
