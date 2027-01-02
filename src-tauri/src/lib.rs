@@ -43,6 +43,20 @@ fn focus_main_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     }
 }
 
+fn main_webview_only<R: tauri::Runtime>(
+    handler: impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static,
+) -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static {
+    move |invoke| {
+        if invoke.message.webview_ref().label() == "main" {
+            return handler(invoke);
+        }
+        invoke
+            .resolver
+            .reject("This command is only available in the main webview");
+        true
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
@@ -283,7 +297,7 @@ pub fn run() {
 
             Ok(())
         })
-        .invoke_handler({
+        .invoke_handler(main_webview_only({
             #[cfg(not(any(target_os = "android", target_os = "ios")))]
             {
                 tauri::generate_handler![
@@ -391,7 +405,7 @@ pub fn run() {
                     mcp_auth::mcp_set_oauth_client,
                 ]
             }
-        })
+        }))
         .build(tauri::generate_context!())
         .expect("error while running tauri application")
         .run(|_app, _event| {
