@@ -8,7 +8,7 @@ import {
   type LanguageModelUsage,
   readUIMessageStream,
   isStepCount,
-  streamText,
+  experimental_streamTextLowMemory as streamText,
   toUIMessageStream,
   type ToolSet,
   type UIMessage,

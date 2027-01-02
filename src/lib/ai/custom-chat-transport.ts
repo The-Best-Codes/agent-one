@@ -10,7 +10,7 @@ import {
   isStepCount,
   type ModelMessage,
   type StopCondition,
-  streamText,
+  experimental_streamTextLowMemory as streamText,
   toUIMessageStream,
   type ToolSet,
   type UIMessageChunk,
